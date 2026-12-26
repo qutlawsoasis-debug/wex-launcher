@@ -406,20 +406,20 @@
     overflow-x: hidden;
   }
   .container {
-    max-width: 980px;
+    max-width: var(--container-max, 1320px);
     margin: 0 auto;
-    padding: 36px 32px 48px;
+    padding: 24px 28px 36px;
   }
   .update-slot:empty {
     display: none;
   }
   .update-slot {
-    margin-bottom: 20px;
+    margin-bottom: 16px;
   }
   .page {
     display: flex;
     flex-direction: column;
-    gap: 28px;
+    gap: 20px;
     view-transition-name: page;
   }
   :global(.page.stagger > *) {
@@ -451,10 +451,5 @@
      Removed rather than paused, so pages opened meanwhile are fully drawn. */
   :global(.app.game-active *) {
     animation: none !important;
-  }
-  :global(.app.game-active .side),
-  :global(.app.game-active .bar) {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
   }
 </style>

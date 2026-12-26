@@ -90,9 +90,45 @@ pub fn get_bundled_release_notes() -> Vec<ReleaseNoteVersion> {
         ReleaseNoteVersion {
             version: format!("v{}", env!("CARGO_PKG_VERSION")),
             internal_version: env!("CARGO_PKG_VERSION").to_string(),
+            date_text: "26 декабря 2026".to_string(),
+            short_title: "Плотный монохромный рабочий стол и исправления".to_string(),
+            is_current: true,
+            items: vec![
+                ReleaseNoteItem::parse("[Улучшено] Главная расширена на весь экран (1320 px) без пустых полей: телеметрия ОЗУ, модов, миров и аккаунта"),
+                ReleaseNoteItem::parse("[Исправлено] Висящий разделитель при переносе строки статуса и обрезка длинных подписей"),
+                ReleaseNoteItem::parse("[Исправлено] Невидимый ползунок переключателя в тёмной теме и контраст подписей (WCAG AA)"),
+                ReleaseNoteItem::parse("[Исправлено] Актуальные новости релизов вместо старого v0.10.3 из кэша"),
+                ReleaseNoteItem::parse("[Улучшено] В верхней панели появился глобальный индикатор запуска, кнопки Назад/Вперёд и нормальная ширина меню аккаунта"),
+            ],
+        },
+        ReleaseNoteVersion {
+            version: "v0.10.7".to_string(),
+            internal_version: "0.10.7".to_string(),
+            date_text: "26 декабря 2026".to_string(),
+            short_title: "Верхняя навигация и чистый монохром".to_string(),
+            is_current: false,
+            items: vec![
+                ReleaseNoteItem::parse("[Новое] Единая верхняя панель навигации без сайдбара и нижней панели"),
+                ReleaseNoteItem::parse("[Улучшено] Плоская чёрно-белая палитра без градиентов и свечений"),
+            ],
+        },
+        ReleaseNoteVersion {
+            version: "v0.10.6".to_string(),
+            internal_version: "0.10.6".to_string(),
+            date_text: "26 декабря 2026".to_string(),
+            short_title: "Единый установщик и автообновлятор".to_string(),
+            is_current: false,
+            items: vec![
+                ReleaseNoteItem::parse("[Новое] WexSetup.exe встроен в репозиторий и при повторных запусках показывает сплэш проверки обновлений"),
+                ReleaseNoteItem::parse("[Исправлено] Убрана фейковая полоса подготовки на 15% из онбординга"),
+            ],
+        },
+        ReleaseNoteVersion {
+            version: "v0.10.3".to_string(),
+            internal_version: "0.10.3".to_string(),
             date_text: "22 ноября 2026".to_string(),
             short_title: "Надёжный запуск и обновление сборки".to_string(),
-            is_current: true,
+            is_current: false,
             items: vec![
                 ReleaseNoteItem::parse("[Исправлено] Игра запускается, если в имени пользователя Windows есть русские буквы"),
                 ReleaseNoteItem::parse("[Исправлено] Обновления сборки Aura-Pack снова приходят при обычном запуске"),
@@ -225,6 +261,15 @@ pub struct NewsManager {
     cache_path: PathBuf,
 }
 
+fn parse_semver_tuple(v: &str) -> (u64, u64, u64) {
+    let clean = v.trim().trim_start_matches(['v', 'V']);
+    let mut parts = clean.split(['-', '+']).next().unwrap_or("").split('.');
+    let major = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+    let minor = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+    let patch = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+    (major, minor, patch)
+}
+
 impl NewsManager {
     pub fn new(storage_dir: impl AsRef<Path>) -> Self {
         Self {
@@ -237,16 +282,21 @@ impl NewsManager {
     }
 
     pub fn load_cached_or_default(&self) -> Vec<ReleaseNoteVersion> {
+        let bundled = get_bundled_release_notes();
         if self.cache_path.is_file() {
             if let Ok(text) = fs::read_to_string(&self.cache_path) {
                 if let Ok(items) = serde_json::from_str::<Vec<ReleaseNoteVersion>>(&text) {
-                    if !items.is_empty() {
-                        return items;
+                    if let (Some(cached_top), Some(bundled_top)) = (items.first(), bundled.first()) {
+                        let cached_ver = parse_semver_tuple(&cached_top.internal_version);
+                        let bundled_ver = parse_semver_tuple(&bundled_top.internal_version);
+                        if cached_ver >= bundled_ver {
+                            return items;
+                        }
                     }
                 }
             }
         }
-        get_bundled_release_notes()
+        bundled
     }
 
     pub fn save_cache(&self, versions: &[ReleaseNoteVersion]) -> Result<(), NewsError> {

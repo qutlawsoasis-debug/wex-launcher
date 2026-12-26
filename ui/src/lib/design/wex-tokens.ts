@@ -24,7 +24,7 @@ export const WexColors = {
     blueText: '#fafafa',
     blueInk: '#09090b',
     green: '#22c55e',
-    red: '#ef4444',
+    red: '#dc2626',
     orange: '#f59e0b',
     label: '#fafafa',
     base: '#09090b',
@@ -36,7 +36,7 @@ export const WexColors = {
 
 export const WexType = {
   family: "'Onest Variable', 'Onest', -apple-system, 'Segoe UI', system-ui, sans-serif",
-  size: { cap: 11, foot: 12, sub: 13, body: 14, t3: 16, t2: 20, t1: 28, hero: 44 },
+  size: { cap: 11, foot: 12, sub: 13, body: 14, t3: 16, t2: 20, t1: 26, hero: 36 },
   weight: { regular: 400, medium: 500, semibold: 600, bold: 700, display: 700 },
 } as const;
 

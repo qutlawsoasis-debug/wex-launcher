@@ -1,19 +1,22 @@
 <!--
-  Home — pure monochrome open layout (Vercel / Linear inspired).
-  Hero with version switcher + single Play CTA, inline launch progress when active,
-  two open hairline columns (Servers & LAN / Friends online), and a minimal changelog strip.
+  Home — flat monochrome bento workspace (zero gradients, zero glows).
+  Uses 100% real data already loaded in builds, home, accounts, launch, and network stores.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { builds, type Build } from '../../shell/builds.svelte';
+  import { accounts } from '../../shell/accounts.svelte';
+  import { accountUi, openSignIn } from '../../shell/accountUi.svelte';
   import { router, buildRoute } from '../../shell/router.svelte';
   import { launch, readiness } from '../../shell/launch.svelte';
+  import { network } from '../../design/network.svelte';
   import { createIdleInterval } from '../../design/idleManager';
   import { friendsIntent } from '../friends/friendsIntent.svelte';
+  import { buildIntent } from '../build/build.svelte';
   import { friendsLive, type FriendItem } from '../../services/friendsLive';
-  import { describeConnection } from '../friends/friendsState';
   import { toasts } from '../../shell/toast.svelte';
   import { formatError } from '../../design/errors';
+  import { call } from '../../shell/ipc';
   import { t, tn } from '../../i18n';
   import { home, type ServerPing } from './home.svelte';
 
@@ -31,16 +34,36 @@
     builds.list.find((b) => b.id === builds.selectedId) ?? builds.list[0] ?? null
   );
   const activeReady = $derived(activeBuild ? readiness(activeBuild) : null);
+  const activeWorlds = $derived(activeBuild ? (home.recentWorlds[activeBuild.id] ?? []) : []);
+  const worldCount = $derived(activeBuild ? (home.worlds[activeBuild.id] ?? 0) : 0);
+  const ramGb = $derived(builds.ramMb ? Math.round((builds.ramMb / 1024) * 10) / 10 : null);
+  const presetLabel = $derived.by(() => {
+    const p = (builds.settings as { graphics_preset?: string } | null)?.graphics_preset;
+    if (!p) return null;
+    const map: Record<string, string> = { low: 'Низкая', medium: 'Средняя', high: 'Высокая', ultra: 'Ультра' };
+    return map[p.toLowerCase()] ?? p;
+  });
 
-  function summary(b: Build): string {
-    const parts: string[] = [];
-    if (b.mods !== null) parts.push(tn('shell.mods', b.mods));
-    parts.push('Fabric');
-    if (b.java !== null) parts.push(`Java ${b.java}`);
-    const w = home.worlds[b.id];
-    if (w !== undefined) parts.push(w > 0 ? tn('home.worlds', w) : t('home.no_worlds'));
-    return parts.join(' · ');
-  }
+  const metaParts = $derived.by(() => {
+    if (!activeBuild) return [] as string[];
+    const parts: string[] = ['Fabric'];
+    if (activeBuild.java !== null) parts.push(`Java ${activeBuild.java}`);
+    if (activeBuild.installed && activeBuild.mods !== null) {
+      parts.push(tn('shell.mods', activeBuild.mods));
+    }
+    if (activeBuild.installed && worldCount > 0) {
+      parts.push(tn('home.worlds', worldCount));
+    }
+    return parts;
+  });
+
+  const canPlay = $derived.by(() => {
+    if (launch.phase !== 'idle') return true;
+    if (!builds.loaded) return false;
+    if (!activeBuild) return true; // Retry
+    if (!activeBuild.installed && !network.isOnline) return false;
+    return true;
+  });
 
   async function choose(b: Build) {
     if (launch.busy || b.id === builds.selectedId) return;
@@ -53,12 +76,56 @@
 
   function primaryAction() {
     if (launch.phase === 'idle') {
+      if (!activeBuild) {
+        void builds.load();
+        return;
+      }
       void launch.start();
     } else if (launch.phase === 'launching') {
       void launch.cancel();
     } else {
       void launch.stop();
     }
+  }
+
+  async function openFolder(path?: string) {
+    try {
+      if (path) {
+        await call('workshop_open_path', { path });
+        return;
+      }
+      if (activeBuild?.installed) {
+        await call('open_mods_dir', { version: activeBuild.id });
+      } else {
+        await call('open_data_dir');
+      }
+    } catch {
+      try {
+        await call('open_data_dir');
+      } catch {}
+    }
+  }
+
+  function openModsTab() {
+    if (!activeBuild) return;
+    buildIntent.tab = 'mods';
+    router.go(buildRoute(activeBuild.id));
+  }
+
+  function openWorldsTab() {
+    if (!activeBuild) return;
+    buildIntent.tab = 'worlds';
+    router.go(buildRoute(activeBuild.id));
+  }
+
+  function openGameSettings() {
+    accountUi.settingsSection = 'game';
+    router.go('options');
+  }
+
+  function openRooms() {
+    friendsIntent.tab = 'rooms';
+    router.go('friends');
   }
 
   function pingText(p: ServerPing | undefined): string {
@@ -71,11 +138,6 @@
     return parts.join(' · ');
   }
 
-  function openRooms() {
-    friendsIntent.tab = 'rooms';
-    router.go('friends');
-  }
-
   function friendStatus(f: FriendItem): string {
     if (f.status === 'playing') return f.world_name ? t('home.friend_playing_in', { world: f.world_name }) : t('home.friend_playing');
     if (f.status === 'in_lobby') return t('home.friend_in_lobby');
@@ -83,11 +145,21 @@
   }
 
   function initials(name: string): string {
-    const clean = (name || '?').trim();
-    return clean.slice(0, 2).toUpperCase();
+    return (name || '?').trim().slice(0, 2).toUpperCase();
   }
 
-  const friendsNotice = $derived(describeConnection(home.connection));
+  function formatBytesShort(bytes?: number | null): string {
+    if (!bytes || bytes <= 0) return '';
+    const mb = bytes / (1024 * 1024);
+    if (mb >= 1024) return `${(mb / 1024).toFixed(1)} ГБ`;
+    if (mb >= 1) return `${mb.toFixed(0)} МБ`;
+    return `${Math.max(1, Math.round(bytes / 1024))} КБ`;
+  }
+
+  const friendCode = $derived(
+    home.connection.state === 'signed_in' ? home.connection.friend_code : undefined
+  );
+
   let retrying = $state(false);
   async function retryFriends() {
     retrying = true;
@@ -109,107 +181,172 @@
   }
 </script>
 
-<!-- HERO -->
-<section class="hero">
-  <div class="hero-left">
-    {#if builds.list.length > 0}
-      <div class="ver-switch" role="tablist" aria-label={t('shell.builds')}>
-        {#each builds.list as b (b.id)}
-          <button
-            type="button"
-            role="tab"
-            aria-selected={b.id === builds.selectedId}
-            class:active={b.id === builds.selectedId}
-            disabled={launch.busy}
-            onclick={() => choose(b)}
-          >
-            {b.id}
-          </button>
-        {/each}
-      </div>
-    {/if}
-
-    <h1>{activeBuild ? t('shell.build_name', { ver: activeBuild.id }) : 'Wex'}</h1>
-
-    {#if activeBuild}
-      <div class="hero-meta">
-        {#if activeReady}
-          <span class="ready-pill">
-            <span class="dot" class:warn={!activeReady.ok} aria-hidden="true"></span>
-            {activeReady.text}
-          </span>
-          <span class="sep" aria-hidden="true"></span>
-        {/if}
-        <span>{summary(activeBuild)}</span>
-      </div>
-    {/if}
-  </div>
-
-  <div class="hero-actions">
-    {#if activeBuild}
-      <button
-        type="button"
-        class="btn-ghost"
-        onclick={() => router.go(buildRoute(activeBuild.id))}
-      >
-        {t('home.open_build')}
-      </button>
-    {/if}
-    <button
-      type="button"
-      class="btn-play"
-      class:danger={launch.phase === 'running'}
-      disabled={launch.phase === 'idle' && !builds.loaded}
-      onclick={primaryAction}
-    >
-      {#if launch.phase === 'idle'}
-        <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1v8l7-4z" /></svg>
-        <span>{t('shell.play')}</span>
-      {:else if launch.phase === 'launching'}
-        <span>{t('shell.cancel')}</span>
-      {:else}
-        <span>{t('shell.stop')}</span>
+<!-- TIER 1: LAUNCH DECK + 2x2 TELEMETRY -->
+<div class="home-top">
+  <section class="card launch-deck">
+    <div class="deck-top">
+      {#if builds.list.length > 0}
+        <div class="ver-switch" role="tablist" aria-label={t('shell.builds')}>
+          {#each builds.list as b (b.id)}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={b.id === builds.selectedId}
+              class:active={b.id === builds.selectedId}
+              disabled={launch.busy}
+              onclick={() => choose(b)}
+            >
+              <span class="mini-dot" class:ok={b.installed} aria-hidden="true"></span>
+              <span>{b.id}</span>
+            </button>
+          {/each}
+        </div>
       {/if}
-    </button>
-  </div>
-</section>
 
-<!-- INLINE LAUNCH / RUNNING STRIP -->
-{#if launch.phase !== 'idle'}
-  <div class="launch-strip" role="status">
-    <div class="ls-info">
-      <div class="ls-top">
-        <b>
-          {#if launch.phase === 'running'}
-            <span class="dot" aria-hidden="true"></span>
-            Minecraft {launch.version ?? builds.selectedId} запущен
-          {:else}
-            {launch.stage || 'Запуск…'}
-          {/if}
-        </b>
-        {#if launch.phase === 'launching' && launch.percent !== null}
-          <span class="mono">{Math.round(launch.percent)}%</span>
-        {/if}
-      </div>
-      {#if launch.phase === 'launching'}
-        <div class="ls-track">
-          <div
-            class="ls-fill"
-            class:indeterminate={launch.percent === null}
-            style={launch.percent !== null ? `width: ${Math.max(4, Math.min(100, launch.percent))}%` : undefined}
-          ></div>
+      {#if activeReady}
+        <span class="state-badge" class:warn={!activeReady.ok}>
+          <span class="dot" class:warn={!activeReady.ok} aria-hidden="true"></span>
+          <span>{activeBuild?.installed ? t('home.ready') : 'Не скачана'}</span>
+        </span>
+      {/if}
+    </div>
+
+    <div class="deck-title">
+      <h1>{activeBuild ? t('shell.build_name', { ver: activeBuild.id }) : 'Wex'}</h1>
+      {#if metaParts.length}
+        <div class="hero-meta">
+          {#each metaParts as part (part)}
+            <span>{part}</span>
+          {/each}
         </div>
       {/if}
     </div>
-    <button type="button" class="btn-sm" onclick={primaryAction}>
-      {launch.phase === 'launching' ? t('shell.cancel') : t('shell.stop')}
-    </button>
-  </div>
-{/if}
 
-<!-- OPEN TWO-COLUMN HAIRLINE GRID -->
+    {#if launch.phase !== 'idle'}
+      <div class="launch-inline" role="status">
+        <div class="li-row">
+          <span class="li-stage">
+            {#if launch.phase === 'running'}
+              <span class="dot" aria-hidden="true"></span>
+              {t('shell.build_name', { ver: launch.version ?? builds.selectedId })}
+            {:else}
+              {launch.stage || t('home.server_no_answer')}
+            {/if}
+          </span>
+          {#if launch.phase === 'launching' && launch.percent !== null}
+            <span class="mono">{Math.round(launch.percent)}%</span>
+          {/if}
+        </div>
+        {#if launch.phase === 'launching'}
+          <div class="li-track">
+            <div
+              class="li-fill"
+              class:indeterminate={launch.percent === null}
+              style={launch.percent !== null ? `width: ${Math.max(4, Math.min(100, launch.percent))}%` : undefined}
+            ></div>
+          </div>
+        {/if}
+      </div>
+    {/if}
+
+    <div class="deck-actions">
+      <button
+        type="button"
+        class="btn-play"
+        class:danger={launch.phase === 'running'}
+        disabled={!canPlay}
+        onclick={primaryAction}
+      >
+        {#if !activeBuild && builds.loaded}
+          <span>{t('common.retry')}</span>
+        {:else if launch.phase === 'idle'}
+          <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1v8l7-4z" /></svg>
+          <span>{activeBuild && !activeBuild.installed ? 'Скачать и играть' : t('shell.play')}</span>
+        {:else if launch.phase === 'launching'}
+          <span>{t('shell.cancel')}</span>
+        {:else}
+          <span>{t('shell.stop')}</span>
+        {/if}
+      </button>
+
+      {#if activeBuild}
+        <button type="button" class="btn-ghost" onclick={() => router.go(buildRoute(activeBuild.id))}>
+          {t('home.open_build')}
+        </button>
+        <button type="button" class="btn-ghost" onclick={() => openFolder()}>
+          {t('settings.open_folder')}
+        </button>
+      {/if}
+    </div>
+  </section>
+
+  <section class="stats-grid" aria-label={t('shell.builds')}>
+    <button type="button" class="stat-tile" onclick={openModsTab}>
+      <span class="stat-k">{t('shell.mods_label')}</span>
+      <span class="stat-v">{activeBuild?.mods ?? '—'}</span>
+      <span class="stat-s">{activeBuild?.installed ? 'Fabric' : '—'}</span>
+    </button>
+
+    <button type="button" class="stat-tile" onclick={openWorldsTab}>
+      <span class="stat-k">{t('build.tab_worlds')}</span>
+      <span class="stat-v">{worldCount}</span>
+      <span class="stat-s">{activeWorlds[0]?.display_name ?? t('home.no_worlds')}</span>
+    </button>
+
+    <button type="button" class="stat-tile" onclick={openGameSettings}>
+      <span class="stat-k">{t('settings.memory_title')}</span>
+      <span class="stat-v">{ramGb !== null ? `${ramGb} ГБ` : '—'}</span>
+      <span class="stat-s">{presetLabel ?? (activeBuild?.java ? `Java ${activeBuild.java}` : '—')}</span>
+    </button>
+
+    <button type="button" class="stat-tile" onclick={() => (accounts.list.length ? router.go('options') : openSignIn())}>
+      <span class="stat-k">{t('acc.title')}</span>
+      <span class="stat-v stat-text">{builds.playerName || t('acc.sign_in')}</span>
+      <span class="stat-s">
+        <span class="dot" class:off={!network.isOnline} aria-hidden="true"></span>
+        <span>{network.isOnline ? t('shell.online') : t('shell.offline')}</span>
+      </span>
+    </button>
+  </section>
+</div>
+
+<!-- TIER 2: 3-COLUMN WORKSPACE -->
 <div class="home-grid">
-  <section>
+  <!-- Column 1: Recent Worlds -->
+  <section class="card panel-card">
+    <div class="section-h">
+      <h2>{t('build.tab_worlds')}</h2>
+      <button type="button" onclick={openWorldsTab}>{t('common.open')} →</button>
+    </div>
+
+    <div class="rows">
+      {#if activeWorlds.length}
+        {#each activeWorlds.slice(0, 4) as w (w.folder_path)}
+          <div class="hrow">
+            <div class="hrow-left">
+              <span class="sq" aria-hidden="true">{initials(w.display_name)}</span>
+              <div class="hrow-text">
+                <b>{w.display_name}</b>
+                <span class="subline">
+                  <span class="ellipsis">
+                    {w.game_mode || 'Survival'}{w.size_bytes ? ` · ${formatBytesShort(w.size_bytes)}` : ''}
+                  </span>
+                </span>
+              </div>
+            </div>
+            <button type="button" class="btn-sm" onclick={() => openFolder(w.folder_path)}>
+              {t('common.open')}
+            </button>
+          </div>
+        {/each}
+      {:else}
+        <p class="empty-line">{t('home.no_worlds')}</p>
+      {/if}
+    </div>
+  </section>
+
+  <!-- Column 2: Servers, LAN & Rooms -->
+  <section class="card panel-card">
     <div class="section-h">
       <h2>{t('home.together')}</h2>
       <button type="button" onclick={() => router.go('servers')}>
@@ -225,7 +362,10 @@
             <span class="sq" aria-hidden="true">{initials(s.name)}</span>
             <div class="hrow-text">
               <b>{s.name}</b>
-              <span>{#if p?.ok}<span class="dot" aria-hidden="true"></span>{/if}{pingText(p)}</span>
+              <span class="subline">
+                {#if p?.ok}<span class="dot" aria-hidden="true"></span>{/if}
+                <span class="ellipsis">{pingText(p)}</span>
+              </span>
             </div>
           </div>
           <button type="button" class="btn-sm" disabled={launch.busy} onclick={() => launch.start(s.address)}>
@@ -240,7 +380,10 @@
             <span class="sq" aria-hidden="true">LN</span>
             <div class="hrow-text">
               <b>{w.motd || t('home.lan_world')}</b>
-              <span><span class="dot" aria-hidden="true"></span>{t('home.lan_nearby')}</span>
+              <span class="subline">
+                <span class="dot" aria-hidden="true"></span>
+                <span class="ellipsis">{t('home.lan_nearby')}</span>
+              </span>
             </div>
           </div>
           <button type="button" class="btn-sm" disabled={launch.busy} onclick={() => launch.start(`${w.address}:${w.port}`)}>
@@ -254,31 +397,51 @@
           <span class="sq" aria-hidden="true">+</span>
           <div class="hrow-text">
             <b>{t('home.rooms')}</b>
-            <span>Подключение по коду без проброса портов</span>
+            <span class="subline"><span class="ellipsis">P2P · {activeBuild?.id ?? '1.21.1'}</span></span>
           </div>
         </div>
-        <button type="button" class="btn-sm" onclick={openRooms}>Открыть</button>
+        <button type="button" class="btn-sm" onclick={openRooms}>{t('common.open')}</button>
       </div>
     </div>
   </section>
 
-  <section>
+  <!-- Column 3: Friends Online -->
+  <section class="card panel-card">
     <div class="section-h">
-      <h2>{t('home.friends_online')}</h2>
+      <h2>
+        {t('home.friends_online')}
+        {#if friendCode}
+          <span class="code-chip mono">#{friendCode}</span>
+        {/if}
+      </h2>
       <button type="button" onclick={() => router.go('friends')}>{t('home.all_friends')} →</button>
     </div>
 
     <div class="rows">
-      {#if home.friendsOnline.length}
+      {#if !network.isOnline}
+        <p class="empty-line">{t('shell.offline')}</p>
+      {:else if home.connection.state === 'signed_out'}
+        <div class="notice-line">
+          <p class="empty-line">{t('acc.sign_in_d')}</p>
+          <button type="button" class="btn-sm" onclick={openSignIn}>{t('acc.sign_in')}</button>
+        </div>
+      {:else if home.connection.state === 'unreachable' || home.connection.state === 'unusable'}
+        <div class="notice-line" role="status">
+          <p class="empty-line">{t('friends2.reason_other', { server: '' }).replace('  ', ' ')}</p>
+          <button type="button" class="btn-sm" disabled={retrying} onclick={retryFriends}>
+            {retrying ? t('friends2.retrying') : t('friends2.retry')}
+          </button>
+        </div>
+      {:else if home.friendsOnline.length}
         {#each home.friendsOnline as f (f.id)}
           <div class="hrow">
             <div class="hrow-left">
               <span class="sq" aria-hidden="true">{initials(f.nick)}</span>
               <div class="hrow-text">
                 <b>{f.nick}</b>
-                <span>
+                <span class="subline">
                   {#if f.status === 'playing'}<span class="dot" aria-hidden="true"></span>{/if}
-                  {friendStatus(f)}{#if f.game_version} · {f.game_version}{/if}
+                  <span class="ellipsis">{friendStatus(f)}{#if f.game_version} · {f.game_version}{/if}</span>
                 </span>
               </div>
             </div>
@@ -289,15 +452,6 @@
         {/each}
       {:else if home.friendsKnown}
         <p class="empty-line">{t('home.friends_none_online')}</p>
-      {:else if friendsNotice}
-        <div class="notice-line" role="status" aria-busy={friendsNotice.busy}>
-          <p class="empty-line"><b>{friendsNotice.title}</b> {friendsNotice.text}</p>
-          {#if friendsNotice.retry}
-            <button type="button" class="btn-sm" disabled={retrying} onclick={retryFriends}>
-              {retrying ? t('friends2.retrying') : t('friends2.retry')}
-            </button>
-          {/if}
-        </div>
       {:else}
         <p class="empty-line">{t('friends2.none_yet_home')}</p>
       {/if}
@@ -305,102 +459,158 @@
   </section>
 </div>
 
-<!-- CHANGELOG STRIP -->
+<!-- TIER 3: RELEASE NOTES -->
 {#if home.news.length}
-  {@const latest = home.news[0]}
-  <div class="changelog-strip">
-    <div class="cl-left">
-      <span class="ver-tag">{latest.version}</span>
-      <span>{latest.title}</span>
+  <section class="card news-panel">
+    <div class="section-h">
+      <h2>{t('home.news')}</h2>
     </div>
-    <span class="cl-date">{latest.date}</span>
-  </div>
+    <div class="news-grid">
+      {#each home.news.slice(0, 2) as n (n.version)}
+        <article class="news-item">
+          <div class="news-head">
+            <span class="ver-tag mono">{n.version}</span>
+            <time>{n.date}</time>
+          </div>
+          <b>{n.title}</b>
+          {#if n.bullets.length}
+            <ul>
+              {#each n.bullets.slice(0, 3) as b}
+                <li>{b}</li>
+              {/each}
+            </ul>
+          {:else if n.text}
+            <p>{n.text}</p>
+          {/if}
+        </article>
+      {/each}
+    </div>
+  </section>
 {/if}
 
 <style>
-  .hero {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 32px;
-    padding-bottom: 32px;
-    border-bottom: 1px solid var(--edge);
+  .card {
+    background: var(--card);
+    border: 1px solid var(--edge);
+    border-radius: var(--r-l);
   }
 
-  .hero-left {
-    min-width: 0;
+  /* TIER 1 */
+  .home-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
+    gap: 16px;
+  }
+
+  .launch-deck {
+    padding: 22px 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 18px;
+  }
+
+  .deck-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
   }
 
   .ver-switch {
     display: inline-flex;
     padding: 3px;
     border: 1px solid var(--edge);
-    border-radius: 8px;
-    background: var(--card);
-    margin-bottom: 16px;
+    border-radius: var(--r-s);
+    background: var(--base);
   }
 
   .ver-switch button {
     height: 26px;
     padding: 0 11px;
     border: 0;
-    border-radius: 5px;
+    border-radius: var(--r-xs);
     background: transparent;
     color: var(--label-2);
     font: inherit;
-    font-size: 12px;
+    font-size: var(--t-foot);
     font-weight: 500;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     transition: background-color var(--dur-micro), color var(--dur-micro);
   }
-
   .ver-switch button:hover:not(.active):not(:disabled) {
     color: var(--label);
   }
-
   .ver-switch button.active {
     background: var(--label);
     color: var(--base);
-    font-weight: 600;
   }
-
   .ver-switch button:disabled {
     opacity: 0.5;
     cursor: default;
+  }
+
+  .mini-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 99px;
+    background: var(--orange);
+  }
+  .mini-dot.ok {
+    background: var(--green);
+  }
+  .ver-switch button.active .mini-dot.ok {
+    background: var(--green);
+  }
+
+  .state-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--edge);
+    border-radius: 99px;
+    background: var(--base);
+    font-size: var(--t-foot);
+    font-weight: 500;
+    color: var(--label-2);
+    white-space: nowrap;
   }
 
   h1 {
     margin: 0;
     font-size: var(--t-hero);
     font-weight: 700;
-    letter-spacing: -0.04em;
-    line-height: 1.04;
+    letter-spacing: -0.03em;
+    line-height: 1.08;
     color: var(--label);
   }
 
   .hero-meta {
-    margin-top: 10px;
-    font-size: 13.5px;
+    margin-top: 8px;
+    font-size: var(--t-sub);
     color: var(--label-2);
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 9px;
+    gap: 4px 18px;
+    overflow-x: clip;
   }
-
-  .ready-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--label);
-    font-weight: 500;
+  .hero-meta > span {
+    position: relative;
+    white-space: nowrap;
   }
-
-  .sep {
-    width: 3px;
-    height: 3px;
-    border-radius: 99px;
-    background: var(--label-3);
+  .hero-meta > span::before {
+    content: '·';
+    position: absolute;
+    left: -11px;
+    color: var(--label-3);
+    pointer-events: none;
   }
 
   .dot {
@@ -414,27 +624,73 @@
   .dot.warn {
     background: var(--orange);
   }
+  .dot.off {
+    background: var(--label-3);
+  }
 
-  .hero-actions {
+  .launch-inline {
+    padding: 12px 14px;
+    border: 1px solid var(--edge);
+    border-radius: var(--r-s);
+    background: var(--base);
+  }
+  .li-row {
     display: flex;
     align-items: center;
-    gap: 10px;
-    flex: none;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: var(--t-foot);
+    color: var(--label);
+  }
+  .li-stage {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 500;
+  }
+  .li-track {
+    margin-top: 8px;
+    height: 3px;
+    border-radius: 99px;
+    background: var(--fill);
+    overflow: hidden;
+  }
+  .li-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: var(--label);
+    transition: width 200ms linear;
+  }
+  .li-fill.indeterminate {
+    width: 35%;
+    animation: slide-ind 1.1s var(--ease) infinite;
+  }
+  @keyframes slide-ind {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(320%); }
+  }
+
+  .deck-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   .btn-play {
-    height: 42px;
-    padding: 0 24px;
+    height: var(--control-h-big);
+    padding: 0 22px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--r-s);
     background: var(--label);
     color: var(--base);
     font: inherit;
-    font-size: 14px;
+    font-size: var(--t-body);
     font-weight: 600;
     letter-spacing: -0.01em;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 8px;
     cursor: pointer;
     white-space: nowrap;
@@ -444,7 +700,7 @@
     opacity: 0.88;
   }
   .btn-play:active:not(:disabled) {
-    transform: scale(0.98);
+    transform: scale(var(--press-scale));
   }
   .btn-play.danger {
     background: var(--red);
@@ -461,143 +717,184 @@
   }
 
   .btn-ghost {
-    height: 42px;
-    padding: 0 15px;
+    height: var(--control-h-big);
+    padding: 0 16px;
     border: 1px solid var(--edge);
-    border-radius: 8px;
+    border-radius: var(--r-s);
     background: transparent;
     color: var(--label-2);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--t-sub);
     font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
     white-space: nowrap;
-    transition: color var(--dur-micro), border-color var(--dur-micro), background-color var(--dur-micro);
+    transition: color var(--dur-micro), border-color var(--dur-micro), background-color var(--dur-micro), transform var(--dur-micro) var(--ease);
   }
   .btn-ghost:hover {
     color: var(--label);
     border-color: var(--edge-hi);
-    background: var(--card);
+    background: var(--card-hover);
+  }
+  .btn-ghost:active {
+    transform: scale(var(--press-scale));
   }
 
-  /* Inline launch strip */
-  .launch-strip {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 18px;
-    padding: 14px 16px;
-    border: 1px solid var(--edge);
-    border-radius: 9px;
-    background: var(--card);
-  }
-  .ls-info {
-    flex: 1;
-    min-width: 0;
-  }
-  .ls-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+  /* 2x2 Stats Grid */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
-    font-size: 12.5px;
   }
-  .ls-top b {
+
+  .stat-tile {
+    padding: 16px 18px;
+    border: 1px solid var(--edge);
+    border-radius: var(--r-l);
+    background: var(--card);
+    text-align: left;
+    font: inherit;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+    cursor: pointer;
+    transition: border-color var(--dur-micro), background-color var(--dur-micro), transform var(--dur-micro) var(--ease);
+  }
+  .stat-tile:hover {
+    border-color: var(--edge-hi);
+    background: var(--card-hover);
+  }
+  .stat-tile:active {
+    transform: scale(var(--press-scale));
+  }
+  .stat-k {
+    font-size: var(--t-cap);
     font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--label-3);
+  }
+  .stat-v {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    color: var(--label);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stat-v.stat-text {
+    font-size: 18px;
+  }
+  .stat-s {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    color: var(--label);
-  }
-  .ls-track {
-    margin-top: 8px;
-    height: 3px;
-    border-radius: 99px;
-    background: var(--fill);
+    gap: 6px;
+    font-size: var(--t-foot);
+    color: var(--label-2);
+    white-space: nowrap;
     overflow: hidden;
-  }
-  .ls-fill {
-    height: 100%;
-    border-radius: 99px;
-    background: var(--label);
-    transition: width 200ms linear;
-  }
-  .ls-fill.indeterminate {
-    width: 35%;
-    animation: slide-ind 1.1s var(--ease) infinite;
-  }
-  @keyframes slide-ind {
-    0% { transform: translateX(-100%); }
-    100% { transform: translateX(320%); }
+    text-overflow: ellipsis;
   }
 
-  /* Open 2-column grid */
+  /* TIER 2: 3-COLUMN WORKSPACE */
   .home-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    gap: 40px;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: stretch;
+  }
+
+  .panel-card {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
   }
 
   .section-h {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
-    padding-bottom: 11px;
+    gap: 10px;
+    padding-bottom: 12px;
     border-bottom: 1px solid var(--edge);
     margin-bottom: 2px;
   }
   .section-h h2 {
     margin: 0;
-    font-size: 11.5px;
+    font-size: var(--t-cap);
     font-weight: 600;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--label-3);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .code-chip {
+    text-transform: none;
+    letter-spacing: 0;
+    padding: 1px 6px;
+    border: 1px solid var(--edge);
+    border-radius: var(--r-xs);
+    background: var(--base);
+    color: var(--label-2);
   }
   .section-h button {
     border: 0;
     background: transparent;
     color: var(--label-2);
     font: inherit;
-    font-size: 12px;
+    font-size: var(--t-foot);
     font-weight: 500;
     cursor: pointer;
+    white-space: nowrap;
     transition: color var(--dur-micro);
   }
   .section-h button:hover {
     color: var(--label);
   }
 
+  .rows {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+
   .hrow {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
-    padding: 12px 4px;
+    gap: 12px;
+    min-height: 58px;
+    padding: 10px 0;
     border-bottom: 1px solid var(--edge);
-    transition: background-color var(--dur-micro);
   }
   .hrow:last-child {
     border-bottom: 0;
-  }
-  .hrow:hover {
-    background: var(--fill-3);
   }
 
   .hrow-left {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 11px;
     min-width: 0;
+    flex: 1;
   }
   .sq {
     width: 32px;
     height: 32px;
-    border-radius: 7px;
+    border-radius: var(--r-s);
     border: 1px solid var(--edge);
-    background: var(--card);
+    background: var(--base);
     color: var(--label-2);
-    font-size: 11px;
+    font-size: var(--t-cap);
     font-weight: 700;
     display: inline-flex;
     align-items: center;
@@ -605,47 +902,62 @@
     flex: none;
   }
   .hrow-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
     min-width: 0;
+    flex: 1;
   }
   .hrow-text b {
-    display: block;
-    font-size: 13.5px;
+    font-size: var(--t-sub);
     font-weight: 500;
+    line-height: 1.3;
     color: var(--label);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .hrow-text span {
+  .subline {
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
+    font-size: var(--t-foot);
+    line-height: 1.3;
     color: var(--label-3);
+    min-width: 0;
+  }
+  .ellipsis {
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   .btn-sm {
-    height: 29px;
-    padding: 0 11px;
+    height: 30px;
+    padding: 0 12px;
     border: 1px solid var(--edge);
-    border-radius: 6px;
+    border-radius: var(--r-xs);
     background: transparent;
     color: var(--label-2);
     font: inherit;
-    font-size: 12px;
+    font-size: var(--t-foot);
     font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
     flex: none;
     white-space: nowrap;
-    transition: color var(--dur-micro), border-color var(--dur-micro), background-color var(--dur-micro);
+    transition: color var(--dur-micro), border-color var(--dur-micro), background-color var(--dur-micro), transform var(--dur-micro) var(--ease);
   }
   .btn-sm:hover:not(:disabled) {
     color: var(--label);
     border-color: var(--edge-hi);
     background: var(--card-hover);
+  }
+  .btn-sm:active:not(:disabled) {
+    transform: scale(var(--press-scale));
   }
   .btn-sm:disabled {
     opacity: 0.45;
@@ -653,73 +965,90 @@
   }
 
   .empty-line {
-    padding: 16px 4px;
-    font-size: 13px;
+    padding: 14px 0;
+    font-size: var(--t-sub);
     color: var(--label-3);
-  }
-  .empty-line b {
-    color: var(--label-2);
   }
   .notice-line {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    padding: 12px 0;
+  }
+  .notice-line .empty-line {
+    padding: 0;
   }
 
-  .changelog-strip {
-    margin-top: 12px;
-    padding-top: 18px;
-    border-top: 1px solid var(--edge);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
+  /* TIER 3: RELEASE NOTES */
+  .news-panel {
+    padding: 18px 20px;
   }
-  .cl-left {
+  .news-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    padding-top: 14px;
+  }
+  .news-item {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  .news-head {
     display: flex;
     align-items: center;
     gap: 10px;
-    min-width: 0;
   }
   .ver-tag {
-    font-family: var(--font-mono);
-    font-size: 11px;
-    color: var(--label-2);
-    border: 1px solid var(--edge);
-    background: var(--card);
     padding: 2px 7px;
-    border-radius: 5px;
-    flex: none;
-  }
-  .cl-left span:last-child {
-    font-size: 13px;
+    border: 1px solid var(--edge);
+    border-radius: var(--r-xs);
+    background: var(--base);
     color: var(--label-2);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
-  .cl-date {
-    font-size: 12px;
+  .news-head time {
+    font-size: var(--t-foot);
     color: var(--label-3);
-    flex: none;
+  }
+  .news-item b {
+    font-size: var(--t-body);
+    font-weight: 600;
+    color: var(--label);
+  }
+  .news-item ul {
+    margin: 0;
+    padding-left: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: var(--t-sub);
+    color: var(--label-2);
+  }
+  .news-item p {
+    font-size: var(--t-sub);
+    color: var(--label-2);
   }
 
   .mono {
     font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-size: var(--t-foot);
     color: var(--label-2);
   }
 
-  @media (max-width: 820px) {
-    .hero {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 20px;
+  @media (max-width: 1120px) {
+    .home-top {
+      grid-template-columns: 1fr;
     }
     .home-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 780px) {
+    .home-grid,
+    .news-grid {
       grid-template-columns: 1fr;
-      gap: 28px;
     }
   }
 </style>

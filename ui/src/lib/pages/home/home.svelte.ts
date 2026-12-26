@@ -4,8 +4,7 @@
  *   news               overview_get_news (the launcher changelog)
  *   play together      list_servers (the player's own servers) + ping_server_details,
  *                      list_lan_worlds (worlds opened to LAN nearby)
- *   friends online     friendsLive (social_sync), signed in by core with the active
- *                      account; friendsLive.connection says when it cannot be
+ *   friends online     friendsLive (social_sync)
  */
 
 import { call } from '../../shell/ipc';
@@ -16,6 +15,7 @@ export interface NewsItem {
   date: string;
   title: string;
   text: string;
+  bullets: string[];
 }
 
 interface ReleaseNote {
@@ -23,6 +23,14 @@ interface ReleaseNote {
   date_text: string;
   short_title: string;
   items: Array<{ text: string }>;
+}
+
+export interface WorldSummary {
+  display_name: string;
+  folder_path: string;
+  game_mode?: string;
+  last_played?: number | null;
+  size_bytes?: number | null;
 }
 
 export interface PlayServer {
@@ -44,20 +52,19 @@ export interface LanWorld {
 }
 
 /** How many saved servers Home shows; the rest are on the Servers page. */
-export const HOME_SERVERS = 3;
+export const HOME_SERVERS = 4;
 
 class Home {
   worlds = $state<Record<string, number>>({});
+  recentWorlds = $state<Record<string, WorldSummary[]>>({});
   news = $state<NewsItem[]>([]);
   servers = $state<PlayServer[]>([]);
-  /** Total saved servers (Home shows the first HOME_SERVERS). */
   serverCount = $state(0);
   pings = $state<Record<string, ServerPing>>({});
   lan = $state<LanWorld[]>([]);
   friends = $state<FriendItem[]>([]);
-  /** True once friendsLive has delivered at least one sync with friends data. */
+  /** True once friendsLive has delivered at least one sync. */
   friendsKnown = $state(false);
-  /** Friends sign-in with the active account (signed in, connecting, unreachable…). */
   connection = $state<FriendsConnection>({ state: 'connecting' });
 
   private stopFriends: (() => void) | null = null;
@@ -70,27 +77,39 @@ class Home {
     const entries = await Promise.all(
       buildIds.map(async (id) => {
         try {
-          const list = await call<unknown[]>('workshop_list_worlds', { version: id });
-          return [id, list.length] as const;
+          const list = await call<WorldSummary[]>('workshop_list_worlds', { version: id });
+          const sorted = [...(list ?? [])].sort((a, b) => (b.last_played ?? 0) - (a.last_played ?? 0));
+          return [id, list?.length ?? 0, sorted.slice(0, 4)] as const;
         } catch {
           return null;
         }
       })
     );
-    const next: Record<string, number> = {};
-    for (const e of entries) if (e) next[e[0]] = e[1];
-    this.worlds = next;
+    const counts: Record<string, number> = {};
+    const recent: Record<string, WorldSummary[]> = {};
+    for (const e of entries) {
+      if (e) {
+        counts[e[0]] = e[1];
+        recent[e[0]] = e[2];
+      }
+    }
+    this.worlds = counts;
+    this.recentWorlds = recent;
   }
 
   async loadNews(): Promise<void> {
     try {
       const notes = await call<ReleaseNote[]>('overview_get_news');
-      this.news = notes.slice(0, 2).map((n) => ({
-        version: n.version,
-        date: n.date_text,
-        title: n.short_title,
-        text: n.items.map((i) => i.text).filter(Boolean).slice(0, 2).join(' '),
-      }));
+      this.news = notes.slice(0, 2).map((n) => {
+        const bullets = n.items.map((i) => i.text).filter(Boolean);
+        return {
+          version: n.version,
+          date: n.date_text,
+          title: n.short_title,
+          text: bullets.slice(0, 2).join(' '),
+          bullets: bullets.slice(0, 3),
+        };
+      });
     } catch {
       this.news = [];
     }
@@ -130,7 +149,7 @@ class Home {
     this.connection = { ...friendsLive.connection };
     const stopData = friendsLive.onData((data) => {
       this.friends = [...(data.friends ?? [])];
-      this.friendsKnown = this.friends.length > 0;
+      this.friendsKnown = true;
     });
     const stopConn = friendsLive.onConnection((c) => (this.connection = { ...c }));
     this.stopFriends = () => {

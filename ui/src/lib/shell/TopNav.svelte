@@ -1,6 +1,7 @@
 <!--
-  TopNav — single-row monochrome top navigation bar (Vercel / Linear inspired).
-  Replaces both Sidebar and TopLine: no sidebar, no bottom bar, maximum breathing room.
+  TopNav — single-row monochrome top navigation bar.
+  Includes Back/Forward, localized Build tab, Ctrl+K search pill, global launch status pill,
+  profile menu (fixed width, opens downward), and native window controls.
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -8,6 +9,7 @@
   import { builds } from './builds.svelte';
   import { accounts } from './accounts.svelte';
   import { openSignIn } from './accountUi.svelte';
+  import { launch } from './launch.svelte';
   import AccountMenu from './AccountMenu.svelte';
   import { friendsLive } from '../services/friendsLive';
   import { call } from './ipc';
@@ -34,8 +36,12 @@
   const currentBuild = $derived(buildIdOf(router.route));
 
   let friendsOnline = $state(friendsLive.friends.filter((f) => f.status !== 'offline').length);
+  let friendsAlerts = $state(friendsLive.requests.length + friendsLive.invites.length);
   onMount(() =>
-    friendsLive.onData((d) => (friendsOnline = (d.friends ?? []).filter((f) => f.status !== 'offline').length))
+    friendsLive.onData((d) => {
+      friendsOnline = (d.friends ?? []).filter((f) => f.status !== 'offline').length;
+      friendsAlerts = (d.requests?.length ?? 0) + (d.invites?.length ?? 0);
+    })
   );
 
   function open(e: MouseEvent, route: Route) {
@@ -73,15 +79,19 @@
 
 <header class="topnav" data-tauri-drag-region>
   <div class="left">
-    <a
-      href="#home"
-      class="brand"
-      onclick={(e) => open(e, 'home')}
-      aria-label="Wex"
-    >
+    <a href="#home" class="brand" onclick={(e) => open(e, 'home')} aria-label="Wex">
       <span class="brand-box" aria-hidden="true">W</span>
       <span class="brand-name">Wex</span>
     </a>
+
+    <div class="history" role="group" aria-label={t('shell.nav_label')}>
+      <button type="button" aria-label={t('shell.back')} title={t('shell.back')} disabled={!router.canBack} onclick={() => router.goBack()}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" /></svg>
+      </button>
+      <button type="button" aria-label={t('shell.forward')} title={t('shell.forward')} disabled={!router.canForward} onclick={() => router.goForward()}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" /></svg>
+      </button>
+    </div>
 
     <nav class="links" aria-label={t('shell.nav_label')}>
       {#each SECTIONS as id (id)}
@@ -89,9 +99,10 @@
           <a
             href="#{buildRoute(builds.selectedId)}"
             class:active={currentBuild !== null}
+            aria-current={currentBuild !== null ? 'page' : undefined}
             onclick={(e) => open(e, buildRoute(builds.selectedId))}
           >
-            Сборка
+            {t('shell.builds')}
           </a>
         {/if}
         <a
@@ -101,8 +112,10 @@
           onclick={(e) => open(e, id)}
         >
           <span>{t(LABEL[id])}</span>
-          {#if id === 'friends' && friendsOnline > 0}
-            <span class="badge" aria-label={t('shell.friends_online_count', { n: friendsOnline })}>{friendsOnline}</span>
+          {#if id === 'friends' && (friendsAlerts > 0 || friendsOnline > 0)}
+            <span class="badge" class:alert={friendsAlerts > 0} aria-label={t('shell.friends_online_count', { n: friendsOnline })}>
+              {friendsAlerts > 0 ? friendsAlerts : friendsOnline}
+            </span>
           {/if}
         </a>
       {/each}
@@ -110,14 +123,31 @@
   </div>
 
   <div class="right">
+    {#if launch.phase !== 'idle'}
+      <button type="button" class="launch-chip" class:running={launch.phase === 'running'} onclick={() => router.go('home')}>
+        <span class="sdot" class:pulse={launch.phase === 'launching'} aria-hidden="true"></span>
+        <span>
+          {#if launch.phase === 'running'}
+            {launch.version ?? builds.selectedId}
+          {:else if launch.percent !== null}
+            {Math.round(launch.percent)}%
+          {:else}
+            {launch.version ?? builds.selectedId}
+          {/if}
+        </span>
+      </button>
+    {/if}
+
     <button
       type="button"
-      class="icon-btn"
-      title={t('shell.search')}
+      class="search-pill"
+      title={`${t('shell.search')} (${t('shell.search_kbd')})`}
       aria-label={t('shell.search')}
       onclick={() => window.dispatchEvent(new CustomEvent('wex-open-command'))}
     >
       <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg>
+      <span class="stext">{t('shell.search')}</span>
+      <kbd>{t('shell.search_kbd')}</kbd>
     </button>
 
     <div class="me-wrap">
@@ -133,7 +163,12 @@
         <span class="avatar" aria-hidden="true">{signedOut ? '?' : initial(builds.playerName)}</span>
         <span class="pname">{signedOut ? t('acc.sign_in') : builds.playerName}</span>
         {#if !signedOut}
-          <span class="sdot" class:off={!online} aria-hidden="true"></span>
+          <span
+            class="sdot"
+            class:off={!online}
+            class:warn={Boolean(accounts.active?.needs_sign_in)}
+            title={online ? t('shell.online') : t('shell.offline')}
+          ></span>
         {/if}
       </button>
     </div>
@@ -169,7 +204,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    padding: 0 20px 0 24px;
+    padding: 0 18px 0 24px;
     background: var(--base);
     border-bottom: 1px solid var(--edge);
     z-index: 20;
@@ -178,7 +213,7 @@
   .left {
     display: flex;
     align-items: center;
-    gap: 24px;
+    gap: 16px;
     min-width: 0;
   }
 
@@ -202,14 +237,50 @@
     justify-content: center;
     font-size: 12px;
     font-weight: 800;
-    letter-spacing: -0.05em;
     line-height: 1;
   }
 
   .brand-name {
     font-size: 14px;
     font-weight: 700;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.02em;
+  }
+
+  .history {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding-left: 8px;
+    border-left: 1px solid var(--edge);
+    flex: none;
+  }
+  .history button {
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--label-2);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: color var(--dur-micro), background-color var(--dur-micro);
+  }
+  .history button:hover:not(:disabled) {
+    color: var(--label);
+    background: var(--fill-2);
+  }
+  .history button:disabled {
+    color: var(--label-3);
+    opacity: 0.45;
+    cursor: default;
+  }
+  .history svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
   }
 
   .links {
@@ -226,35 +297,41 @@
 
   .links a {
     height: 30px;
-    padding: 0 10px;
+    padding: 0 11px;
+    border: 1px solid transparent;
     border-radius: 6px;
     text-decoration: none;
-    font-size: 13px;
+    font-size: var(--t-sub);
     font-weight: 500;
     color: var(--label-2);
     display: inline-flex;
     align-items: center;
     gap: 6px;
     white-space: nowrap;
-    transition: color var(--dur-micro), background-color var(--dur-micro);
+    transition: color var(--dur-micro), background-color var(--dur-micro), border-color var(--dur-micro);
   }
   .links a:hover {
     color: var(--label);
-    background: var(--card);
+    background: var(--fill-2);
   }
   .links a.active {
     color: var(--label);
-    background: var(--card-hover);
+    background: var(--card);
+    border-color: var(--edge);
   }
 
   .badge {
-    font-size: 11px;
+    font-size: var(--t-cap);
     font-weight: 600;
     line-height: 1;
     padding: 2px 6px;
     border-radius: 99px;
     background: var(--fill);
     color: var(--label-2);
+  }
+  .badge.alert {
+    background: var(--label);
+    color: var(--base);
   }
 
   .right {
@@ -264,28 +341,64 @@
     flex: none;
   }
 
-  .icon-btn {
-    width: 30px;
+  .launch-chip {
     height: 30px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: var(--label-3);
-    display: grid;
-    place-items: center;
-    cursor: pointer;
-    transition: color var(--dur-micro), background-color var(--dur-micro);
-  }
-  .icon-btn:hover {
+    padding: 0 10px;
+    border: 1px solid var(--edge-hi);
+    border-radius: 7px;
+    background: var(--card);
     color: var(--label);
+    font: inherit;
+    font-size: var(--t-foot);
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    transition: background-color var(--dur-micro);
+  }
+  .launch-chip:hover {
     background: var(--card-hover);
   }
-  .icon-btn svg {
-    width: 15px;
-    height: 15px;
+
+  .search-pill {
+    height: 30px;
+    padding: 0 8px 0 10px;
+    border: 1px solid var(--edge);
+    border-radius: 7px;
+    background: var(--card);
+    color: var(--label-2);
+    font: inherit;
+    font-size: var(--t-foot);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: color var(--dur-micro), border-color var(--dur-micro), background-color var(--dur-micro);
+  }
+  .search-pill:hover {
+    color: var(--label);
+    border-color: var(--edge-hi);
+    background: var(--card-hover);
+  }
+  .search-pill svg {
+    width: 14px;
+    height: 14px;
     fill: none;
     stroke: currentColor;
     stroke-width: 1.8;
+    flex: none;
+  }
+  .search-pill kbd {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--label-3);
+    border: 1px solid var(--edge);
+    background: var(--base);
+    padding: 1px 5px;
+    border-radius: 4px;
+    line-height: 1.3;
   }
 
   .me-wrap {
@@ -300,13 +413,13 @@
     background: var(--card);
     color: var(--label);
     font: inherit;
-    font-size: 12.5px;
+    font-size: var(--t-sub);
     font-weight: 500;
     display: inline-flex;
     align-items: center;
     gap: 7px;
     cursor: pointer;
-    max-width: 160px;
+    max-width: 168px;
     transition: border-color var(--dur-micro), background-color var(--dur-micro);
   }
   .profile-btn:hover {
@@ -341,18 +454,24 @@
   .sdot.off {
     background: var(--label-3);
   }
+  .sdot.warn {
+    background: var(--orange);
+  }
+  .sdot.pulse {
+    background: var(--label);
+  }
 
   .winctl {
     display: flex;
     align-items: center;
     gap: 2px;
-    margin-left: 6px;
-    padding-left: 10px;
+    margin-left: 4px;
+    padding-left: 8px;
     border-left: 1px solid var(--edge);
   }
   .winctl button {
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     border: 0;
     border-radius: 6px;
     background: transparent;
@@ -363,7 +482,7 @@
     transition: color var(--dur-micro), background-color var(--dur-micro);
   }
   .winctl button:hover {
-    background: var(--card-hover);
+    background: var(--fill-2);
     color: var(--label);
   }
   .winctl button.close:hover {
@@ -378,11 +497,24 @@
     stroke-width: 1.5;
   }
 
-  /* AccountMenu opens downward from top-right instead of upward from bottom-left */
+  /* Fix AccountMenu dropdown anchoring & width when inside TopNav */
   .me-wrap :global(.menu) {
     top: calc(100% + 8px);
     bottom: auto;
     left: auto;
     right: 0;
+    min-width: 224px;
+    width: max-content;
+    max-width: 280px;
+  }
+
+  @media (max-width: 1040px) {
+    .stext,
+    .search-pill kbd {
+      display: none;
+    }
+    .search-pill {
+      padding: 0 8px;
+    }
   }
 </style>

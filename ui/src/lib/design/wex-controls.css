@@ -264,6 +264,7 @@
 }
 .wx .switch[aria-checked='true']::after {
   transform: translateX(16px);
+  background: var(--blue-ink);
 }
 .wx .switch[disabled] {
   opacity: 0.4;
