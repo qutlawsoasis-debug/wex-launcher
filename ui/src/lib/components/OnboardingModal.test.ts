@@ -280,8 +280,8 @@ describe('OnboardingModal Component (Apple HIG Onboarding)', () => {
     await tick();
 
     expect(target.textContent).not.toContain('готов к запуску');
-    // In absence of events, should honestly show "Подготавливаем…" without percentages
-    expect(target.textContent).toContain('Подготавливаем…');
+    // Fake background prewarm banner was removed from onboarding welcome step.
+    expect(target.querySelector('.prewarm-banner')).toBeNull();
     expect(target.querySelector('.prewarm-pct')).toBeNull();
 
     vi.useRealTimers();

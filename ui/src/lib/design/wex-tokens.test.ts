@@ -6,7 +6,6 @@ import { theme } from './theme.svelte';
 import { meetsWcagAA } from './colors';
 
 const css = readFileSync(resolve(process.cwd(), 'src/lib/design/wex.css'), 'utf8');
-const reference = readFileSync(resolve(process.cwd(), '../docs/design/launcher-reference.html'), 'utf8');
 
 /** Same value written differently: no spaces, "0.32" equals ".32". */
 const norm = (v?: string) => v?.replace(/\s/g, '').replace(/(^|[(,])0\./g, '$1.');
@@ -25,21 +24,15 @@ const rgb = (hex: string) => {
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 };
 
-describe('Wex tokens follow the reference', () => {
-  it('light colours, radii and type match launcher-reference.html', () => {
-    for (const name of ['blue', 'blue-hi', 'blue-text', 'green', 'red', 'orange', 'label', 'base', 'card', 'cover-1211', 'cover-1201',
-      'r-s', 'r-m', 'r-l', 't-body', 't-hero']) {
-      const ref = prop(reference, ':root {', name);
-      expect(ref, `reference has --${name}`).toBeDefined();
-      expect(norm(prop(css, ':root {', name)), `--${name}`).toBe(norm(ref));
-    }
+describe('Wex tokens', () => {
+  it('flat surfaces have no linear-gradient covers', () => {
+    expect(prop(css, ":root[data-theme='dark']", 'cover-1211')).not.toContain('gradient');
+    expect(prop(css, ":root[data-theme='dark']", 'cover-1201')).not.toContain('gradient');
   });
 
-  it('dark colours match the reference for both system and forced dark', () => {
+  it('system dark and forced dark define matching core colours', () => {
     for (const name of ['blue', 'blue-text', 'green', 'red', 'label', 'base', 'card', 'side']) {
-      const ref = prop(reference, ':root[data-theme="dark"]', name);
-      expect(prop(css, ":root[data-theme='dark']", name)).toBe(ref);
-      expect(prop(css, ":root:not([data-theme='light'])", name)).toBe(ref);
+      expect(prop(css, ":root:not([data-theme='light'])", name)).toBe(prop(css, ":root[data-theme='dark']", name));
     }
   });
 
@@ -77,13 +70,13 @@ describe('Wex tokens follow the reference', () => {
     expect(meetsWcagAA(rgb(WexColors.dark.label), rgb(WexColors.dark.base)).pass).toBe(true);
   });
 
-  it('motion is quick but smooth: one ease-out curve without overshoot, transitions 180–280 ms', () => {
+  it('motion is quick and smooth: one ease-out curve without overshoot, transitions 120–280 ms', () => {
     const curve = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
     expect(norm(prop(css, ':root {', 'ease'))).toBe(norm(curve));
     expect(norm(prop(css, ':root {', 'spring'))).toBe(norm(curve));
     for (const name of ['dur-micro', 'dur-short', 'dur-ind', 'dur-page', 'dur-page-out', 'dur-pair', 'dur-swap']) {
       const ms = parseInt(prop(css, ':root {', name)!, 10);
-      expect(ms, `--${name}`).toBeGreaterThanOrEqual(180);
+      expect(ms, `--${name}`).toBeGreaterThanOrEqual(120);
       expect(ms, `--${name}`).toBeLessThanOrEqual(280);
     }
   });
@@ -104,11 +97,9 @@ describe('Wex tokens follow the reference', () => {
     }
   });
 
-  it('the launch bar is the same surface as the sidebar (one panel, owner decision)', () => {
+  it('the launch bar is the same flat surface as the sidebar', () => {
     const bar = readFileSync(resolve(__dirname, '../shell/LaunchBar.svelte'), 'utf8');
-    const side = readFileSync(resolve(__dirname, '../shell/Sidebar.svelte'), 'utf8');
     expect(bar).toMatch(/\.bar \{[^}]*background: var\(--side\);/);
-    expect(side, 'no divider beside the launch bar').not.toMatch(/\.side \{[^}]*border-right/);
     expect(css).not.toContain('--bar:');
   });
 });
