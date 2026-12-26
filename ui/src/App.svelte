@@ -329,29 +329,31 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <div class="app" class:game-active={isRunning} data-theme={theme.isDark ? 'dark' : 'light'}>
-  <TopNav online={network.isOnline} />
+  <TopNav />
 
-  <main class="main" bind:this={mainEl}>
-    <div class="container">
-      <div class="update-slot"><UpdateCard /></div>
-      {#key router.version}
-        <div class="page wx" data-route={router.route} use:stagger>
-          {#if router.route === 'home'}
-            <HomePage />
-          {:else if routeBuild}
-            <BuildPage version={routeBuild} />
-          {:else if router.route === 'servers'}
-            <ServersPage />
-          {:else if router.route === 'friends'}
-            <FriendsPage />
-          {:else if router.route === 'wardrobe'}
-            <WardrobePage />
-          {:else if router.route === 'options'}
-            <SettingsPage onopenonboarding={() => (showOnboarding = true)} />
-          {/if}
-        </div>
-      {/key}
-    </div>
+  <main class="main" class:home-main={router.route === 'home'} bind:this={mainEl}>
+    {#if router.route === 'home'}
+      <HomePage />
+    {:else}
+      <div class="container">
+        <div class="update-slot"><UpdateCard /></div>
+        {#key router.version}
+          <div class="page wx" data-route={router.route} use:stagger>
+            {#if routeBuild}
+              <BuildPage version={routeBuild} />
+            {:else if router.route === 'servers'}
+              <ServersPage />
+            {:else if router.route === 'friends'}
+              <FriendsPage />
+            {:else if router.route === 'wardrobe'}
+              <WardrobePage />
+            {:else if router.route === 'options'}
+              <SettingsPage onopenonboarding={() => (showOnboarding = true)} />
+            {/if}
+          </div>
+        {/key}
+      </div>
+    {/if}
   </main>
 
   <ToastHost />
@@ -404,6 +406,11 @@
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
+  }
+  .main.home-main {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
   .container {
     max-width: var(--container-max, 1320px);
