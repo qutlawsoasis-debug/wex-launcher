@@ -142,7 +142,7 @@
   >
     <div
       bind:this={cardEl}
-      class="sheet-card"
+      class="sheet-card wx"
       style="max-width: {maxWidth};"
       onclick={(e) => e.stopPropagation()}
       onkeydown={handleCardKeyDown}

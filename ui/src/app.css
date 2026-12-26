@@ -7,7 +7,7 @@
   box-sizing: border-box;
 }
 
-:focus-visible {
+:focus-visible:not(.field) {
   /* Reference: 3 px ring in the text blue. */
   outline: 3px solid var(--blue-text) !important;
   outline-offset: 2px !important;

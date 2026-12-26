@@ -33,6 +33,7 @@
   font-size: var(--t-sub);
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   white-space: nowrap;
   transition:
@@ -156,6 +157,7 @@
 .wx .live {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
 }
 .wx .dot {
