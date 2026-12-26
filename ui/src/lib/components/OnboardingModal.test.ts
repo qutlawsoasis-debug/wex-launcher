@@ -39,9 +39,9 @@ describe('OnboardingModal Component (Apple HIG Onboarding)', () => {
 
     await tick();
 
-    expect(target.textContent).toContain('Добро пожаловать в Wex');
-    expect(target.textContent).toContain('Оптимальная производительность');
-    expect(target.textContent).toContain('Друзья и локальная сеть');
+    expect(target.textContent).toContain('Настройка Wex');
+    expect(target.textContent).toContain('Готово к запуску');
+    expect(target.textContent).toContain('Игра с друзьями');
     expect(target.textContent).toContain('Начать настройку');
     expect(target.textContent).toContain('Пропустить');
   });
@@ -146,6 +146,39 @@ describe('OnboardingModal Component (Apple HIG Onboarding)', () => {
     // Click 1.20.1
     versionCards[1].click();
     await tick();
+    expect(versionCards[1].classList.contains('selected')).toBe(true);
+  });
+
+  it('stays on version step when switching version after starting on welcome', async () => {
+    comp = mount(OnboardingModal, {
+      target,
+      props: {
+        open: true,
+        initialStep: 'welcome',
+      },
+    });
+
+    await tick();
+    (target.querySelector('.footer-actions button') as HTMLButtonElement).click();
+    await tick();
+
+    const input = target.querySelector('#onboarding-nickname-input') as HTMLInputElement;
+    input.value = 'Steve_123';
+    input.dispatchEvent(new Event('input'));
+    await tick();
+
+    const nextNick = Array.from(target.querySelectorAll('.footer-actions button')).find((b) =>
+      b.textContent?.includes('Далее')
+    ) as HTMLButtonElement;
+    nextNick.click();
+    await tick();
+    expect(target.textContent).toContain('Выберите версию игры');
+
+    const versionCards = Array.from(target.querySelectorAll('.version-card')) as HTMLButtonElement[];
+    versionCards[1].click();
+    await tick();
+
+    expect(target.textContent).toContain('Выберите версию игры');
     expect(versionCards[1].classList.contains('selected')).toBe(true);
   });
 
