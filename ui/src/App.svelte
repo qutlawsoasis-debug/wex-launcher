@@ -16,9 +16,7 @@
   import { friendsLive, lobbyInviteTitle, parseWexJoinUri } from './lib/services/friendsLive';
   import UpdateCard from './lib/components/UpdateCard.svelte';
 
-  import Sidebar from './lib/shell/Sidebar.svelte';
-  import TopLine from './lib/shell/TopLine.svelte';
-  import LaunchBar from './lib/shell/LaunchBar.svelte';
+  import TopNav from './lib/shell/TopNav.svelte';
   import ToastHost from './lib/shell/ToastHost.svelte';
   import CommandPalette from './lib/shell/CommandPalette.svelte';
   import { palette } from './lib/shell/commands.svelte';
@@ -331,32 +329,31 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <div class="app" class:game-active={isRunning} data-theme={theme.isDark ? 'dark' : 'light'}>
-  <Sidebar online={network.isOnline}>
-    {#snippet footer()}<UpdateCard />{/snippet}
-  </Sidebar>
+  <TopNav online={network.isOnline} />
 
   <main class="main" bind:this={mainEl}>
-    <TopLine />
-    {#key router.version}
-      <div class="page wx" data-route={router.route} use:stagger>
-        {#if router.route === 'home'}
-          <HomePage />
-        {:else if routeBuild}
-          <BuildPage version={routeBuild} />
-        {:else if router.route === 'servers'}
-          <ServersPage />
-        {:else if router.route === 'friends'}
-          <FriendsPage />
-        {:else if router.route === 'wardrobe'}
-          <WardrobePage />
-        {:else if router.route === 'options'}
-          <SettingsPage onopenonboarding={() => (showOnboarding = true)} />
-        {/if}
-      </div>
-    {/key}
+    <div class="container">
+      <div class="update-slot"><UpdateCard /></div>
+      {#key router.version}
+        <div class="page wx" data-route={router.route} use:stagger>
+          {#if router.route === 'home'}
+            <HomePage />
+          {:else if routeBuild}
+            <BuildPage version={routeBuild} />
+          {:else if router.route === 'servers'}
+            <ServersPage />
+          {:else if router.route === 'friends'}
+            <FriendsPage />
+          {:else if router.route === 'wardrobe'}
+            <WardrobePage />
+          {:else if router.route === 'options'}
+            <SettingsPage onopenonboarding={() => (showOnboarding = true)} />
+          {/if}
+        </div>
+      {/key}
+    </div>
   </main>
 
-  <LaunchBar />
   <ToastHost />
   <CommandPalette />
 
@@ -394,25 +391,32 @@
     width: 100vw;
     overflow: hidden;
     isolation: isolate;
-    display: grid;
-    grid-template-columns: var(--side-w) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
+    display: flex;
+    flex-direction: column;
     background: var(--base);
     color: var(--label);
     font-family: var(--font);
   }
   .main {
     position: relative;
+    flex: 1;
     min-width: 0;
     min-height: 0;
-    overflow: auto;
-    /* The sidebar and the launch bar are one surface around the content (HIG ›
-       Layout: the background continues under the bars), so the dividing line runs
-       only along the content: here, not on the sidebar beside the launch bar. */
-    border-left: 1px solid var(--edge);
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .container {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 36px 32px 48px;
+  }
+  .update-slot:empty {
+    display: none;
+  }
+  .update-slot {
+    margin-bottom: 20px;
   }
   .page {
-    padding: 0 var(--gutter) 32px;
     display: flex;
     flex-direction: column;
     gap: 28px;

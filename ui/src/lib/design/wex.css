@@ -1,19 +1,16 @@
-/* Wex design tokens — modern minimalist dark/light system (Linear / Vercel / Raycast inspired).
- *
- * Palette: deep obsidian neutrals in dark mode, crisp paper neutrals in light mode,
- * hairline 1px borders instead of heavy blurs, tight architectural typography on Onest.
- * One crisp accent (blue) for interactive highlights; emerald for live/on; rose for Stop/danger.
+/* Wex design tokens — pure monochrome minimalist system (Vercel / Linear inspired).
+ * Zero gradients, zero glow shadows, crisp 1px hairline borders, Onest Variable.
  */
 
 @import '@fontsource-variable/onest/index.css';
 
 :root {
   /* Light theme */
-  --blue: #0066dc;
-  --blue-hi: #0a74ee;
-  --blue-text: #0062d1;
-  --blue-ink: #ffffff;
-  --blue-tint: rgba(0, 102, 220, 0.1);
+  --blue: #09090b;
+  --blue-hi: #27272a;
+  --blue-text: #09090b;
+  --blue-ink: #fafafa;
+  --blue-tint: rgba(9, 9, 11, 0.08);
   --green: #16a34a;
   --red: #dc2626;
   --orange: #d97706;
@@ -21,57 +18,55 @@
   --label: #09090b;
   --label-2: #52525b;
   --label-3: #8e8e97;
-  --fill: rgba(9, 9, 11, 0.1);
-  --fill-2: rgba(9, 9, 11, 0.06);
-  --fill-3: rgba(9, 9, 11, 0.035);
-  --separator: rgba(9, 9, 11, 0.08);
+  --fill: rgba(9, 9, 11, 0.09);
+  --fill-2: rgba(9, 9, 11, 0.05);
+  --fill-3: rgba(9, 9, 11, 0.03);
+  --separator: #e4e4e7;
 
-  --base: #f7f7f8;
-  --side: #f0f0f2;
+  --base: #fafafa;
+  --side: #f4f4f5;
   --card: #ffffff;
-  --card-hover: #fafafa;
-  --edge: rgba(9, 9, 11, 0.09);
-  --edge-hi: rgba(9, 9, 11, 0.15);
-  --shade: rgba(0, 0, 0, 0.08);
-  --veil: rgba(247, 247, 248, 0.85);
+  --card-hover: #f4f4f5;
+  --edge: #e4e4e7;
+  --edge-hi: #d4d4d8;
+  --shade: rgba(0, 0, 0, 0.06);
+  --veil: rgba(250, 250, 250, 0.9);
   --veil-strong: #ffffff;
 
-  /* Build hero surfaces (clean tinted architectural surfaces) */
+  /* Monochrome build surfaces */
   --cover-ink: #fafafa;
-  --cover-1211: #131c2e;
-  --cover-1201: #10241b;
-  --cover-1211-accent: #60a5fa;
-  --cover-1201-accent: #4ade80;
-  --cover-new: rgba(9, 9, 11, 0.08);
+  --cover-1211: #18181b;
+  --cover-1201: #18181b;
+  --cover-new: rgba(9, 9, 11, 0.06);
   --hero-btn: rgba(255, 255, 255, 0.12);
-  --hero-btn-hi: rgba(255, 255, 255, 0.18);
+  --hero-btn-hi: rgba(255, 255, 255, 0.2);
 
   /* Wardrobe stage */
-  --stage-a: rgba(0, 102, 220, 0.08);
-  --stage-b: rgba(9, 9, 11, 0.04);
-  --floor: rgba(0, 0, 0, 0.14);
-  --warn-fill: rgba(217, 119, 6, 0.92);
+  --stage-a: rgba(9, 9, 11, 0.04);
+  --stage-b: rgba(9, 9, 11, 0.02);
+  --floor: rgba(0, 0, 0, 0.12);
+  --warn-fill: #d97706;
 
   /* Miniature windows on theme cards */
-  --mwl-bg: #e8e8ed;
+  --mwl-bg: #e4e4e7;
   --mwl-a: #ffffff;
-  --mwl-b: #dcdce1;
-  --mwl-c: #0066dc;
-  --mwd-bg: #0b0b0d;
-  --mwd-a: #151518;
+  --mwl-b: #d4d4d8;
+  --mwl-c: #09090b;
+  --mwd-bg: #09090b;
+  --mwd-a: #141417;
   --mwd-b: #101013;
-  --mwd-c: #2563eb;
-  --mws-a: rgba(140, 140, 150, 0.5);
-  --mws-b: rgba(140, 140, 150, 0.35);
+  --mwd-c: #fafafa;
+  --mws-a: rgba(161, 161, 170, 0.5);
+  --mws-b: rgba(161, 161, 170, 0.3);
 
-  /* Monogram backgrounds */
-  --av-1: #ea580c;
-  --av-2: #0284c7;
-  --av-3: #16a34a;
-  --av-4: #e11d48;
-  --av-5: #71717a;
+  /* Monochrome avatar fallbacks */
+  --av-1: #27272a;
+  --av-2: #27272a;
+  --av-3: #27272a;
+  --av-4: #27272a;
+  --av-5: #27272a;
 
-  /* Typography: Onest Variable — tight, crisp desktop scale */
+  /* Typography */
   --font: 'Onest Variable', 'Onest', -apple-system, 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Cascadia Code', Consolas, 'SF Mono', monospace;
   --t-cap: 11px;
@@ -80,19 +75,19 @@
   --t-body: 14px;
   --t-t3: 16px;
   --t-t2: 20px;
-  --t-t1: 26px;
-  --t-hero: 40px;
+  --t-t1: 28px;
+  --t-hero: 44px;
   --w-regular: 400;
   --w-medium: 500;
   --w-semibold: 600;
   --w-bold: 700;
   --w-display: 700;
 
-  /* Radii: crisp, architectural */
+  /* Radii */
   --r-xs: 5px;
   --r-s: 7px;
   --r-m: 9px;
-  --r-l: 12px;
+  --r-l: 10px;
   --r-pill: 999px;
   --r-window: 12px;
 
@@ -102,99 +97,100 @@
   --row-nav: 34px;
   --row-lib: 46px;
   --control-h: 34px;
-  --control-h-big: 40px;
-  --gutter: 24px;
+  --control-h-big: 42px;
+  --gutter: 32px;
 
-  /* Motion: crisp ease-out, zero overshoot */
+  /* Motion */
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --spring: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --dur-micro: 150ms;
-  --dur-short: 190ms;
-  --dur-ind: 220ms;
-  --dur-page: 220ms;
-  --dur-page-out: 140ms;
-  --dur-pair: 260ms;
-  --dur-swap: 180ms;
-  --dur-started: 500ms;
-  --stagger: 30ms;
+  --dur-micro: 140ms;
+  --dur-short: 180ms;
+  --dur-ind: 200ms;
+  --dur-page: 200ms;
+  --dur-page-out: 130ms;
+  --dur-pair: 240ms;
+  --dur-swap: 170ms;
+  --dur-started: 450ms;
+  --stagger: 25ms;
   --press-scale: 0.98;
-  --hover-lift: -1px;
+  --hover-lift: 0px;
 
-  --lift: 0 8px 24px rgba(0, 0, 0, 0.14);
+  --lift: none;
   --sweep: rgba(255, 255, 255, 0.2);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --blue: #2563eb;
-    --blue-hi: #3b82f6;
-    --blue-text: #60a5fa;
-    --blue-tint: rgba(37, 99, 235, 0.16);
+    --blue: #fafafa;
+    --blue-hi: #e4e4e7;
+    --blue-text: #fafafa;
+    --blue-ink: #09090b;
+    --blue-tint: rgba(255, 255, 255, 0.08);
     --green: #22c55e;
     --red: #ef4444;
     --orange: #f59e0b;
 
     --label: #fafafa;
     --label-2: #a1a1aa;
-    --label-3: #686872;
-    --fill: rgba(255, 255, 255, 0.09);
-    --fill-2: rgba(255, 255, 255, 0.055);
-    --fill-3: rgba(255, 255, 255, 0.03);
-    --separator: rgba(255, 255, 255, 0.065);
+    --label-3: #63636c;
+    --fill: rgba(255, 255, 255, 0.08);
+    --fill-2: rgba(255, 255, 255, 0.045);
+    --fill-3: rgba(255, 255, 255, 0.025);
+    --separator: #1e1e23;
 
-    --base: #0b0b0d;
-    --side: #0e0e11;
-    --card: #121215;
-    --card-hover: #17171b;
-    --edge: rgba(255, 255, 255, 0.075);
-    --edge-hi: rgba(255, 255, 255, 0.13);
+    --base: #09090b;
+    --side: #09090b;
+    --card: #111114;
+    --card-hover: #16161a;
+    --edge: #1e1e23;
+    --edge-hi: #2e2e35;
     --shade: rgba(0, 0, 0, 0.5);
-    --veil: rgba(8, 8, 10, 0.72);
-    --veil-strong: #121215;
+    --veil: rgba(9, 9, 11, 0.78);
+    --veil-strong: #111114;
 
-    --cover-1211: #13161e;
-    --cover-1201: #111816;
+    --cover-1211: #111114;
+    --cover-1201: #111114;
   }
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --blue: #2563eb;
-  --blue-hi: #3b82f6;
-  --blue-text: #60a5fa;
-  --blue-tint: rgba(37, 99, 235, 0.16);
+  --blue: #fafafa;
+  --blue-hi: #e4e4e7;
+  --blue-text: #fafafa;
+  --blue-ink: #09090b;
+  --blue-tint: rgba(255, 255, 255, 0.08);
   --green: #22c55e;
   --red: #ef4444;
   --orange: #f59e0b;
 
   --label: #fafafa;
   --label-2: #a1a1aa;
-  --label-3: #686872;
-  --fill: rgba(255, 255, 255, 0.09);
-  --fill-2: rgba(255, 255, 255, 0.055);
-  --fill-3: rgba(255, 255, 255, 0.03);
-  --separator: rgba(255, 255, 255, 0.065);
+  --label-3: #63636c;
+  --fill: rgba(255, 255, 255, 0.08);
+  --fill-2: rgba(255, 255, 255, 0.045);
+  --fill-3: rgba(255, 255, 255, 0.025);
+  --separator: #1e1e23;
 
-  --base: #0b0b0d;
-  --side: #0e0e11;
-  --card: #121215;
-  --card-hover: #17171b;
-  --edge: rgba(255, 255, 255, 0.075);
-  --edge-hi: rgba(255, 255, 255, 0.13);
+  --base: #09090b;
+  --side: #09090b;
+  --card: #111114;
+  --card-hover: #16161a;
+  --edge: #1e1e23;
+  --edge-hi: #2e2e35;
   --shade: rgba(0, 0, 0, 0.5);
-  --veil: rgba(8, 8, 10, 0.72);
-  --veil-strong: #121215;
+  --veil: rgba(9, 9, 11, 0.78);
+  --veil-strong: #111114;
 
-  --cover-1211: linear-gradient(135deg, #101829 0%, #0d111a 100%);
-  --cover-1201: linear-gradient(135deg, #0d1f18 0%, #0b1411 100%);
+  --cover-1211: #111114;
+  --cover-1201: #111114;
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
 }
 
-/* Reduce Transparency */
 :root[data-reduce-transparency='true'] {
   --side: var(--veil-strong);
   --veil: var(--veil-strong);
@@ -206,7 +202,6 @@
   }
 }
 
-/* Reduce Motion */
 :root[data-reduce-motion='true'] {
   --dur-micro: 0ms;
   --dur-short: 0ms;
@@ -277,7 +272,6 @@ textarea {
   transition: none !important;
 }
 
-/* Minimal hairline scrollbar */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
