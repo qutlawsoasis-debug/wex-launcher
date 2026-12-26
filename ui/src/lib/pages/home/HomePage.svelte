@@ -4,9 +4,6 @@
 -->
 <script lang="ts">
   import { builds, type Build } from '../../shell/builds.svelte';
-  import { accounts } from '../../shell/accounts.svelte';
-  import { openSignIn } from '../../shell/accountUi.svelte';
-  import { router, buildRoute } from '../../shell/router.svelte';
   import { launch } from '../../shell/launch.svelte';
   import { network } from '../../design/network.svelte';
   import { toasts } from '../../shell/toast.svelte';
@@ -125,19 +122,6 @@
       </div>
     {/if}
   </div>
-
-  <nav class="dock" aria-label={t('shell.nav_label')}>
-    {#if activeBuild}
-      <button type="button" onclick={() => router.go(buildRoute(activeBuild.id))}>{t('shell.builds')}</button>
-    {/if}
-    <button type="button" onclick={() => router.go('servers')}>{t('shell.nav_servers')}</button>
-    <button type="button" onclick={() => router.go('friends')}>{t('shell.nav_friends')}</button>
-    <button type="button" onclick={() => router.go('wardrobe')}>{t('shell.nav_wardrobe')}</button>
-    <button type="button" onclick={() => router.go('options')}>{t('shell.nav_options')}</button>
-    <button type="button" class="account" onclick={() => (accounts.list.length ? router.go('options') : openSignIn())}>
-      {accounts.list.length ? builds.playerName : t('acc.sign_in')}
-    </button>
-  </nav>
 </div>
 
 <style>
@@ -145,9 +129,9 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
     align-items: center;
-    padding: 24px 32px 32px;
+    justify-content: center;
+    padding: 0 32px;
     background: var(--base);
   }
 
@@ -294,33 +278,5 @@
   .progress-text {
     font-size: 12px;
     color: var(--label-3);
-  }
-
-  .dock {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 6px 22px;
-  }
-  .dock button {
-    border: 0;
-    background: transparent;
-    padding: 6px 2px;
-    font: inherit;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--label-3);
-    cursor: pointer;
-    transition: color var(--dur-micro);
-  }
-  .dock button:hover {
-    color: var(--label);
-  }
-  .dock button.account {
-    color: var(--label-2);
-  }
-  .dock button.account:hover {
-    color: var(--label);
   }
 </style>

@@ -91,7 +91,7 @@ pub fn get_bundled_release_notes() -> Vec<ReleaseNoteVersion> {
             version: format!("v{}", env!("CARGO_PKG_VERSION")),
             internal_version: env!("CARGO_PKG_VERSION").to_string(),
             date_text: "26 декабря 2026".to_string(),
-            short_title: "Чистый лаунчер без админ-панелей".to_string(),
+            short_title: "Общая нижняя навигация на всех вкладках".to_string(),
             is_current: true,
             items: vec![
                 ReleaseNoteItem::parse("[Улучшено] Главная расширена на весь экран (1320 px) без пустых полей: телеметрия ОЗУ, модов, миров и аккаунта"),

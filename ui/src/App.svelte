@@ -17,6 +17,7 @@
   import UpdateCard from './lib/components/UpdateCard.svelte';
 
   import TopNav from './lib/shell/TopNav.svelte';
+  import Dock from './lib/shell/Dock.svelte';
   import ToastHost from './lib/shell/ToastHost.svelte';
   import CommandPalette from './lib/shell/CommandPalette.svelte';
   import { palette } from './lib/shell/commands.svelte';
@@ -355,6 +356,8 @@
       </div>
     {/if}
   </main>
+
+  <Dock />
 
   <ToastHost />
   <CommandPalette />
