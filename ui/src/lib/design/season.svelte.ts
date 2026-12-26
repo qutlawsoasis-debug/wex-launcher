@@ -12,8 +12,8 @@ export function isWinterSeason(d: Date = new Date()): boolean {
 }
 
 class Season {
-  /** The setting; on unless the player turned it off. */
-  enabled = $state(true);
+  /** Seasonal decoration is off by default for performance and clean visuals. */
+  enabled = $state(false);
   /** Overridable for tests. */
   now = $state<() => Date>(() => new Date());
 

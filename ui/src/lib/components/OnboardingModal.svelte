@@ -15,7 +15,7 @@
   6. Ready: Review choices + launch or return to launcher
 -->
 <script lang="ts">
-  import { onMount, onDestroy } from 'svelte';
+  import { onMount, onDestroy, untrack } from 'svelte';
   import Button from './Button.svelte';
   import Slider from './Slider.svelte';
   import Icon from './icons/Icon.svelte';
@@ -71,6 +71,8 @@
   let nickname = $state('');
   let selectedVersion = $state<'1.21.1' | '1.20.1'>('1.21.1');
   let nicknameTouched = $state(false);
+  let versionTouched = false;
+  let wasOpen = false;
 
   // Background game download progress tracking (genuine IPC events only)
   let prewarmProgress = $state<number | null>(null);
@@ -189,12 +191,12 @@
         });
         if (data) {
           oldLauncherData = data;
-          if (data.nickname) nickname = data.nickname;
+          if (data.nickname && !nicknameTouched && !nickname.trim()) nickname = data.nickname;
           if (data.ram_mb) {
             ramMb = data.ram_mb;
             updateRamExplanation(data.ram_mb);
           }
-          if (data.selected_version === '1.20.1' || data.selected_version === '1.21.1') {
+          if (!versionTouched && (data.selected_version === '1.20.1' || data.selected_version === '1.21.1')) {
             selectedVersion = data.selected_version;
           }
         }
@@ -265,10 +267,10 @@
         if (specs.detected_aura_dir) {
           detectedAuraDir = specs.detected_aura_dir;
         }
-        if (specs.default_nickname && !nickname) {
+        if (specs.default_nickname && !nickname && !nicknameTouched) {
           nickname = specs.default_nickname;
         }
-        if (specs.default_version === '1.20.1' || specs.default_version === '1.21.1') {
+        if (!versionTouched && (specs.default_version === '1.20.1' || specs.default_version === '1.21.1')) {
           selectedVersion = specs.default_version;
         }
       }
@@ -365,19 +367,26 @@
   }
 
   $effect(() => {
-    if (open) {
-      currentStep = initialStep;
-      loadSystemSpecs().then(() => {
-        scanOldLauncher();
-      });
-      startBackgroundPrewarm(selectedVersion);
+    const isOpen = open;
+    if (isOpen && !wasOpen) {
+      wasOpen = true;
+      untrack(() => {
+        versionTouched = false;
+        currentStep = initialStep;
+        loadSystemSpecs().then(() => {
+          scanOldLauncher();
+        });
+        startBackgroundPrewarm(selectedVersion);
 
-      if (typeof document !== 'undefined') {
-        previouslyFocusedEl = document.activeElement as HTMLElement | null;
-        setTimeout(() => {
-          modalEl?.focus();
-        }, 30);
-      }
+        if (typeof document !== 'undefined') {
+          previouslyFocusedEl = document.activeElement as HTMLElement | null;
+          setTimeout(() => {
+            modalEl?.focus();
+          }, 30);
+        }
+      });
+    } else if (!isOpen && wasOpen) {
+      wasOpen = false;
     }
   });
 
@@ -622,6 +631,7 @@
                 role="radio"
                 aria-checked={selectedVersion === '1.21.1'}
                 onclick={() => {
+                  versionTouched = true;
                   selectedVersion = '1.21.1';
                   startBackgroundPrewarm('1.21.1');
                 }}
@@ -648,6 +658,7 @@
                 role="radio"
                 aria-checked={selectedVersion === '1.20.1'}
                 onclick={() => {
+                  versionTouched = true;
                   selectedVersion = '1.20.1';
                   startBackgroundPrewarm('1.20.1');
                 }}
@@ -899,10 +910,7 @@
     border-radius: var(--r-l, 18px);
     background: var(--base, #1c1c1e);
     border: 1px solid var(--separator, rgba(255, 255, 255, 0.12));
-    box-shadow:
-      0 24px 64px rgba(0, 0, 0, 0.45),
-      0 4px 16px rgba(0, 0, 0, 0.25);
-    backdrop-filter: blur(28px) saturate(180%);
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
     overflow: hidden;
     outline: none;
     animation: cardPopIn 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -1008,21 +1016,22 @@
   }
 
   .app-emblem {
-    width: 64px;
-    height: 64px;
-    border-radius: 18px;
-    background: linear-gradient(135deg, #0a84ff 0%, #0066cc 100%);
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    background: #1f2024;
+    border: 1px solid rgba(255, 255, 255, 0.1);
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 8px 24px rgba(10, 132, 255, 0.35);
   }
 
   .emblem-glyph {
-    color: #ffffff;
-    font-size: 32px;
-    font-weight: 700;
+    color: #f5f5f7;
+    font-size: 26px;
+    font-weight: 800;
     line-height: 1;
+    letter-spacing: -0.04em;
   }
 
   .icon-badge {

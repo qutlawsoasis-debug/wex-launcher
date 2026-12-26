@@ -12,13 +12,6 @@
   import { router, buildRoute } from '../../shell/router.svelte';
   import { toasts } from '../../shell/toast.svelte';
   import { formatError } from '../../design/errors';
-  import { parallax } from '../../motion/parallax';
-  import { season } from '../../design/season.svelte';
-  import SnowDrift from '../../design/SnowDrift.svelte';
-  import Garland from '../../design/Garland.svelte';
-  import SnowPlay from '../../design/SnowPlay.svelte';
-  import EveningScene from '../../design/EveningScene.svelte';
-  import NewYearChip from '../../design/winter/NewYearChip.svelte';
   import { home } from './home.svelte';
   import { t, tn } from '../../i18n';
 
@@ -46,8 +39,6 @@
   }
 
   let pairEl: HTMLElement | undefined = $state();
-  /** The whole Home content area, not just the pane. */
-  const homeArea = () => pairEl?.closest('main') ?? pairEl ?? null;
 
   /** "132 мода на Fabric, Java 21. 3 мира." — only facts the backend knows. */
   function summary(b: Build): string {
@@ -65,7 +56,7 @@
 
 </script>
 
-<section class="pair" aria-label={t('shell.builds')} bind:this={pairEl} use:parallax={{ area: homeArea }}>
+<section class="pair" aria-label={t('shell.builds')} bind:this={pairEl}>
   {#each builds.list as b (b.id)}
     {@const open = b.id === builds.selectedId}
     {@const ready = readiness(b)}
@@ -80,11 +71,6 @@
       onkeydown={(e) => !open && onKey(e, b)}
     >
       <span class="pane-ver" aria-hidden="true">{b.id}</span>
-      {#if season.winter}
-        {#if open}<EveningScene />{/if}
-        <span class="pane-snow"><SnowDrift seed={b.id} height={open ? 44 : 22} span={open ? 1 : 0.12} /></span>
-        <Garland step={open ? 46 : 52} />
-      {/if}
       <!-- The visible text is the accessible name; the hint says what pressing does. -->
       <div class="pane-side" aria-hidden={open}>
         <b>{b.id}</b>
@@ -96,7 +82,6 @@
           <div class="pane-top">
             <span class="pane-chips">
               <span class="pane-chip">{t('shell.selected_for_launch')}</span>
-              {#if season.winter}<NewYearChip />{/if}
             </span>
             <a
               class="pane-link"
@@ -118,7 +103,6 @@
             <span class="ready" class:upd={!ready.ok}><i aria-hidden="true"></i>{ready.text}</span>
           </div>
         </div>
-        {#if season.winter}<SnowPlay seed={b.id} driftH={44} />{/if}
       {/if}
     </div>
   {/each}
@@ -128,18 +112,19 @@
   .pair {
     display: flex;
     gap: 12px;
-    height: 380px;
+    height: 228px;
     container-type: inline-size;
   }
   .pane {
     position: relative;
-    flex: 0 0 104px;
+    flex: 0 0 112px;
     border-radius: var(--r-l);
     overflow: hidden;
     isolation: isolate;
     background: var(--hero-c);
     color: var(--cover-ink);
     cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.08);
     transition:
       flex-grow var(--dur-pair) var(--spring),
       filter var(--dur-short);
@@ -151,31 +136,19 @@
   .pane:not(.open):hover {
     filter: brightness(1.06);
   }
-  /* Winter look: a snowdrift along the bottom of the tile (SnowDrift.svelte).
-     Behind the text and the Play button, in front of the version digits, which
-     sink into the snow. */
-  .pane-snow {
-    position: absolute;
-    inset: auto 0 0;
-    height: 44px;
-    z-index: -1;
-    pointer-events: none;
-  }
   .pane-ver {
     position: absolute;
-    right: -0.04em;
-    bottom: -0.2em;
+    right: 20px;
+    bottom: -0.18em;
     z-index: -1;
-    font-size: clamp(160px, 22vw, 300px);
+    font-size: clamp(110px, 14vw, 180px);
     font-weight: var(--w-display);
     letter-spacing: -0.06em;
     line-height: 1;
-    opacity: 0.16;
+    opacity: 0.07;
     pointer-events: none;
     user-select: none;
     white-space: nowrap;
-    /* Smoothed in JS each frame, so no transition here (it restarted on every move). */
-    transform: translate(calc(var(--px, 0) * -18px), calc(var(--py, 0) * -10px));
     transition: opacity var(--dur-short);
   }
   .pane:not(.open) .pane-ver {
@@ -196,27 +169,24 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: space-between;
-    padding: 24px 0;
+    justify-content: center;
+    gap: 4px;
+    padding: 16px 8px;
+    text-align: center;
     transition: opacity var(--dur-short);
   }
   .pane-side b {
-    order: 2;
-    font-size: 40px;
+    font-size: 20px;
     font-weight: var(--w-display);
     letter-spacing: -0.03em;
-    writing-mode: vertical-rl;
-    transform: rotate(180deg);
-    transition: transform var(--dur-short) var(--spring);
   }
   .pane:not(.open):hover .pane-side b {
-    transform: rotate(180deg) translateY(4px);
+    opacity: 0.9;
   }
   .pane-side span {
-    order: 1;
-    font-size: var(--t-foot);
-    font-weight: var(--w-semibold);
-    opacity: 0.8;
+    font-size: var(--t-cap);
+    font-weight: var(--w-medium);
+    opacity: 0.78;
   }
   .sr {
     position: absolute;
@@ -239,7 +209,7 @@
     padding: 28px 32px;
     /* The width the open pane ends at (pair minus the other column and the gap),
        so the text does not reflow while the panes flow, and fits at the minimum window. */
-    min-width: calc(100cqw - 116px);
+    min-width: calc(100cqw - 124px);
   }
   .pane-body > * {
     animation: rise var(--dur-page) var(--ease) both;

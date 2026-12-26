@@ -456,8 +456,6 @@
     user-select: none;
     cursor: pointer;
     overflow: hidden;
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
     box-sizing: border-box;
     display: block;
   }

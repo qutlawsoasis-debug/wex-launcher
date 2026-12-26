@@ -194,13 +194,10 @@
   }
 
   .apple-button.glass {
-    background-color: rgba(118, 118, 128, 0.24);
+    background-color: rgba(118, 118, 128, 0.28);
     color: rgba(255, 255, 255, 0.95);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: none;
   }
 
   .apple-button.glass:hover:not(:disabled) {

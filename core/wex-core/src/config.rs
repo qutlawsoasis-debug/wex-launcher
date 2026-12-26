@@ -305,7 +305,7 @@ fn default_version() -> String {
 }
 
 fn default_winter_look() -> bool {
-    true
+    false
 }
 
 fn default_nickname() -> String {

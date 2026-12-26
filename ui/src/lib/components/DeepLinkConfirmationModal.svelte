@@ -201,9 +201,7 @@
   .deeplink-dialog {
     width: 100%;
     max-width: 440px;
-    background: var(--card, rgba(30, 30, 32, 0.85));
-    backdrop-filter: blur(28px) saturate(180%);
-    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    background: var(--card, #1f1f22);
     border: 1px solid var(--separator);
     border-radius: var(--r-l, 16px);
     padding: 24px;

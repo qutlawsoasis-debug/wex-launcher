@@ -38,17 +38,6 @@
   import { accounts } from './lib/shell/accounts.svelte';
   import { accountUi, openSignIn } from './lib/shell/accountUi.svelte';
   import AccountSheet from './lib/components/AccountSheet.svelte';
-  import Snowfall from './lib/design/Snowfall.svelte';
-  import { season } from './lib/design/season.svelte';
-  import WinterScene from './lib/design/winter/WinterScene.svelte';
-  import Santa from './lib/design/winter/Santa.svelte';
-  import Snowballs from './lib/design/winter/Snowballs.svelte';
-  import Fireworks from './lib/design/winter/Fireworks.svelte';
-
-  // Winter look: one class on <html> for the scene and the frosted panels (winter.css).
-  $effect(() => {
-    document.documentElement.classList.toggle('winter', season.winter);
-  });
   import { launch } from './lib/shell/launch.svelte';
   import { toasts } from './lib/shell/toast.svelte';
   import { call, on, inTauri } from './lib/shell/ipc';
@@ -369,10 +358,6 @@
 
   <LaunchBar />
   <ToastHost />
-
-  {#if season.winter}<WinterScene />{/if}
-  {#if season.winter && !theme.motionReduced}<Santa /><Fireworks /><Snowfall />{/if}
-  {#if season.winter && !theme.motionReduced}<Snowballs />{/if}
   <CommandPalette />
 
   {#if isStartingUp && SplashScreen}
