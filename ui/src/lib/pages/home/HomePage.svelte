@@ -9,6 +9,7 @@
   import { toasts } from '../../shell/toast.svelte';
   import { formatError } from '../../design/errors';
   import { t, tn } from '../../i18n';
+  import HomeScene from './HomeScene.svelte';
 
   const activeBuild = $derived(
     builds.list.find((b) => b.id === builds.selectedId) ?? builds.list[0] ?? null
@@ -57,6 +58,7 @@
 </script>
 
 <div class="stage">
+  <HomeScene />
   <div class="center">
     {#if builds.list.length > 1}
       <div class="versions" role="tablist" aria-label={t('shell.builds')}>
@@ -126,16 +128,19 @@
 
 <style>
   .stage {
+    position: relative;
     flex: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     padding: 0 32px;
-    background: var(--base);
+    background: transparent;
   }
 
   .center {
+    position: relative;
+    z-index: 1;
     flex: 1;
     display: flex;
     flex-direction: column;

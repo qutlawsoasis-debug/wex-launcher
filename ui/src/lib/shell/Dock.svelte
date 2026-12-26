@@ -95,6 +95,7 @@
 
 <style>
   .dock {
+    position: relative;
     flex: none;
     height: 54px;
     padding: 0 24px;
@@ -103,10 +104,11 @@
     justify-content: center;
     flex-wrap: wrap;
     gap: 4px 22px;
-    background: var(--base);
+    background: transparent;
     z-index: 15;
   }
   .dock.sub {
+    background: var(--base);
     border-top: 1px solid var(--edge);
   }
 

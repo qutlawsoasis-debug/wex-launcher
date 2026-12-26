@@ -2,9 +2,11 @@
   Ultra-quiet window chrome — just "Wex" on the left and window buttons on the right.
 -->
 <script lang="ts">
+  import { router } from './router.svelte';
   import { call } from './ipc';
   import { t } from '../i18n';
 
+  const isHome = $derived(router.route === 'home');
   let maximized = $state(false);
 
   async function minimize() {
@@ -26,7 +28,7 @@
   }
 </script>
 
-<header class="chrome" data-tauri-drag-region>
+<header class="chrome" class:home={isHome} data-tauri-drag-region>
   <span class="mark">Wex</span>
 
   <div class="winctl" role="group" aria-label={t('shell.window')}>
@@ -61,6 +63,9 @@
     padding: 0 14px 0 24px;
     background: var(--base);
     z-index: 20;
+  }
+  .chrome.home {
+    background: transparent;
   }
 
   .mark {
