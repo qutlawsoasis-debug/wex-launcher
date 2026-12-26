@@ -111,13 +111,13 @@
 <style>
   .pair {
     display: flex;
-    gap: 12px;
-    height: 228px;
+    gap: 10px;
+    height: 208px;
     container-type: inline-size;
   }
   .pane {
     position: relative;
-    flex: 0 0 112px;
+    flex: 0 0 104px;
     border-radius: var(--r-l);
     overflow: hidden;
     isolation: isolate;
@@ -127,25 +127,27 @@
     border: 1px solid rgba(255, 255, 255, 0.08);
     transition:
       flex-grow var(--dur-pair) var(--spring),
+      border-color var(--dur-short),
       filter var(--dur-short);
   }
   .pane.open {
     flex-grow: 1;
     cursor: default;
+    border-color: rgba(255, 255, 255, 0.11);
   }
   .pane:not(.open):hover {
-    filter: brightness(1.06);
+    border-color: rgba(255, 255, 255, 0.2);
   }
   .pane-ver {
     position: absolute;
-    right: 20px;
+    right: 24px;
     bottom: -0.18em;
     z-index: -1;
-    font-size: clamp(110px, 14vw, 180px);
-    font-weight: var(--w-display);
+    font-size: clamp(100px, 13vw, 160px);
+    font-weight: 800;
     letter-spacing: -0.06em;
     line-height: 1;
-    opacity: 0.07;
+    opacity: 0.045;
     pointer-events: none;
     user-select: none;
     white-space: nowrap;
@@ -206,10 +208,10 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: 28px 32px;
+    padding: 24px 28px;
     /* The width the open pane ends at (pair minus the other column and the gap),
        so the text does not reflow while the panes flow, and fits at the minimum window. */
-    min-width: calc(100cqw - 124px);
+    min-width: calc(100cqw - 114px);
   }
   .pane-body > * {
     animation: rise var(--dur-page) var(--ease) both;
@@ -239,57 +241,65 @@
     flex-wrap: wrap;
   }
   .pane-chip {
-    font-size: var(--t-foot);
-    font-weight: var(--w-semibold);
-    padding: 4px 12px;
+    font-size: var(--t-cap);
+    font-weight: var(--w-medium);
+    letter-spacing: 0.02em;
+    padding: 4px 10px;
     border-radius: var(--r-pill);
-    background: var(--hero-btn);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: rgba(250, 250, 250, 0.85);
   }
   .pane-link {
     font-size: var(--t-sub);
-    font-weight: var(--w-semibold);
-    opacity: 0.9;
+    font-weight: var(--w-medium);
+    color: rgba(250, 250, 250, 0.72);
+    transition: color var(--dur-micro);
   }
   .pane-link:hover {
-    text-decoration: underline;
+    color: #ffffff;
+    text-decoration: none;
   }
   h1 {
     font-size: var(--t-hero);
-    font-weight: var(--w-display);
-    letter-spacing: -0.03em;
-    line-height: 1;
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.05;
   }
   p {
-    margin: 8px 0 0;
-    opacity: 0.85;
+    margin: 6px 0 0;
+    font-size: var(--t-sub);
+    color: rgba(250, 250, 250, 0.68);
     max-width: 52ch;
   }
   .pane-actions {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 14px;
   }
   .pane .pane-play {
-    background: var(--cover-ink);
-    color: var(--hero-c);
+    background: #fafafa;
+    color: #09090b;
+    box-shadow: none;
   }
   .pane .pane-play:hover {
+    background: #ffffff;
     opacity: 0.92;
-    background: var(--cover-ink);
   }
   .ready {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    font-size: var(--t-sub);
+    gap: 7px;
+    font-size: var(--t-foot);
     font-weight: var(--w-medium);
+    color: rgba(250, 250, 250, 0.72);
   }
   .ready i {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
     border-radius: 50%;
     display: block;
-    background: var(--cover-ink);
+    background: var(--green);
   }
   .ready.upd i {
     background: var(--orange);

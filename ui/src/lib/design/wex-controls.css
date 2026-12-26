@@ -26,23 +26,26 @@
 
 .wx .btn {
   height: var(--control-h);
-  padding: 0 16px;
+  padding: 0 14px;
   border-radius: var(--r-s);
   background: var(--fill-2);
-  font-weight: var(--w-semibold);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  font-weight: var(--w-medium);
   font-size: var(--t-sub);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 7px;
   white-space: nowrap;
   transition:
     background-color var(--dur-micro),
+    box-shadow var(--dur-micro),
     transform var(--dur-micro) var(--ease),
     opacity var(--dur-micro);
 }
 .wx .btn:hover {
   background: var(--fill);
+  box-shadow: inset 0 0 0 1px var(--edge-hi);
 }
 .wx .btn:active,
 .wx .mini:active {
@@ -51,15 +54,19 @@
 .wx .btn.blue {
   background: var(--blue);
   color: var(--blue-ink);
+  box-shadow: none;
+  font-weight: var(--w-semibold);
 }
 .wx .btn.blue:hover {
   background: var(--blue-hi);
+  box-shadow: none;
 }
 .wx .btn.big {
   height: var(--control-h-big);
-  padding: 0 28px;
-  font-size: 17px;
-  border-radius: var(--r-m);
+  padding: 0 22px;
+  font-size: var(--t-body);
+  font-weight: var(--w-semibold);
+  border-radius: var(--r-s);
 }
 .wx .btn svg {
   width: 14px;
@@ -131,18 +138,22 @@
   margin-bottom: 12px;
 }
 .wx .h-row h2 {
-  font-size: var(--t-t3);
-  font-weight: var(--w-bold);
+  font-size: var(--t-sub);
+  font-weight: var(--w-semibold);
+  letter-spacing: -0.01em;
+  color: var(--label);
 }
 .wx .h-row a,
 .wx .h-row button {
-  font-size: var(--t-sub);
-  color: var(--blue-text);
+  font-size: var(--t-foot);
+  color: var(--label-2);
   font-weight: var(--w-medium);
+  transition: color var(--dur-micro);
 }
 .wx .h-row a:hover,
 .wx .h-row button:hover {
-  text-decoration: underline;
+  color: var(--label);
+  text-decoration: none;
 }
 
 .wx .empty {
@@ -226,31 +237,33 @@
 
 /* Toggle (reference: .switch). HIG › Toggles: systemGreen when on; spring knob. */
 .wx .switch {
-  width: 51px;
-  height: 31px;
+  width: 38px;
+  height: 22px;
   border-radius: var(--r-pill);
   background: var(--fill);
+  box-shadow: inset 0 0 0 1px var(--edge);
   position: relative;
   flex: none;
-  transition: background-color var(--dur-short);
+  transition: background-color var(--dur-short), box-shadow var(--dur-short);
 }
 .wx .switch::after {
   content: '';
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 27px;
-  height: 27px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  background: var(--label);
-  box-shadow: 0 3px 8px var(--shade);
+  background: #fafafa;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   transition: transform var(--dur-ind) var(--spring);
 }
 .wx .switch[aria-checked='true'] {
-  background: var(--green);
+  background: var(--blue);
+  box-shadow: none;
 }
 .wx .switch[aria-checked='true']::after {
-  transform: translateX(20px);
+  transform: translateX(16px);
 }
 .wx .switch[disabled] {
   opacity: 0.4;

@@ -376,7 +376,6 @@
         loadSystemSpecs().then(() => {
           scanOldLauncher();
         });
-        startBackgroundPrewarm(selectedVersion);
 
         if (typeof document !== 'undefined') {
           previouslyFocusedEl = document.activeElement as HTMLElement | null;
@@ -492,24 +491,6 @@
                   <span class="feature-headline">{t('onboarding.feat_order_title')}</span>
                   <span class="feature-desc">{t('onboarding.feat_order_desc')}</span>
                 </div>
-              </div>
-            </div>
-
-            <!-- Background download progress teaser -->
-            <div class="prewarm-banner">
-              <div class="prewarm-info">
-                <Icon name="refresh" size={14} color="var(--blue)" />
-                <span class="prewarm-text">{prewarmStage}</span>
-                {#if prewarmProgress !== null && prewarmProgress > 0}
-                  <span class="prewarm-pct">{prewarmProgress}%</span>
-                {/if}
-              </div>
-              <div class="prewarm-track">
-                <div
-                  class="prewarm-fill"
-                  class:indeterminate={prewarmProgress === null || prewarmProgress === 0}
-                  style={prewarmProgress !== null && prewarmProgress > 0 ? `width: ${prewarmProgress}%;` : ''}
-                ></div>
               </div>
             </div>
           </div>
@@ -633,7 +614,6 @@
                 onclick={() => {
                   versionTouched = true;
                   selectedVersion = '1.21.1';
-                  startBackgroundPrewarm('1.21.1');
                 }}
               >
                 <div class="card-top">
@@ -660,7 +640,6 @@
                 onclick={() => {
                   versionTouched = true;
                   selectedVersion = '1.20.1';
-                  startBackgroundPrewarm('1.20.1');
                 }}
               >
                 <div class="card-top">

@@ -134,45 +134,45 @@
 
   /* Variants */
   .apple-button.primary {
-    background-color: var(--blue-text);
+    background-color: var(--blue);
     color: var(--blue-ink);
-    box-shadow: 0 2px 8px rgba(0, 145, 255, 0.28);
+    box-shadow: none;
   }
 
   .apple-button.primary:hover:not(:disabled) {
-    background-color: #1a9dff;
-    box-shadow: 0 4px 14px rgba(0, 145, 255, 0.38);
+    background-color: var(--blue-hi);
+    box-shadow: none;
   }
 
   .apple-button.primary:active:not(:disabled) {
     transform: scale(var(--press-scale));
-    background-color: #0077e6;
+    opacity: 0.9;
   }
 
   .apple-button.secondary {
-    background-color: var(--fill);
+    background-color: var(--fill-2);
     color: var(--label);
     border: 1px solid var(--edge);
   }
 
   .apple-button.secondary:hover:not(:disabled) {
-    background-color: var(--fill-2);
+    background-color: var(--fill);
+    border-color: var(--edge-hi);
   }
 
   .apple-button.secondary:active:not(:disabled) {
     transform: scale(var(--press-scale));
-    background-color: var(--fill-3);
   }
 
   .apple-button.destructive {
     background-color: var(--red);
     color: #ffffff;
-    box-shadow: 0 2px 8px rgba(255, 69, 58, 0.25);
+    box-shadow: none;
   }
 
   .apple-button.destructive:hover:not(:disabled) {
-    background-color: #ff5449;
-    box-shadow: 0 4px 14px rgba(255, 69, 58, 0.35);
+    opacity: 0.9;
+    box-shadow: none;
   }
 
   .apple-button.destructive:active:not(:disabled) {

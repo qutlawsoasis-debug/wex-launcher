@@ -58,7 +58,10 @@
 </script>
 
 <aside class="side">
-  <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i></span>Wex</div>
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">W</span>
+    <span class="brand-name">Wex</span>
+  </div>
 
   <nav class="nav" aria-label={t('shell.nav_label')} use:indicator={{ selector: '[aria-current="page"]', key: router.route }}>
     {#each SECTIONS as id (id)}
@@ -128,42 +131,40 @@
   .side {
     grid-row: 1 / 3;
     background: var(--side);
-    backdrop-filter: blur(30px) saturate(160%);
-    -webkit-backdrop-filter: blur(30px) saturate(160%);
+    border-right: 1px solid var(--separator);
     display: flex;
     flex-direction: column;
-    padding: 20px 12px 12px;
-    gap: 4px;
+    padding: 16px 10px 10px;
+    gap: 2px;
     min-height: 0;
     overflow-y: auto;
   }
   .brand {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 0 8px 16px;
-    font-weight: var(--w-display);
-    font-size: var(--t-t3);
-    letter-spacing: -0.01em;
+    gap: 9px;
+    padding: 2px 8px 18px;
   }
   .brand-mark {
-    display: flex;
-    gap: 4px;
-    align-items: flex-end;
+    width: 24px;
     height: 24px;
+    border-radius: 7px;
+    background: var(--card-hover);
+    border: 1px solid var(--edge-hi);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    color: var(--label);
+    line-height: 1;
   }
-  .brand-mark i {
-    width: 8px;
-    border-radius: 3px;
-    display: block;
-  }
-  .brand-mark i:first-child {
-    height: 24px;
-    background: var(--cover-1211);
-  }
-  .brand-mark i:last-child {
-    height: 16px;
-    background: var(--cover-1201);
+  .brand-name {
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.025em;
+    color: var(--label);
   }
   .nav,
   .lib {
@@ -212,12 +213,12 @@
       opacity var(--dur-short);
   }
   .nav svg {
-    width: 20px;
-    height: 20px;
+    width: 17px;
+    height: 17px;
     flex: none;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.8;
+    stroke-width: 1.75;
     stroke-linecap: round;
     stroke-linejoin: round;
   }

@@ -167,12 +167,9 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--gutter);
-    padding: 12px 16px 12px var(--gutter);
-    /* The same surface as the sidebar: together they read as one panel. */
+    padding: 10px 16px 10px var(--gutter);
     background: var(--side);
-    backdrop-filter: blur(30px) saturate(160%);
-    -webkit-backdrop-filter: blur(30px) saturate(160%);
-    border-top: 1px solid var(--edge);
+    border-top: 1px solid var(--separator);
   }
   :global(.bar.started)::before {
     content: '';
@@ -282,28 +279,28 @@
   }
   .play {
     height: var(--control-h-big);
-    min-width: 180px;
-    padding: 0 28px;
+    min-width: 148px;
+    padding: 0 22px;
     border: 0;
-    border-radius: var(--r-m);
-    background: var(--blue);
-    color: var(--blue-ink);
+    border-radius: var(--r-s);
+    background: var(--label);
+    color: var(--base);
     font: inherit;
-    font-weight: var(--w-bold);
-    font-size: 17px;
+    font-weight: var(--w-semibold);
+    font-size: var(--t-body);
+    letter-spacing: -0.01em;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 12px;
+    gap: 9px;
     white-space: nowrap;
     cursor: pointer;
     transition:
-      background-color var(--dur-micro),
-      transform var(--dur-micro) var(--ease),
-      opacity var(--dur-micro);
+      opacity var(--dur-micro),
+      transform var(--dur-micro) var(--ease);
   }
   .play:hover {
-    background: var(--blue-hi);
+    opacity: 0.88;
   }
   .play:active {
     transform: scale(var(--press-scale));
