@@ -133,9 +133,14 @@
   }
 </script>
 
-<div class="page-title">
-  <h1>{t('shell.nav_servers')}</h1>
-  <p>{t('servers2.subtitle', { ver: version })}</p>
+<div class="srv-head">
+  <div class="page-title">
+    <h1>{t('shell.nav_servers')}</h1>
+    <p>{t('servers2.subtitle', { ver: version })}</p>
+  </div>
+  {#if !editing}
+    <button type="button" class="btn blue" onclick={() => edit('new')}>{t('servers2.add')}</button>
+  {/if}
 </div>
 
 <div class="list">
@@ -162,22 +167,32 @@
         </div>
       </div>
     {/each}
-  {:else}
-    <p class="empty"><b>{t('servers2.empty')}</b> {t('servers2.empty_hint')}</p>
+  {:else if !editing}
+    <div class="srv-empty">
+      <span class="empty-ic" aria-hidden="true">
+        <svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="5" rx="1.5" /><rect x="3" y="11" width="14" height="5" rx="1.5" /><circle cx="6.5" cy="6.5" r="0.9" /><circle cx="6.5" cy="13.5" r="0.9" /></svg>
+      </span>
+      <div>
+        <b>{t('servers2.empty')}</b>
+        <span>{t('servers2.empty_hint')}</span>
+      </div>
+    </div>
   {/if}
 </div>
 
 {#if editing}
   <form class="tile editor" onsubmit={(e) => { e.preventDefault(); void save(); }}>
     <b>{editing === 'new' ? t('servers2.add') : t('servers2.edit_title')}</b>
-    <label>
-      <span>{t('servers2.name')}</span>
-      <input class="field" bind:value={name} maxlength="64" autocomplete="off" />
-    </label>
-    <label>
-      <span>{t('servers2.address')}</span>
-      <input class="field" bind:value={address} placeholder={t('servers2.address_placeholder')} autocomplete="off" spellcheck="false" aria-invalid={address.length > 0 && !valid} />
-    </label>
+    <div class="edit-grid">
+      <label>
+        <span>{t('servers2.name')}</span>
+        <input class="field" bind:value={name} maxlength="64" autocomplete="off" />
+      </label>
+      <label>
+        <span>{t('servers2.address')}</span>
+        <input class="field" bind:value={address} placeholder={t('servers2.address_placeholder')} autocomplete="off" spellcheck="false" aria-invalid={address.length > 0 && !valid} />
+      </label>
+    </div>
     <div class="row">
       <button type="submit" class="btn blue" disabled={!valid || saving}>{editing === 'new' ? t('servers2.add_btn') : t('servers2.save_btn')}</button>
       <button type="button" class="btn" onclick={() => (editing = null)}>{t('servers2.cancel')}</button>
@@ -187,11 +202,54 @@
       {/if}
     </div>
   </form>
-{:else}
-  <div><button type="button" class="btn" onclick={() => edit('new')}>{t('servers2.add')}</button></div>
 {/if}
 
 <style>
+  .srv-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .srv-empty {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 0 4px;
+  }
+  .empty-ic {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.07);
+    color: rgba(255, 255, 255, 0.72);
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  .empty-ic svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+  }
+  .srv-empty b {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+  }
+  .srv-empty span {
+    font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.56);
+  }
+  .edit-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
   .page-title h1 {
     font-size: var(--t-t1);
     font-weight: var(--w-display);

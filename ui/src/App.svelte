@@ -34,8 +34,6 @@
   import { friendsIntent } from './lib/pages/friends/friendsIntent.svelte';
   import { applyLook } from './lib/shell/look';
   import { router, buildIdOf, isRoute, buildRoute, type Route } from './lib/shell/router.svelte';
-  import { registerSpatialPanel } from './lib/shell/spatial';
-  import SpatialBoardPreview from './lib/shell/SpatialBoardPreview.svelte';
   import { builds } from './lib/shell/builds.svelte';
   import { accounts } from './lib/shell/accounts.svelte';
   import { accountUi, openSignIn } from './lib/shell/accountUi.svelte';
@@ -58,27 +56,6 @@
   let deepLinkModalOpen = $state(false);
   let pendingDeepLink = $state<DeepLinkAction | DeepLinkActionDto | null>(null);
   let mainEl: HTMLElement | undefined = $state();
-
-  /** Mount action wiring a world-space menu anchor directly to WorldScene's 3D projection. */
-  function spatialPanel(node: HTMLElement, key: string) {
-    const apply = (tf: string, opacity: number, zIndex: number, visible: boolean, interactive: boolean) => {
-      node.style.transform = tf;
-      node.style.opacity = opacity.toFixed(3);
-      node.style.zIndex = String(zIndex);
-      node.style.visibility = visible ? 'visible' : 'hidden';
-      node.style.pointerEvents = interactive && visible ? 'auto' : 'none';
-    };
-    let unregister = registerSpatialPanel(key, apply);
-    return {
-      update(nextKey: string) {
-        unregister();
-        unregister = registerSpatialPanel(nextKey, apply);
-      },
-      destroy() {
-        unregister();
-      },
-    };
-  }
 
   let CrashSheet = $state<any>(null);
   let OnboardingModal = $state<any>(null);
@@ -375,56 +352,24 @@
     {/if}
   </main>
 
-  <!-- Full-viewport 3D world layer (never clipped under TopNav!) holding ALL 5 floating menus simultaneously -->
-  <div class="spatial-world">
+  {#if router.route !== 'home' && router.route !== 'wardrobe'}
     <div class="update-slot-float"><UpdateCard /></div>
-
-    <div class="spatial-anchor" class:is-active={routeBuild !== null} use:spatialPanel={'builds'}>
-      {#if routeBuild}
-        <div class="page wx spatial-card spatial-flush" data-route={router.route} use:stagger>
-          <BuildPage version={routeBuild} />
+    {#key router.version}
+      <section class="ribbon-wrap" aria-label={router.route}>
+        <div class="page wx ribbon-card" class:ribbon-flush={routeBuild !== null} data-route={router.route} use:stagger>
+          {#if routeBuild}
+            <BuildPage version={routeBuild} />
+          {:else if router.route === 'servers'}
+            <ServersPage />
+          {:else if router.route === 'friends'}
+            <FriendsPage />
+          {:else if router.route === 'options'}
+            <SettingsPage onopenonboarding={() => (showOnboarding = true)} />
+          {/if}
         </div>
-      {:else}
-        <SpatialBoardPreview kind="builds" />
-      {/if}
-    </div>
-
-    <div class="spatial-anchor" class:is-active={router.route === 'servers'} use:spatialPanel={'servers'}>
-      {#if router.route === 'servers'}
-        <div class="page wx spatial-card" data-route="servers" use:stagger>
-          <ServersPage />
-        </div>
-      {:else}
-        <SpatialBoardPreview kind="servers" />
-      {/if}
-    </div>
-
-    <div class="spatial-anchor" class:is-active={router.route === 'friends'} use:spatialPanel={'friends'}>
-      {#if router.route === 'friends'}
-        <div class="page wx spatial-card" data-route="friends" use:stagger>
-          <FriendsPage />
-        </div>
-      {:else}
-        <SpatialBoardPreview kind="friends" />
-      {/if}
-    </div>
-
-    {#if router.route !== 'wardrobe'}
-      <div class="spatial-anchor" use:spatialPanel={'wardrobe'}>
-        <SpatialBoardPreview kind="wardrobe" />
-      </div>
-    {/if}
-
-    <div class="spatial-anchor" class:is-active={router.route === 'options'} use:spatialPanel={'options'}>
-      {#if router.route === 'options'}
-        <div class="page wx spatial-card spatial-wide" data-route="options" use:stagger>
-          <SettingsPage onopenonboarding={() => (showOnboarding = true)} />
-        </div>
-      {:else}
-        <SpatialBoardPreview kind="options" />
-      {/if}
-    </div>
-  </div>
+      </section>
+    {/key}
+  {/if}
 
   <Dock />
 
@@ -497,14 +442,6 @@
     padding: 0;
     overflow: hidden;
   }
-  /* Full-viewport 3D spatial world layer — sits as a sibling of TopNav/Dock so ZERO clipping at y=44px! */
-  .spatial-world {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 6;
-    overflow: hidden;
-  }
   .update-slot-float:empty {
     display: none;
   }
@@ -515,62 +452,55 @@
     z-index: 35;
     pointer-events: auto;
   }
-  /* Diegetic board screens sit strictly INSIDE the real 3D wooden frames of wex_scene.glb! */
-  .spatial-anchor {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    transform-origin: center center;
-    will-change: transform, opacity;
-    visibility: hidden;
-    opacity: 0;
-    pointer-events: none;
-  }
-  @keyframes boardSettle {
+  /* Sleek cinematic bottom ribbon — leaves the upper 65%+ of the Minecraft world completely open! */
+  @keyframes ribbonRise {
     0% {
       opacity: 0;
-      transform: translateY(10px) scale(0.97);
+      transform: translate(-50%, 26px) scale(0.975);
     }
     100% {
       opacity: 1;
-      transform: translateY(0) scale(1);
+      transform: translate(-50%, 0) scale(1);
     }
   }
-  /* Active board slate matches the exact unscaled aspect ratio of Wex_Screen_* in Blender. */
-  .spatial-card {
-    width: 524px;
-    height: 340px;
+  .ribbon-wrap {
+    position: fixed;
+    left: 50%;
+    bottom: 60px;
+    transform: translateX(-50%);
+    width: min(880px, calc(100vw - 40px));
+    max-height: min(330px, 46vh);
+    z-index: 25;
+    pointer-events: auto;
+    animation: ribbonRise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .ribbon-card {
+    width: 100%;
+    max-height: min(330px, 46vh);
     overflow-y: auto;
     overflow-x: hidden;
-    padding: 18px 22px 16px;
-    border-radius: 3px;
-    background: rgba(10, 13, 19, 0.78);
-    border: 0;
-    box-shadow: inset 0 1px 0 rgba(255, 214, 148, 0.24);
-    gap: 10px;
+    padding: 20px 26px 20px;
+    border-radius: 22px;
+    background: linear-gradient(180deg, rgba(16, 18, 26, 0.88) 0%, rgba(9, 11, 16, 0.94) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow:
+      0 26px 68px rgba(0, 0, 0, 0.56),
+      inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    gap: 14px;
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
-    animation: boardSettle 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
   }
-  .spatial-card.spatial-wide {
-    width: 540px;
-    height: 346px;
-  }
-  .spatial-card.spatial-flush {
-    width: 524px;
-    height: 340px;
+  .ribbon-card.ribbon-flush {
     padding: 0;
-    background: rgba(10, 13, 19, 0.78);
-    box-shadow: inset 0 1px 0 rgba(255, 214, 148, 0.24);
   }
-  /* Strip ALL nested dark rectangle boxes — pure clean slate typography & hairline dividers! */
-  .spatial-card :global(.panel),
-  .spatial-card :global(.form),
-  .spatial-card :global(.tile),
-  .spatial-card :global(.editor),
-  .spatial-card :global(.list),
-  .spatial-card :global(.group),
-  .spatial-card :global(.state-line) {
+  /* Strip nested dark boxes — single calm ribbon surface with delicate hairlines only! */
+  .ribbon-card :global(.panel),
+  .ribbon-card :global(.form),
+  .ribbon-card :global(.tile),
+  .ribbon-card :global(.editor),
+  .ribbon-card :global(.list),
+  .ribbon-card :global(.group),
+  .ribbon-card :global(.state-line) {
     background: transparent !important;
     box-shadow: none !important;
     border: 0 !important;
@@ -578,133 +508,128 @@
     padding-left: 0 !important;
     padding-right: 0 !important;
   }
-  .spatial-card :global(.panel-acts) {
-    padding: 0 0 4px !important;
+  .ribbon-card :global(.panel-acts) {
+    padding: 0 !important;
   }
-  .spatial-card :global(.lrow),
-  .spatial-card :global(.prow),
-  .spatial-card :global(.frow),
-  .spatial-card :global(.srow) {
+  .ribbon-card :global(.lrow),
+  .ribbon-card :global(.prow),
+  .ribbon-card :global(.frow),
+  .ribbon-card :global(.srow) {
     background: transparent !important;
     box-shadow: none !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 0 !important;
-    padding-left: 2px;
-    padding-right: 2px;
+    padding-left: 4px;
+    padding-right: 4px;
     transition: background-color 180ms ease;
   }
-  .spatial-card :global(.lrow:hover),
-  .spatial-card :global(.prow:hover),
-  .spatial-card :global(.frow:hover),
-  .spatial-card :global(.srow:hover) {
+  .ribbon-card :global(.lrow:hover),
+  .ribbon-card :global(.prow:hover),
+  .ribbon-card :global(.frow:hover),
+  .ribbon-card :global(.srow:hover) {
     background: rgba(255, 255, 255, 0.04) !important;
   }
-  .spatial-card :global(.lrow:last-child),
-  .spatial-card :global(.prow:last-child),
-  .spatial-card :global(.frow:last-child),
-  .spatial-card :global(.srow:last-child) {
+  .ribbon-card :global(.lrow:last-child),
+  .ribbon-card :global(.prow:last-child),
+  .ribbon-card :global(.frow:last-child),
+  .ribbon-card :global(.srow:last-child) {
     border-bottom: 0;
   }
-  .spatial-card :global(.empty) {
-    padding: 10px 0;
-    color: rgba(255, 255, 255, 0.78);
+  .ribbon-card :global(.empty) {
+    padding: 6px 0;
+    color: rgba(255, 255, 255, 0.72);
     font-size: 13px;
   }
-  .spatial-card :global(.empty b) {
+  .ribbon-card :global(.empty b) {
     color: #fff;
     font-weight: 600;
   }
-  .spatial-card :global(.btn),
-  .spatial-card :global(.mini),
+  .ribbon-card :global(.btn),
+  .ribbon-card :global(.mini),
   .wardrobe-shell :global(.btn),
   .wardrobe-shell :global(.mini) {
     background: rgba(255, 255, 255, 0.09);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.20);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
     color: #fff;
     border-radius: 999px;
     transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
   }
-  .spatial-card :global(.btn:hover),
-  .spatial-card :global(.mini:hover),
+  .ribbon-card :global(.btn:hover),
+  .ribbon-card :global(.mini:hover),
   .wardrobe-shell :global(.btn:hover),
   .wardrobe-shell :global(.mini:hover) {
-    background: rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.17);
     transform: translateY(-1px);
   }
-  .spatial-card :global(.btn.blue),
-  .spatial-card :global(.mini.blue),
+  .ribbon-card :global(.btn.blue),
+  .ribbon-card :global(.mini.blue),
   .wardrobe-shell :global(.btn.blue),
   .wardrobe-shell :global(.mini.blue) {
     background: #fafafa;
     color: #09090b;
     font-weight: 600;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
-    text-shadow: none;
   }
-  .spatial-card :global(.btn.blue:hover),
-  .spatial-card :global(.mini.blue:hover),
+  .ribbon-card :global(.btn.blue:hover),
+  .ribbon-card :global(.mini.blue:hover),
   .wardrobe-shell :global(.btn.blue:hover),
   .wardrobe-shell :global(.mini.blue:hover) {
     background: #fff;
     transform: scale(1.03);
   }
-  .spatial-card :global(.tabs) {
+  .ribbon-card :global(.tabs) {
     margin-top: 0;
-    gap: 16px;
-    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.14);
+    gap: 18px;
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.12);
   }
-  .spatial-card :global(.page-title h1) {
-    font-size: 26px;
+  .ribbon-card :global(.page-title h1) {
+    font-size: 24px;
     font-weight: 800;
     letter-spacing: -0.03em;
     line-height: 1.05;
     color: #fff;
   }
-  .spatial-card :global(.page-title p) {
-    margin-top: 4px;
-    font-size: 12px;
-    color: rgba(255, 214, 148, 0.80);
+  .ribbon-card :global(.page-title p) {
+    margin-top: 3px;
+    font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.56);
   }
-  /* Borderless editorial bottom-line inputs (no clunky rounded gray boxes!) */
-  .spatial-card :global(.search),
-  .spatial-card :global(.field) {
+  .ribbon-card :global(.search),
+  .ribbon-card :global(.field) {
     background: transparent !important;
     box-shadow: none !important;
     border: 0 !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.30) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.24) !important;
     border-radius: 0 !important;
     padding-left: 0 !important;
     padding-right: 0 !important;
   }
-  .spatial-card :global(.search:focus-within),
-  .spatial-card :global(.field:focus) {
+  .ribbon-card :global(.search:focus-within),
+  .ribbon-card :global(.field:focus) {
     border-bottom-color: #fff !important;
   }
-  .spatial-card :global(.seg) {
+  .ribbon-card :global(.seg) {
     background: rgba(255, 255, 255, 0.08);
     border-radius: 999px;
   }
-  .spatial-card :global(.seg > .ind) {
+  .ribbon-card :global(.seg > .ind) {
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.22);
   }
-  .spatial-card :global(.preset),
-  .spatial-card :global(.theme-card) {
-    background: transparent;
-    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.18);
-    border-radius: 0;
-    padding-left: 4px;
-    padding-right: 4px;
+  .ribbon-card :global(.preset),
+  .ribbon-card :global(.theme-card) {
+    background: rgba(255, 255, 255, 0.05);
+    box-shadow: none;
+    border-radius: 12px;
   }
-  .spatial-card :global(.preset[aria-checked='true']),
-  .spatial-card :global(.theme-card[aria-checked='true']) {
-    background: rgba(255, 255, 255, 0.10);
-    box-shadow: inset 0 -2px 0 #fff;
+  .ribbon-card :global(.preset[aria-checked='true']),
+  .ribbon-card :global(.theme-card[aria-checked='true']) {
+    background: rgba(255, 255, 255, 0.16);
   }
-  .spatial-card :global(.tabs button) {
-    color: rgba(255, 255, 255, 0.62);
+  .ribbon-card :global(.tabs button) {
+    color: rgba(255, 255, 255, 0.58);
   }
-  .spatial-card :global(.tabs button[aria-selected='true']) {
+  .ribbon-card :global(.tabs button[aria-selected='true']) {
     color: #fff;
   }
   .wardrobe-shell :global(.tabs button) {

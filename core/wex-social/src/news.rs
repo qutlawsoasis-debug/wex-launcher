@@ -91,13 +91,13 @@ pub fn get_bundled_release_notes() -> Vec<ReleaseNoteVersion> {
             version: format!("v{}", env!("CARGO_PKG_VERSION")),
             internal_version: env!("CARGO_PKG_VERSION").to_string(),
             date_text: "27 декабря 2026".to_string(),
-            short_title: "Физические 3D-доски в мире и плавные анимации".to_string(),
+            short_title: "Чистая сцена и плавная нижняя лента".to_string(),
             is_current: true,
             items: vec![
-                ReleaseNoteItem::parse("[Новое] Построены 5 реальных деревянных 3D-досок прямо в Minecraft-сцене с крышей dark prismarine, каменными опорами и фонариками"),
-                ReleaseNoteItem::parse("[Новое] Все 5 меню точно привязаны угол-в-угол к экранам Wex_Screen_* в GLB с честной перспективой и видом с обратной стороны"),
-                ReleaseNoteItem::parse("[Улучшено] Перенастроены все 5 камер на уровне глаз с мягким кинематографичным пролётом"),
-                ReleaseNoteItem::parse("[Улучшено] Добавлены плавные spring-анимации появления досок, переключения вкладок и hover-отклик кнопок"),
+                ReleaseNoteItem::parse("[Улучшено] Убраны доски из 3D-мира — возвращён чистый двор, дом, патио и Стив без визуального шума"),
+                ReleaseNoteItem::parse("[Новое] Единая нижняя лента со spring-анимациями на всех 5 вкладках — верхние 60–70% сцены всегда свободны"),
+                ReleaseNoteItem::parse("[Улучшено] Горизонтальный «Гардероб» с каруселью скинов и управлением в одной строке"),
+                ReleaseNoteItem::parse("[Исправлено] Перекомпонованы пустые состояния на «Серверах» и «Друзьях» без лишней пустоты"),
             ],
         },
         ReleaseNoteVersion {

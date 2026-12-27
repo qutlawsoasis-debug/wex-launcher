@@ -142,18 +142,20 @@
   }
 </script>
 
-<div class="page-title">
-  <h1>{t('shell.nav_friends')}</h1>
-  <p>{t('friends2.subtitle')}</p>
-</div>
-
-<div>
-  <div class="tabs" role="tablist" aria-label={t('shell.nav_friends')} use:indicator={{ selector: '[aria-selected="true"]', key: tab, kind: 'underline' }}>
+<div class="fr-head">
+  <div class="page-title">
+    <h1>{t('shell.nav_friends')}</h1>
+    <p>{t('friends2.subtitle')}</p>
+  </div>
+  <div class="tabs fr-tabs" role="tablist" aria-label={t('shell.nav_friends')} use:indicator={{ selector: '[aria-selected="true"]', key: tab, kind: 'underline' }}>
     <button type="button" role="tab" aria-selected={tab === 'friends'} onclick={() => (tab = 'friends')}>{t('friends2.tab_friends')}</button>
     <button type="button" role="tab" aria-selected={tab === 'rooms'} onclick={() => (tab = 'rooms')}>{t('friends2.tab_rooms')}</button>
     <button type="button" role="tab" aria-selected={tab === 'server'} onclick={() => (tab = 'server')}>{t('friends2.tab_server')}</button>
     <button type="button" role="tab" aria-selected={tab === 'cloud'} onclick={() => (tab = 'cloud')}>{t('friends2.tab_cloud')}</button>
   </div>
+</div>
+
+<div>
   <div class="body" role="tabpanel">
     {#key tab}
     <div class="ftab-anim">
@@ -256,12 +258,25 @@
           {/each}
         </div>
       {:else if notice}
-        <div class="panel" role="status" aria-busy={notice.busy}>
-          <p class="empty"><b>{notice.title}</b> {notice.text} {t('friends2.rooms_hint')}</p>
-          {#if notice.retry}<div class="panel-acts">{@render retryButton()}</div>{/if}
+        <div class="fr-notice" role="status" aria-busy={notice.busy}>
+          <span class="notice-ic" aria-hidden="true">
+            <svg viewBox="0 0 20 20"><circle cx="7.5" cy="7" r="2.8" /><path d="M2.5 16c.6-2.8 2.5-4.2 5-4.2s4.4 1.4 5 4.2" /><circle cx="14" cy="7.5" r="2" /><path d="M13.5 12c2 .2 3.4 1.4 4 4" /></svg>
+          </span>
+          <div class="notice-text">
+            <b>{notice.title}</b>
+            <span>{notice.text} {t('friends2.rooms_hint')}</span>
+          </div>
+          {#if notice.retry}
+            <button type="button" class="btn blue" disabled={retrying} onclick={retry}>{retrying ? t('friends2.retrying') : t('friends2.retry')}</button>
+          {/if}
         </div>
       {:else if !requests.length && !invites.length}
-        <div class="panel"><p class="empty"><b>{t('friends2.none_yet')}</b> {t('friends2.none_yet_d')}</p></div>
+        <div class="fr-notice">
+          <div class="notice-text">
+            <b>{t('friends2.none_yet')}</b>
+            <span>{t('friends2.none_yet_d')}</span>
+          </div>
+        </div>
       {/if}
     {/if}
     </div>
@@ -275,7 +290,57 @@
     100% { opacity: 1; transform: translateY(0); }
   }
   .ftab-anim {
-    animation: fTabSlide 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: fTabSlide 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .fr-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    padding-bottom: 8px;
+  }
+  .fr-head :global(.fr-tabs) {
+    box-shadow: none !important;
+  }
+  .fr-notice {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 0 4px;
+    flex-wrap: wrap;
+  }
+  .notice-ic {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.07);
+    color: rgba(255, 255, 255, 0.72);
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+  .notice-ic svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+  }
+  .notice-text {
+    flex: 1;
+    min-width: 200px;
+  }
+  .notice-text b {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+  }
+  .notice-text span {
+    font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.56);
   }
   .page-title h1 {
     font-size: var(--t-t1);

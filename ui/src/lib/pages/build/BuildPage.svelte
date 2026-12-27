@@ -165,37 +165,32 @@
   }
   .build-shell {
     width: 100%;
-    height: 100%;
-    overflow-y: auto;
-    padding: 18px 22px 16px;
-    border-radius: 3px;
+    padding: 20px 26px 20px;
     background: transparent;
     border: 0;
     box-shadow: none;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+    gap: 12px;
   }
   .build-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 16px;
     flex-wrap: wrap;
   }
   .build-id h1 {
-    font-size: 26px;
+    font-size: 24px;
     font-weight: 800;
     letter-spacing: -0.03em;
     line-height: 1.05;
     color: #fff;
   }
   .build-meta {
-    margin: 4px 0 0;
-    font-size: 12px;
-    color: rgba(255, 214, 148, 0.80);
+    margin: 3px 0 0;
+    font-size: 12.5px;
+    color: rgba(255, 255, 255, 0.58);
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
