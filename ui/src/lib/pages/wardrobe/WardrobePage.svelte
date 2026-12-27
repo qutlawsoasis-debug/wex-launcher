@@ -22,9 +22,32 @@
   import { buildRig, drawThumb, loadImage, toSkinCanvas, isCapeSize, NICK_RE, U, type CapeTexture } from './skinRig';
   import { wardrobe, fileToBase64, looksSlim, safeName, type SavedSkin } from './wardrobe.svelte';
   import { worldCharacter } from '../../shell/worldCharacter.svelte';
+  import { registerSpatialPanel } from '../../shell/spatial';
   import { call } from '../../shell/ipc';
   import { accounts } from '../../shell/accounts.svelte';
   import { formatDate } from '../../shell/format';
+
+  /** Wire the floating Wardrobe menu directly to its 3D world-space anchor beside Steve. */
+  function spatialPanel(node: HTMLElement, key: string) {
+    let unregister = registerSpatialPanel(key, (tf, opacity, interactive) => {
+      node.style.transform = tf;
+      node.style.opacity = opacity.toFixed(3);
+      node.style.pointerEvents = interactive ? 'auto' : 'none';
+    });
+    return {
+      update(nextKey: string) {
+        unregister();
+        unregister = registerSpatialPanel(nextKey, (tf, opacity, interactive) => {
+          node.style.transform = tf;
+          node.style.opacity = opacity.toFixed(3);
+          node.style.pointerEvents = interactive ? 'auto' : 'none';
+        });
+      },
+      destroy() {
+        unregister();
+      },
+    };
+  }
 
   type Tab = 'skins' | 'capes' | 'profile';
   type Pose = 'idle' | 'walk' | 'run' | 'wave';
@@ -438,108 +461,115 @@
     </div>
   </section>
 
-  <section class="wd-panel wd-float">
-    <div class="tabs" role="tablist" aria-label={t('shell.nav_wardrobe')} use:indicator={{ selector: '[aria-selected="true"]', key: tab, kind: 'underline' }}>
-      {#each TABS as [id, label] (id)}
-        <button type="button" role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{t(label)}</button>
-      {/each}
-    </div>
-    <div class="wd-body" role="tabpanel">
-      {#if tab === 'skins'}
-        <button type="button" class="drop" onclick={uploadSkin} disabled={busy}>
-          <b>{t('wardrobe2.upload')}</b>
-          <span>{t('wardrobe2.upload_hint')}</span>
-        </button>
-        <div class="skin-grid">
-          {#if !wardrobe.saved.some((s) => s.base64 && s.base64 === wardrobe.state.skin_base64)}
-            <button type="button" class="skin-card" aria-pressed="true">
-              <canvas class="px" use:thumb={{ b64: wardrobe.state.skin_base64, slim }} aria-hidden="true"></canvas>
-              <b>{skinLabel}</b>
-              <span>{t('wardrobe2.worn')}</span>
-            </button>
-          {/if}
-          {#each wardrobe.saved as s (s.id)}
-            {@const on = !!s.base64 && s.base64 === wardrobe.state.skin_base64}
-            <button type="button" class="skin-card" aria-pressed={on} disabled={!s.base64 || busy} onclick={() => wearSaved(s)}>
-              <canvas class="px" use:thumb={{ b64: s.base64, slim: s.model === 'Slim' }} aria-hidden="true"></canvas>
-              <b>{s.name}</b>
-              <span>{on ? t('wardrobe2.worn') : s.model === 'Slim' ? t('wardrobe2.model_slim_long') : t('wardrobe2.model_wide_long')}</span>
-            </button>
+  <div class="wd-spatial-stage">
+    <div class="wd-spatial-center" use:spatialPanel={'wardrobe'}>
+      <section class="wd-panel wd-float">
+        <div class="tabs" role="tablist" aria-label={t('shell.nav_wardrobe')} use:indicator={{ selector: '[aria-selected="true"]', key: tab, kind: 'underline' }}>
+          {#each TABS as [id, label] (id)}
+            <button type="button" role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{t(label)}</button>
           {/each}
         </div>
-        <div class="wrow">
-          <div>
-            <div class="l">{t('wardrobe2.arms')}</div>
-            <div class="d">{t('wardrobe2.arms_d')}</div>
-          </div>
-          <div class="seg" role="group" aria-label={t('wardrobe2.arms')} use:indicator={{ selector: '[aria-pressed="true"]', key: slim }}>
-            <button type="button" aria-pressed={!slim} disabled={busy} onclick={() => slim && put({ model: 'Classic' })}>{t('wardrobe2.model_wide')}</button>
-            <button type="button" aria-pressed={slim} disabled={busy} onclick={() => !slim && put({ model: 'Slim' })}>{t('wardrobe2.model_slim')}</button>
-          </div>
-        </div>
-      {:else if tab === 'capes'}
-        <div class="cape-grid">
-          <button type="button" class="cape-card" aria-pressed={wardrobe.state.cape_id === 'custom'} disabled={busy} onclick={() => chooseCape('custom')}>
-            <canvas class="cape-sw px" use:capeSwatch={wardrobe.state.cape_base64} aria-hidden="true"></canvas>
-            <b>{t('wardrobe2.cape_own')}</b>
-            <span>{wardrobe.state.cape_base64 ? wardrobe.state.cape_name || t('wardrobe2.cape_loaded') : t('wardrobe2.cape_upload')}</span>
-          </button>
-          <button type="button" class="cape-card" aria-pressed={wardrobe.state.cape_id !== 'custom'} disabled={busy} onclick={() => chooseCape('none')}>
-            <span class="cape-sw none" aria-hidden="true"></span>
-            <b>{t('wardrobe2.cape_none')}</b>
-            <span>{t('wardrobe2.cape_none_d')}</span>
-          </button>
-        </div>
-        {#if wardrobe.state.cape_base64}
-          <button type="button" class="btn" disabled={busy} onclick={uploadCape}>{t('wardrobe2.cape_replace')}</button>
-        {/if}
-        <p class="hint">{t('wardrobe2.cape_hint')}</p>
-      {:else}
-        <div class="wrow col">
-          <label class="l" for="wd-nick">{t('wardrobe2.nick')}</label>
-          {#if nameLocked}
-            <input id="wd-nick" class="field" value={accounts.active?.name ?? ''} readonly aria-readonly="true" aria-describedby="wd-nick-hint" />
-            <div class="d" id="wd-nick-hint">{t('acc.ms_name_locked')}</div>
-          {:else}
-            <input id="wd-nick" class="field" class:bad={!nickOk} bind:value={nick} oninput={onNick} maxlength="16" autocomplete="off" spellcheck="false" aria-invalid={!nickOk} aria-describedby="wd-nick-hint" />
-            <div class="d" class:bad={!nickOk} id="wd-nick-hint">{nickOk ? t('wardrobe2.nick_hint') : t('wardrobe2.nick_bad')}</div>
-          {/if}
-        </div>
-        {#if achievements.length}
-          <button type="button" class="wrow ach-row" aria-expanded={showAch} aria-controls="ach-list" onclick={() => (showAch = !showAch)}>
-            <div>
-              <div class="l">{t('wardrobe2.achievements')}</div>
-              <div class="d">{t('wardrobe2.achievements_count', { n: unlocked, m: achievements.length })}</div>
+        <div class="wd-body" role="tabpanel">
+          {#if tab === 'skins'}
+            <div class="upload-bar">
+              <button type="button" class="btn blue upload-pill" onclick={uploadSkin} disabled={busy}>
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V3M5 6l3-3 3 3M3 12.5h10" /></svg>
+                {t('wardrobe2.upload')}
+              </button>
+              <span class="upload-hint">{t('wardrobe2.upload_hint')}</span>
             </div>
-            <svg class="chev" class:open={showAch} viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" /></svg>
-          </button>
-          {#if showAch}
-            <div class="list" id="ach-list">
-              {#each achievements as a (a.id)}
-                <div class="lrow lrow-ach" class:done={a.unlocked}>
-                  <span class="ach-ic" aria-hidden="true">
-                    {#if a.unlocked}<svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" /></svg>{/if}
-                  </span>
-                  <div>
-                    <b>{a.title}</b>
-                    <span>{a.description}</span>
-                  </div>
-                  {#if a.unlocked}
-                    <span class="tag up">{a.unlockedAt ? t('wardrobe2.ach_got_on', { date: formatDate(a.unlockedAt) }) : t('wardrobe2.ach_got')}</span>
-                  {:else}
-                    <div class="ach-meter" role="progressbar" aria-label={a.title} aria-valuemin="0" aria-valuemax={a.target} aria-valuenow={Math.min(a.current, a.target)}>
-                      <span>{t('wardrobe2.ach_progress', { n: Math.floor(Math.min(a.current, a.target)), m: a.target })}</span>
-                      <i style:--w={(Math.min(a.current, a.target) / Math.max(1, a.target)).toFixed(3)}></i>
-                    </div>
-                  {/if}
-                </div>
+            <div class="skin-grid">
+              {#if !wardrobe.saved.some((s) => s.base64 && s.base64 === wardrobe.state.skin_base64)}
+                <button type="button" class="skin-card" aria-pressed="true">
+                  <canvas class="px" use:thumb={{ b64: wardrobe.state.skin_base64, slim }} aria-hidden="true"></canvas>
+                  <b>{skinLabel}</b>
+                  <span class="worn-label"><i></i>{t('wardrobe2.worn')}</span>
+                </button>
+              {/if}
+              {#each wardrobe.saved as s (s.id)}
+                {@const on = !!s.base64 && s.base64 === wardrobe.state.skin_base64}
+                <button type="button" class="skin-card" aria-pressed={on} disabled={!s.base64 || busy} onclick={() => wearSaved(s)}>
+                  <canvas class="px" use:thumb={{ b64: s.base64, slim: s.model === 'Slim' }} aria-hidden="true"></canvas>
+                  <b>{s.name}</b>
+                  <span class:worn-label={on}>{#if on}<i></i>{/if}{on ? t('wardrobe2.worn') : s.model === 'Slim' ? t('wardrobe2.model_slim_long') : t('wardrobe2.model_wide_long')}</span>
+                </button>
               {/each}
             </div>
+            <div class="wrow">
+              <div>
+                <div class="l">{t('wardrobe2.arms')}</div>
+                <div class="d">{t('wardrobe2.arms_d')}</div>
+              </div>
+              <div class="seg" role="group" aria-label={t('wardrobe2.arms')} use:indicator={{ selector: '[aria-pressed="true"]', key: slim }}>
+                <button type="button" aria-pressed={!slim} disabled={busy} onclick={() => slim && put({ model: 'Classic' })}>{t('wardrobe2.model_wide')}</button>
+                <button type="button" aria-pressed={slim} disabled={busy} onclick={() => !slim && put({ model: 'Slim' })}>{t('wardrobe2.model_slim')}</button>
+              </div>
+            </div>
+          {:else if tab === 'capes'}
+            <div class="cape-grid">
+              <button type="button" class="cape-card" aria-pressed={wardrobe.state.cape_id === 'custom'} disabled={busy} onclick={() => chooseCape('custom')}>
+                <canvas class="cape-sw px" use:capeSwatch={wardrobe.state.cape_base64} aria-hidden="true"></canvas>
+                <b>{t('wardrobe2.cape_own')}</b>
+                <span class:worn-label={wardrobe.state.cape_id === 'custom'}>{#if wardrobe.state.cape_id === 'custom'}<i></i>{/if}{wardrobe.state.cape_base64 ? wardrobe.state.cape_name || t('wardrobe2.cape_loaded') : t('wardrobe2.cape_upload')}</span>
+              </button>
+              <button type="button" class="cape-card" aria-pressed={wardrobe.state.cape_id !== 'custom'} disabled={busy} onclick={() => chooseCape('none')}>
+                <span class="cape-sw none" aria-hidden="true"></span>
+                <b>{t('wardrobe2.cape_none')}</b>
+                <span class:worn-label={wardrobe.state.cape_id !== 'custom'}>{#if wardrobe.state.cape_id !== 'custom'}<i></i>{/if}{t('wardrobe2.cape_none_d')}</span>
+              </button>
+            </div>
+            {#if wardrobe.state.cape_base64}
+              <button type="button" class="btn" disabled={busy} onclick={uploadCape}>{t('wardrobe2.cape_replace')}</button>
+            {/if}
+            <p class="hint">{t('wardrobe2.cape_hint')}</p>
+          {:else}
+            <div class="wrow col">
+              <label class="l" for="wd-nick">{t('wardrobe2.nick')}</label>
+              {#if nameLocked}
+                <input id="wd-nick" class="field" value={accounts.active?.name ?? ''} readonly aria-readonly="true" aria-describedby="wd-nick-hint" />
+                <div class="d" id="wd-nick-hint">{t('acc.ms_name_locked')}</div>
+              {:else}
+                <input id="wd-nick" class="field" class:bad={!nickOk} bind:value={nick} oninput={onNick} maxlength="16" autocomplete="off" spellcheck="false" aria-invalid={!nickOk} aria-describedby="wd-nick-hint" />
+                <div class="d" class:bad={!nickOk} id="wd-nick-hint">{nickOk ? t('wardrobe2.nick_hint') : t('wardrobe2.nick_bad')}</div>
+              {/if}
+            </div>
+            {#if achievements.length}
+              <button type="button" class="wrow ach-row" aria-expanded={showAch} aria-controls="ach-list" onclick={() => (showAch = !showAch)}>
+                <div>
+                  <div class="l">{t('wardrobe2.achievements')}</div>
+                  <div class="d">{t('wardrobe2.achievements_count', { n: unlocked, m: achievements.length })}</div>
+                </div>
+                <svg class="chev" class:open={showAch} viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" /></svg>
+              </button>
+              {#if showAch}
+                <div class="list" id="ach-list">
+                  {#each achievements as a (a.id)}
+                    <div class="lrow lrow-ach" class:done={a.unlocked}>
+                      <span class="ach-ic" aria-hidden="true">
+                        {#if a.unlocked}<svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" /></svg>{/if}
+                      </span>
+                      <div>
+                        <b>{a.title}</b>
+                        <span>{a.description}</span>
+                      </div>
+                      {#if a.unlocked}
+                        <span class="tag up">{a.unlockedAt ? t('wardrobe2.ach_got_on', { date: formatDate(a.unlockedAt) }) : t('wardrobe2.ach_got')}</span>
+                      {:else}
+                        <div class="ach-meter" role="progressbar" aria-label={a.title} aria-valuemin="0" aria-valuemax={a.target} aria-valuenow={Math.min(a.current, a.target)}>
+                          <span>{t('wardrobe2.ach_progress', { n: Math.floor(Math.min(a.current, a.target)), m: a.target })}</span>
+                          <i style:--w={(Math.min(a.current, a.target) / Math.max(1, a.target)).toFixed(3)}></i>
+                        </div>
+                      {/if}
+                    </div>
+                  {/each}
+                </div>
+              {/if}
+            {/if}
           {/if}
-        {/if}
-      {/if}
+        </div>
+      </section>
     </div>
-  </section>
+  </div>
 </div>
 
 <style>
@@ -1085,22 +1115,22 @@
   }
 
   .wd2-live {
+    position: relative;
     flex: 1;
     min-height: 0;
     height: 100%;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
-    gap: 24px;
+    display: flex;
     align-items: stretch;
   }
   .live-stage {
     position: relative;
+    flex: 1;
     height: 100%;
     min-height: 0;
     display: flex;
     align-items: flex-end;
     justify-content: flex-start;
-    padding-bottom: 4px;
+    padding: 0 24px 66px;
     cursor: grab;
     user-select: none;
     touch-action: pan-y;
@@ -1113,31 +1143,36 @@
     display: inline-flex;
     align-items: center;
     gap: 14px;
-    padding: 7px 10px 7px 16px;
+    padding: 6px 8px 6px 16px;
     border-radius: 999px;
-    background: rgba(11, 13, 19, 0.84);
-    border: 1px solid rgba(255, 255, 255, 0.11);
-    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.44);
+    background: linear-gradient(155deg, rgba(16, 20, 30, 0.48), rgba(9, 12, 18, 0.58));
+    border: 1px solid rgba(255, 255, 255, 0.20);
+    box-shadow:
+      0 14px 36px rgba(0, 0, 0, 0.34),
+      inset 0 1px 0 rgba(255, 255, 255, 0.28);
   }
   .live-hud :global(.stage-tools) {
     display: flex;
     align-items: center;
     gap: 4px;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
   }
   .live-hud :global(.icon-b) {
     width: 30px;
     height: 30px;
     border-radius: 999px;
     border: 0;
-    background: rgba(255, 255, 255, 0.06);
-    color: rgba(255, 255, 255, 0.82);
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.88);
     display: grid;
     place-items: center;
     cursor: pointer;
     transition: background-color 140ms ease, color 140ms ease;
   }
   .live-hud :global(.icon-b:hover) {
-    background: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.18);
     color: #fff;
   }
   .live-hud :global(.icon-b[aria-pressed='true']) {
@@ -1163,68 +1198,180 @@
   }
   .live-meta span {
     font-size: 12px;
-    color: rgba(255, 255, 255, 0.52);
+    color: rgba(255, 255, 255, 0.62);
   }
+  /* Full-screen stage centering the 3D spatial Wardrobe anchor relative to viewport center. */
+  .wd-spatial-stage {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 6;
+  }
+  .wd-spatial-center {
+    position: relative;
+    width: min(326px, calc(100vw - 48px));
+    max-height: calc(100vh - 136px);
+    will-change: transform, opacity;
+    transform-origin: center center;
+    opacity: 0;
+    pointer-events: none;
+  }
+  /* Airy, luminous spatial Wardrobe pane — ZERO dark box-inside-box AI slop. */
   .wd-panel.wd-float {
-    align-self: center;
-    max-height: 100%;
+    min-height: 0;
+    max-height: calc(100vh - 136px);
     overflow-y: auto;
-    padding: 16px 18px 20px;
-    background: rgba(11, 13, 19, 0.88);
-    border: 1px solid rgba(255, 255, 255, 0.11);
-    border-radius: 20px;
+    padding: 16px 20px 20px;
+    background:
+      radial-gradient(120% 80% at 88% 0%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%),
+      linear-gradient(160deg, rgba(16, 20, 30, 0.50) 0%, rgba(9, 12, 18, 0.62) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 24px;
     box-shadow:
-      0 26px 64px rgba(0, 0, 0, 0.52),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      18px 34px 72px rgba(0, 0, 0, 0.34),
+      0 0 0 1px rgba(255, 255, 255, 0.04),
+      inset 0 1px 0 rgba(255, 255, 255, 0.34),
+      inset -1px 0 0 rgba(255, 255, 255, 0.12);
     display: flex;
     flex-direction: column;
     gap: 14px;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.52);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
   }
-  .wd-panel.wd-float :global(.drop) {
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px dashed rgba(255, 255, 255, 0.18);
-    border-radius: 14px;
-    padding: 16px 14px;
+  .upload-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 0 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  }
+  .upload-pill {
+    width: 100%;
+    justify-content: center;
+    gap: 8px;
+    height: 38px;
+    font-weight: 600;
+  }
+  .upload-pill svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .upload-hint {
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.62);
     text-align: center;
-    transition: border-color 150ms ease, background-color 150ms ease;
   }
-  .wd-panel.wd-float :global(.drop:hover:not(:disabled)) {
-    border-color: rgba(255, 255, 255, 0.42);
-    background: rgba(255, 255, 255, 0.06);
-  }
+  /* Naked floating skin/cape previews with ZERO box borders or nested dark cards. */
   .wd-panel.wd-float :global(.skin-card),
   .wd-panel.wd-float :global(.cape-card) {
-    background: rgba(255, 255, 255, 0.04);
+    background: transparent;
+    border: 0;
+    box-shadow: none;
     border-radius: 14px;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-    padding: 12px 10px;
+    padding: 8px 6px;
+    color: rgba(255, 255, 255, 0.88);
+    transition: transform 150ms ease, opacity 150ms ease;
+  }
+  .wd-panel.wd-float :global(.skin-card:hover),
+  .wd-panel.wd-float :global(.cape-card:hover) {
+    background: rgba(255, 255, 255, 0.06);
   }
   .wd-panel.wd-float :global(.skin-card[aria-pressed='true']),
   .wd-panel.wd-float :global(.cape-card[aria-pressed='true']) {
-    background: rgba(255, 255, 255, 0.09);
-    box-shadow: inset 0 0 0 1.5px #fafafa;
+    background: transparent;
+    box-shadow: none;
+  }
+  .wd-panel.wd-float :global(.skin-card canvas),
+  .wd-panel.wd-float :global(.cape-sw) {
+    filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.45));
+  }
+  .wd-panel.wd-float :global(.skin-card b),
+  .wd-panel.wd-float :global(.cape-card b) {
+    color: #fff;
+  }
+  .wd-panel.wd-float :global(.cape-sw) {
+    background: transparent;
+    box-shadow: none;
+  }
+  .wd-panel.wd-float :global(.cape-sw.none) {
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+  }
+  .worn-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #fff !important;
+    font-weight: 600;
+  }
+  .worn-label i {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: #4ade80;
+    box-shadow: 0 0 8px rgba(74, 222, 128, 0.7);
+    display: inline-block;
   }
   .wd-panel.wd-float :global(.tabs) {
-    margin-top: 0;
-    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+    margin: 0;
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.12);
   }
   .wd-panel.wd-float :global(.wd-body) {
+    padding-top: 2px;
     display: flex;
     flex-direction: column;
     gap: 14px;
   }
   .wd-panel.wd-float :global(.wrow) {
     padding: 12px 0 0;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid rgba(255, 255, 255, 0.10);
     background: transparent;
     box-shadow: none;
   }
+  .wd-panel.wd-float :global(.seg) {
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+  }
+  .wd-panel.wd-float :global(.seg > .ind) {
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.20);
+  }
+  .wd-panel.wd-float :global(.field) {
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+  }
+  .wd-panel.wd-float :global(.list) {
+    background: transparent;
+    box-shadow: none;
+    border: 0;
+  }
+  .wd-panel.wd-float :global(.lrow) {
+    background: transparent;
+    box-shadow: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .wd-panel.wd-float :global(.lrow:last-child) {
+    border-bottom: 0;
+  }
   @media (max-width: 820px) {
-    .wd2-live {
-      grid-template-columns: 1fr;
+    .wd-spatial-center {
+      width: min(300px, calc(100vw - 32px));
     }
     .live-stage {
-      height: 220px;
+      padding: 0 14px 66px;
     }
   }
 </style>

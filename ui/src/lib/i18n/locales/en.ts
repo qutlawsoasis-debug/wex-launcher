@@ -678,7 +678,7 @@ export const en = {
   'wardrobe2.nick': 'Nickname',
   'wardrobe2.nick_hint': '3–16 characters: Latin letters, digits and _. It shows above the head.',
   'wardrobe2.nick_bad': 'Use 3–16 characters: Latin letters, digits and _.',
-  'servers2.subtitle': 'Connecting with Wex {ver}. Change the build in the list on the left.',
+  'servers2.subtitle': 'Connecting with Wex {ver}. Select your build on Home.',
   'servers2.pinging': 'Checking the server…',
   'servers2.players': '{on} of {max}',
   'servers2.edit': 'Edit',

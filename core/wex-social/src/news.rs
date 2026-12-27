@@ -91,12 +91,13 @@ pub fn get_bundled_release_notes() -> Vec<ReleaseNoteVersion> {
             version: format!("v{}", env!("CARGO_PKG_VERSION")),
             internal_version: env!("CARGO_PKG_VERSION").to_string(),
             date_text: "27 декабря 2026".to_string(),
-            short_title: "Исправлены все меню и полноэкранная сцена".to_string(),
+            short_title: "3D-меню в пространстве сцены и чистый дизайн".to_string(),
             is_current: true,
             items: vec![
-                ReleaseNoteItem::parse("[Исправлено] Возвращён класс .wx в «Гардеробе» — пропали сырые браузерные кнопки, возвращены плавные вкладки и карточки"),
-                ReleaseNoteItem::parse("[Улучшено] Единый стиль всех подстраниц: чистые скруглённые панели без двойных рамок и белые акцентные кнопки"),
-                ReleaseNoteItem::parse("[Улучшено] Прозрачные шапка и док на всех вкладках — 3D-мир занимает 100% высоты окна"),
+                ReleaseNoteItem::parse("[Новое] Настоящие 3D-меню, закреплённые в мире сцены: камера подлетает прямо к нужной панели с живой перспективой и параллаксом"),
+                ReleaseNoteItem::parse("[Улучшено] Воздушные полупрозрачные панели без вложенных тёмных рамок и без backdrop-filter — высокий FPS в WebView2"),
+                ReleaseNoteItem::parse("[Улучшено] Обновлённый «Гардероб» со свободными превью скинов и чистой кнопкой загрузки"),
+                ReleaseNoteItem::parse("[Исправлено] Обновлён подзаголовок на странице «Серверы»"),
             ],
         },
         ReleaseNoteVersion {

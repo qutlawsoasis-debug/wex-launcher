@@ -22,9 +22,26 @@
   import { router, buildIdOf } from './router.svelte';
   import { launch } from './launch.svelte';
   import { worldCharacter } from './worldCharacter.svelte';
+  import { getSpatialSink } from './spatial';
   import { createDefaultSkinCanvas } from '../pages/wardrobe/defaultSkin';
   import { toSkinCanvas } from '../pages/wardrobe/skinRig';
   import { wardrobe } from '../pages/wardrobe/wardrobe.svelte';
+
+  // World-space floating menu anchor specs relative to each destination Cam_*.
+  // When a tab is clicked, the camera literally flies THROUGH 3D space up to that menu!
+  const SPATIAL_SPECS: Record<string, { cam: string; dist: number; side: number; up: number; yawDeg: number; pitchDeg?: number }> = {
+    builds:   { cam: 'Cam_Builds',   dist: 5.2, side: -1.25, up: 0.05, yawDeg: 14,  pitchDeg: 2 },
+    servers:  { cam: 'Cam_Servers',  dist: 5.5, side: -1.55, up: 0.12, yawDeg: 14,  pitchDeg: 2 },
+    friends:  { cam: 'Cam_Friends',  dist: 4.8, side: -1.20, up: 0.22, yawDeg: 15,  pitchDeg: 1.5 },
+    wardrobe: { cam: 'Cam_Wardrobe', dist: 5.0, side: 1.48,  up: 0.02, yawDeg: -16, pitchDeg: 1 },
+    options:  { cam: 'Cam_Settings', dist: 5.6, side: -0.95, up: 0.0,  yawDeg: 10,  pitchDeg: 2 },
+  };
+
+  interface SpatialAnchor {
+    pos: THREE.Vector3;
+    quat: THREE.Quaternion;
+    dist: number;
+  }
 
   const CAMERA_FOR_ROUTE: Record<string, string> = {
     home: 'Cam_Home',
@@ -322,9 +339,12 @@
   let loaded = $state(false);
 
   const isHome = $derived(router.route === 'home');
+  const activeRouteKey = $derived.by(() => {
+    if (buildIdOf(router.route) !== null) return 'builds';
+    return router.route;
+  });
   const activeCamName = $derived.by(() => {
-    if (buildIdOf(router.route) !== null) return CAMERA_FOR_ROUTE.builds;
-    return CAMERA_FOR_ROUTE[router.route] ?? CAMERA_FOR_ROUTE.home;
+    return CAMERA_FOR_ROUTE[activeRouteKey] ?? CAMERA_FOR_ROUTE.home;
   });
 
   let targetCamName = CAMERA_FOR_ROUTE.home;
@@ -801,6 +821,63 @@
     const todTimer = window.setInterval(() => applyTimeOfDay(currentLocalHour()), 30000);
 
     const presets = new Map<string, CamPreset>();
+    const spatialAnchors = new Map<string, SpatialAnchor>();
+    const tmpInvCam = new THREE.Quaternion();
+    const tmpRelPos = new THREE.Vector3();
+    const tmpRelQuat = new THREE.Quaternion();
+    const tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+    const RAD2DEG = 180 / Math.PI;
+
+    const projectSpatialUI = () => {
+      const key = activeRouteKey;
+      const sink = getSpatialSink(key);
+      const anchor = spatialAnchors.get(key);
+      if (!sink) return;
+      const vh = Math.max(1, window.innerHeight);
+      const focalPx = (vh / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+
+      if (!anchor) {
+        // While GLB is still streaming in, place cleanly on the destination side with subtle tilt.
+        const spec = SPATIAL_SPECS[key];
+        const yaw = spec ? spec.yawDeg : 0;
+        const vw = Math.max(1, window.innerWidth);
+        const tx = key === 'wardrobe' ? vw * 0.22 : -vw * 0.14;
+        sink(
+          `translate3d(${tx.toFixed(0)}px, 0px, 0) perspective(${focalPx.toFixed(0)}px) rotateY(${yaw}deg)`,
+          1,
+          true
+        );
+        return;
+      }
+
+      tmpInvCam.copy(camera.quaternion).invert();
+      tmpRelPos.copy(anchor.pos).sub(camera.position).applyQuaternion(tmpInvCam);
+      const z = -tmpRelPos.z;
+      if (z <= 0.6) {
+        sink('translate3d(0,0,0) scale(0.55)', 0, false);
+        return;
+      }
+      const sx = (tmpRelPos.x / z) * focalPx;
+      const sy = (-tmpRelPos.y / z) * focalPx;
+      const sc = Math.min(1.08, Math.max(0.32, anchor.dist / z));
+
+      tmpRelQuat.copy(tmpInvCam).multiply(anchor.quat);
+      tmpEuler.setFromQuaternion(tmpRelQuat, 'YXZ');
+
+      // Fade smoothly as the panel sweeps in from far away during a camera fly-through.
+      const distRatio = z / anchor.dist;
+      const opacity = distRatio > 2.4 ? Math.max(0, 1 - (distRatio - 2.4) / 1.3) : 1;
+      const rx = -tmpEuler.x * RAD2DEG;
+      const ry = tmpEuler.y * RAD2DEG;
+      const rz = -tmpEuler.z * RAD2DEG;
+
+      sink(
+        `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) scale(${sc.toFixed(3)}) perspective(${focalPx.toFixed(0)}px) rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg)`,
+        Math.min(1, Math.max(0, opacity)),
+        opacity > 0.45
+      );
+    };
+
     let playerRoot: THREE.Object3D | null = null;
     const playerBaseRotY = Math.PI / 2;
     let customRig: THREE.Group | null = null;
@@ -951,6 +1028,7 @@
 
     const renderSingleFrame = () => {
       if (!alive) return;
+      projectSpatialUI();
       composer.render();
     };
 
@@ -986,6 +1064,28 @@
         };
         gltf.cameras.forEach(extractCamera);
         root.traverse(extractCamera);
+
+        // Build exact 3D world-space anchor planes for every subpage menu right in front of its camera!
+        const upAxis = new THREE.Vector3(0, 1, 0);
+        const rightAxis = new THREE.Vector3(1, 0, 0);
+        const yawQ = new THREE.Quaternion();
+        const pitchQ = new THREE.Quaternion();
+        for (const [key, spec] of Object.entries(SPATIAL_SPECS)) {
+          const p = presets.get(spec.cam);
+          if (!p) continue;
+          const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(p.quat);
+          const right = new THREE.Vector3(1, 0, 0).applyQuaternion(p.quat);
+          const up = new THREE.Vector3(0, 1, 0).applyQuaternion(p.quat);
+          const pos = p.pos
+            .clone()
+            .addScaledVector(fwd, spec.dist)
+            .addScaledVector(right, spec.side)
+            .addScaledVector(up, spec.up);
+          yawQ.setFromAxisAngle(upAxis, THREE.MathUtils.degToRad(spec.yawDeg));
+          pitchQ.setFromAxisAngle(rightAxis, THREE.MathUtils.degToRad(spec.pitchDeg ?? 0));
+          const quat = p.quat.clone().multiply(yawQ).multiply(pitchQ);
+          spatialAnchors.set(key, { pos, quat, dist: spec.dist });
+        }
 
         root.traverse((obj) => {
           if (!(obj instanceof THREE.Mesh)) return;
@@ -1093,6 +1193,7 @@
       if (reduced) {
         if (needsSingleFrame) {
           needsSingleFrame = false;
+          projectSpatialUI();
           composer.render();
         }
         return;
@@ -1190,6 +1291,7 @@
         }
       }
 
+      projectSpatialUI();
       composer.render();
     };
 

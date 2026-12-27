@@ -678,7 +678,7 @@ export const ru = {
   'wardrobe2.nick': 'Ник',
   'wardrobe2.nick_hint': '3–16 символов: латиница, цифры и _. Ник видно над головой.',
   'wardrobe2.nick_bad': 'Нужно 3–16 символов: латиница, цифры и _.',
-  'servers2.subtitle': 'Подключение через Wex {ver}. Сборку можно поменять в списке слева.',
+  'servers2.subtitle': 'Подключение через Wex {ver}. Сборка выбирается на главной.',
   'servers2.pinging': 'Проверяем сервер…',
   'servers2.players': '{on} из {max}',
   'servers2.edit': 'Изменить',
