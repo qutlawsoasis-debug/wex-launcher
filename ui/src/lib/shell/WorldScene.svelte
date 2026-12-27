@@ -27,7 +27,7 @@
   import { wardrobe } from '../pages/wardrobe/wardrobe.svelte';
   import { Book3D, type BookChapter } from './Book3D';
   import { EnchantingTable3D } from './EnchantingTable3D';
-  import { getBookSink, registerBookFlip } from './bookBridge';
+  import { getBookSink, registerBookFlip, emitClosedBookHotspot } from './bookBridge';
   import { bookPrefs } from './bookPrefs.svelte';
   import { playBookOpen, playBookClose, playPageFlip } from './bookAudio';
 
@@ -651,6 +651,12 @@
         bf.interactive,
         bf.perspPx
       );
+      emitClosedBookHotspot({
+        leftPx: bf.closedLeftPx,
+        topPx: bf.closedTopPx,
+        sizePx: bf.closedSizePx,
+        visible: bf.closedVisible,
+      });
     };
 
     const CHAPTER_IDX: Record<BookChapter, number> = {
@@ -906,17 +912,30 @@
     const todTimer = window.setInterval(() => applyTimeOfDay(currentLocalHour()), 30000);
 
     const presets = new Map<string, CamPreset>();
-    {
-      const enchantPos = new THREE.Vector3(54.8, 17.55, -1.2);
-      const lookHelper = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 400);
-      lookHelper.position.copy(enchantPos);
-      lookHelper.lookAt(51.6, 16.85, 0.45);
-      presets.set('Cam_Enchant', { pos: enchantPos, quat: lookHelper.quaternion.clone(), fov: 45 });
-    }
-
     const enchantTable = new EnchantingTable3D(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
-    enchantTable.group.position.set(52.1, 15.5, 0.2);
+    enchantTable.group.position.set(50.8, 15.5, 3.9);
     scene.add(enchantTable.group);
+
+    const tableTopPos = new THREE.Vector3();
+    enchantTable.getTableTop(tableTopPos);
+    book.setTableAnchor(tableTopPos);
+
+    {
+      // Close straight-on shot of the vanilla Enchanting Table: open book hovers right above the glowing diamonds & crimson cloth!
+      const enchantPos = new THREE.Vector3(52.34, 16.92, 3.90);
+      const lookHelper = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 400);
+      lookHelper.position.copy(enchantPos);
+      lookHelper.lookAt(50.80, 16.56, 3.90);
+      presets.set('Cam_Enchant', { pos: enchantPos, quat: lookHelper.quaternion.clone(), fov: 44 });
+    }
+    const enchantWardrobeCam = (() => {
+      // Frames the Enchanting Table book on the left AND full-body draggable Steve on the right!
+      const pos = new THREE.Vector3(54.1, 16.78, 3.05);
+      const lookHelper = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 400);
+      lookHelper.position.copy(pos);
+      lookHelper.lookAt(50.65, 16.50, 3.05);
+      return { pos, quat: lookHelper.quaternion.clone(), fov: 45 };
+    })();
 
     let playerRoot: THREE.Object3D | null = null;
     const playerBaseRotY = Math.PI / 2;
@@ -1021,7 +1040,10 @@
     let tgtFov = curFov;
 
     const applyTarget = (snap = false) => {
-      const p = presets.get(targetCamName) ?? presets.get('Cam_Home');
+      const p =
+        bookPrefs.enchantMode && targetCamName === 'Cam_Wardrobe'
+          ? enchantWardrobeCam
+          : presets.get(targetCamName) ?? presets.get('Cam_Home');
       if (!p) return;
       tgtPos = p.pos.clone();
       tgtQuat = p.quat.clone();
@@ -1061,9 +1083,10 @@
 
     const renderSingleFrame = () => {
       if (!alive) return;
-      const enchantOpen = bookPrefs.enchantMode && router.route !== 'home' && router.route !== 'wardrobe';
+      const enchantOpen = bookPrefs.enchantMode && router.route !== 'home';
+      enchantTable.group.visible = bookPrefs.enchantMode;
       enchantTable.setOpen(enchantOpen);
-      enchantTable.update(0.016, camera.position);
+      enchantTable.update(0.016);
       const bf = book.snapToTarget(camera, window.innerWidth, window.innerHeight);
       pushBookFrame(bf);
       composer.render();
@@ -1294,12 +1317,13 @@
         }
       }
 
+      const enchantOpen = bookPrefs.enchantMode && router.route !== 'home';
+      enchantTable.group.visible = bookPrefs.enchantMode;
+      enchantTable.setOpen(enchantOpen);
+      enchantTable.update(dt);
+
       const bf = book.update(dt, camera, window.innerWidth, window.innerHeight);
       pushBookFrame(bf);
-
-      const enchantOpen = bookPrefs.enchantMode && router.route !== 'home' && router.route !== 'wardrobe';
-      enchantTable.setOpen(enchantOpen);
-      enchantTable.update(dt, camera.position);
 
       composer.render();
     };

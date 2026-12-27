@@ -1,13 +1,9 @@
 import { playPageFlip } from './bookAudio';
 
 /**
- * Zero-allocation bridge between Three.js Book3D and the ink-on-parchment HTML
- * overlay resting on the open pages, plus manual page-flip triggers.
- *
- * Uses a 1040 x 654 supersampled design coordinate space (exact 1.59 aspect
- * matching SPREAD_W / SPREAD_H = 1.24 / 0.78) so text stays razor-sharp at
- * 1080p, 1440p, and 720p — and omits perspective/rotateY when flat so
- * Chromium uses crisp 2D subpixel font rendering.
+ * Zero-allocation bridge between Three.js Book3D (hovering right above the real
+ * vanilla Enchanting Table) and the ink-on-parchment HTML overlay resting on
+ * the open pages, plus a hotspot sink for clicking the closed spinning book on Home.
  */
 export interface BookSink {
   (
@@ -23,11 +19,20 @@ export interface BookSink {
   ): void;
 }
 
+export interface ClosedBookHotspot {
+  leftPx: number;
+  topPx: number;
+  sizePx: number;
+  visible: boolean;
+}
+
 export const BOOK_DESIGN_W = 1040;
 export const BOOK_DESIGN_H = 654;
 
 let activeSink: BookSink | null = null;
 let lastArgs: Parameters<BookSink> | null = null;
+let hotspotListener: ((h: ClosedBookHotspot) => void) | null = null;
+let lastHotspot: ClosedBookHotspot = { leftPx: 0, topPx: 0, sizePx: 0, visible: false };
 let flipListener: ((dir: 1 | -1) => void) | null = null;
 
 const dispatchSink: BookSink = (a, b, c, d, e, f, g, h, i) => {
@@ -45,6 +50,19 @@ export function registerBookSink(sink: BookSink): () => void {
 
 export function getBookSink(): BookSink {
   return dispatchSink;
+}
+
+export function registerClosedBookHotspot(fn: (h: ClosedBookHotspot) => void): () => void {
+  hotspotListener = fn;
+  fn(lastHotspot);
+  return () => {
+    if (hotspotListener === fn) hotspotListener = null;
+  };
+}
+
+export function emitClosedBookHotspot(h: ClosedBookHotspot): void {
+  lastHotspot = h;
+  hotspotListener?.(h);
 }
 
 export function registerBookFlip(fn: (dir: 1 | -1) => void): () => void {

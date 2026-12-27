@@ -438,6 +438,10 @@ export interface BookFrameInfo {
   opacity: number;
   interactive: boolean;
   perspPx: number;
+  closedLeftPx: number;
+  closedTopPx: number;
+  closedSizePx: number;
+  closedVisible: boolean;
 }
 
 export class Book3D {
@@ -449,6 +453,10 @@ export class Book3D {
   private rightStack: THREE.Mesh;
   private leftPage: THREE.Mesh;
   private rightPage: THREE.Mesh;
+  private leatherMat: THREE.MeshStandardMaterial;
+  private spineMat: THREE.MeshStandardMaterial;
+  private edgeMat: THREE.MeshStandardMaterial;
+  private claspMeshes: THREE.Object3D[] = [];
   private ribbonMeshes: THREE.Mesh[] = [];
   private tailRibbon: THREE.Mesh;
 
@@ -473,20 +481,28 @@ export class Book3D {
   private shadowPlane: THREE.Mesh;
   private restTexCache = new Map<string, THREE.CanvasTexture>();
   private turnTexCache = new Map<string, THREE.CanvasTexture>();
+  private extraTextures: THREE.Texture[] = [];
   private maxAniso: number;
+  private disposed = false;
 
   private activeChapter: BookChapter = 'builds';
   private isOpen = false;
   private enchantMode = true;
-  private enchantWaitT = 0;
+  private tableAnchor = new THREE.Vector3(50.8, 16.25, 3.9);
+  private idleSpin = 0.55;
   private openAmt = 0;
+  private curWorldPos = new THREE.Vector3(50.8, 16.68, 3.9);
+  private curWorldQuat = new THREE.Quaternion();
   private curX = 0;
   private curY = -1.6;
   private curZ = -1.48;
   private curRotY = 0;
   private curRotX = 0.55;
-  private curScale = 1;
+  private curScale = 0.36;
   private clockT = 0;
+  private tmpGoalPos = new THREE.Vector3();
+  private tmpGoalQuat = new THREE.Quaternion();
+  private tmpEuler = new THREE.Euler();
 
   private flipping = false;
   private flipT = 0;
@@ -520,14 +536,15 @@ export class Book3D {
     this.shadowPlane.position.set(0, -0.02, -COVER_T - 0.045);
     this.group.add(this.shadowPlane);
 
-    const leatherMat = new THREE.MeshStandardMaterial({
+    this.leatherMat = new THREE.MeshStandardMaterial({
       map: this.leatherTex,
-      roughness: 0.72,
-      metalness: 0.08,
+      roughness: 0.78,
+      metalness: 0.05,
       emissive: new THREE.Color('#221007'),
-      emissiveIntensity: 0.16,
+      emissiveIntensity: 0.14,
       fog: false,
     });
+    this.spineMat = this.leatherMat.clone();
     const brassMat = new THREE.MeshStandardMaterial({
       color: 0xdfb259,
       roughness: 0.30,
@@ -536,13 +553,57 @@ export class Book3D {
       emissiveIntensity: 0.10,
       fog: false,
     });
-    const edgeMat = new THREE.MeshStandardMaterial({
+    this.edgeMat = new THREE.MeshStandardMaterial({
       map: this.edgeTex,
       roughness: 0.90,
       metalness: 0,
       emissive: new THREE.Color('#705a36'),
       emissiveIntensity: 0.12,
       fog: false,
+    });
+    const leatherMat = this.leatherMat;
+    const edgeMat = this.edgeMat;
+
+    // Load authentic vanilla Mojang 1.21.1 enchanting_table_book.png onto outer covers & spine!
+    new THREE.TextureLoader().load('/textures/enchant/enchanting_table_book.png', (raw) => {
+      if (this.disposed) {
+        raw.dispose();
+        return;
+      }
+      const img = raw.image as HTMLImageElement;
+      raw.dispose();
+
+      // Right cover front crop from Mojang 64x32 entity book UV: (1, 1, 6, 10)
+      const covCv = document.createElement('canvas');
+      covCv.width = 64;
+      covCv.height = 96;
+      const cc = covCv.getContext('2d')!;
+      cc.imageSmoothingEnabled = false;
+      cc.drawImage(img, 1, 1, 6, 10, 0, 0, 64, 96);
+      const covTex = new THREE.CanvasTexture(covCv);
+      covTex.colorSpace = THREE.SRGBColorSpace;
+      covTex.magFilter = THREE.NearestFilter;
+      covTex.minFilter = THREE.NearestFilter;
+      covTex.generateMipmaps = false;
+      this.extraTextures.push(covTex);
+      this.leatherMat.map = covTex;
+      this.leatherMat.needsUpdate = true;
+
+      // Spine strip crop from Mojang 64x32 UV: (13, 1, 2, 10)
+      const spCv = document.createElement('canvas');
+      spCv.width = 24;
+      spCv.height = 96;
+      const sc = spCv.getContext('2d')!;
+      sc.imageSmoothingEnabled = false;
+      sc.drawImage(img, 13, 1, 2, 10, 0, 0, 24, 96);
+      const spTex = new THREE.CanvasTexture(spCv);
+      spTex.colorSpace = THREE.SRGBColorSpace;
+      spTex.magFilter = THREE.NearestFilter;
+      spTex.minFilter = THREE.NearestFilter;
+      spTex.generateMipmaps = false;
+      this.extraTextures.push(spTex);
+      this.spineMat.map = spTex;
+      this.spineMat.needsUpdate = true;
     });
 
     // Sculpted real directional reading light (low emissive so shadows & page curls read richly!)
@@ -559,12 +620,12 @@ export class Book3D {
     const spineH = PAGE_H + COVER_PAD_Y * 2;
     const spineCyl = new THREE.Mesh(
       new THREE.CylinderGeometry(0.036, 0.036, spineH, 16, 1, false, Math.PI * 0.5, Math.PI),
-      leatherMat
+      this.spineMat
     );
     spineCyl.position.set(0, 0, -0.004);
     this.group.add(spineCyl);
 
-    const innerHinge = new THREE.Mesh(new THREE.BoxGeometry(0.056, spineH, 0.012), leatherMat);
+    const innerHinge = new THREE.Mesh(new THREE.BoxGeometry(0.056, spineH, 0.012), this.spineMat);
     innerHinge.position.set(0, 0, -0.006);
     this.group.add(innerHinge);
 
@@ -739,6 +800,7 @@ export class Book3D {
       const clasp = makeCornerClasp(mat, dir, sy);
       clasp.position.set(outerX, sy * outerY, -COVER_T / 2);
       wing.add(clasp);
+      this.claspMeshes.push(clasp);
     }
   }
 
@@ -783,6 +845,10 @@ export class Book3D {
     this.enchantMode = enabled;
   }
 
+  setTableAnchor(pos: THREE.Vector3) {
+    this.tableAnchor.copy(pos);
+  }
+
   setLightWarmth(warmth: number, lampGlow: number) {
     const t = THREE.MathUtils.clamp(warmth, 0, 1);
     const l = THREE.MathUtils.clamp(lampGlow, 0, 1);
@@ -798,7 +864,6 @@ export class Book3D {
   setChapter(next: BookChapter | null) {
     if (next === null) {
       this.isOpen = false;
-      this.enchantWaitT = 0;
       this.flipping = false;
       this.flipGroup.visible = false;
       return;
@@ -813,15 +878,6 @@ export class Book3D {
       this.applyRestChapter(next);
       this.flipping = false;
       this.flipGroup.visible = false;
-      if (this.enchantMode && wasClosed && this.openAmt < 0.08) {
-        this.enchantWaitT = 0.24;
-        this.curX = 0;
-        this.curY = -0.30;
-        this.curZ = -2.15;
-        this.curRotX = 0.62;
-        this.curRotY = 0;
-        this.curScale = 0.34;
-      }
       return;
     }
 
@@ -907,105 +963,158 @@ export class Book3D {
     deform(this.flipBackGeo, this.flipBackBaseX, this.flipBackBaseY, -0.0025);
   }
 
-  private computeTarget(camera: THREE.PerspectiveCamera, vw: number, vh: number) {
+  private computeClassicTarget(camera: THREE.PerspectiveCamera, vw: number, vh: number) {
     const isWard = this.isOpen && this.pendingChapter === 'wardrobe';
     const focalPx = (vh / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-    const baseZ = isWard ? -1.70 : this.enchantMode ? -1.52 : -1.48;
+    const baseZ = isWard ? -1.70 : -1.48;
     const baseW = (SPREAD_W / Math.abs(baseZ)) * focalPx;
     const baseH = (SPREAD_H / Math.abs(baseZ)) * focalPx;
-    const maxWFrac = isWard ? 0.56 : this.enchantMode ? 0.78 : 0.80;
-    const maxHFrac = this.enchantMode ? 0.67 : 0.70;
+    const maxWFrac = isWard ? 0.56 : 0.80;
+    const maxHFrac = 0.70;
     const fitScale = Math.min(
       1.10,
       Math.max(0.66, Math.min((vw * maxWFrac) / Math.max(1, baseW), (vh * maxHFrac) / Math.max(1, baseH)))
     );
-    const closedY = this.enchantMode ? -0.32 : -1.55;
-    const closedZ = this.enchantMode ? -2.10 : -1.42;
-    const openY = this.enchantMode ? 0.048 : 0.015;
     return {
       isWard,
       focalPx,
       tgtX: isWard ? -0.35 : 0.0,
-      tgtY: this.isOpen ? openY : closedY,
-      tgtZ: this.isOpen ? baseZ : closedZ,
+      tgtY: this.isOpen ? 0.015 : -1.55,
+      tgtZ: this.isOpen ? baseZ : -1.42,
       tgtRotY: isWard ? 0.14 : 0.0,
       tgtRotX: this.isOpen ? 0.0 : 0.62,
-      tgtScale: this.isOpen ? fitScale : this.enchantMode ? 0.34 : 0.88,
+      tgtScale: this.isOpen ? fitScale : 0.88,
     };
+  }
+
+  private computeEnchantGoal(camera: THREE.PerspectiveCamera, vw: number, vh: number) {
+    const isWard = this.isOpen && this.pendingChapter === 'wardrobe';
+    const focalPx = (vh / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+    const bob = Math.sin(this.clockT * 2.2) * (this.isOpen ? 0.004 : 0.042);
+
+    if (!this.isOpen) {
+      // Closed & gently spinning directly over the vanilla Enchanting Table pedestal!
+      this.tmpGoalPos.set(this.tableAnchor.x, this.tableAnchor.y + 0.44 + bob, this.tableAnchor.z);
+      this.tmpEuler.set(-1.12, this.idleSpin, 0, 'YXZ');
+      this.tmpGoalQuat.setFromEuler(this.tmpEuler);
+      return { focalPx, tgtScale: 0.36, isWard: false, rotYDeg: 0 };
+    }
+
+    // Open: hover directly above the table (or slide gently forward-left on Wardrobe beside Steve)
+    if (isWard) {
+      // Keep book right above table's forward side so full-body Steve stays unobstructed on right!
+      this.tmpGoalPos.set(this.tableAnchor.x + 1.52, this.tableAnchor.y + 0.46 + bob, this.tableAnchor.z - 0.25);
+      this.tmpGoalQuat.copy(camera.quaternion);
+      const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.12);
+      this.tmpGoalQuat.multiply(tilt);
+      const dist = Math.max(0.8, this.tmpGoalPos.distanceTo(camera.position));
+      const baseW = (SPREAD_W / dist) * focalPx;
+      const baseH = (SPREAD_H / dist) * focalPx;
+      const fit = Math.min(0.92, Math.max(0.56, Math.min((vw * 0.46) / Math.max(1, baseW), (vh * 0.64) / Math.max(1, baseH))));
+      return { focalPx, tgtScale: fit, isWard: true, rotYDeg: 6.8 };
+    }
+
+    // Front & center directly hovering above the real vanilla Enchanting Table!
+    this.tmpGoalPos.set(this.tableAnchor.x, this.tableAnchor.y + 0.49 + bob, this.tableAnchor.z);
+    this.tmpGoalQuat.copy(camera.quaternion);
+    const dist = Math.max(0.8, this.tmpGoalPos.distanceTo(camera.position));
+    const baseW = (SPREAD_W / dist) * focalPx;
+    const baseH = (SPREAD_H / dist) * focalPx;
+    // Match real pedestal width (~1.0m) while staying crisp & readable on every screen ratio!
+    const fit = Math.min(0.90, Math.max(0.62, Math.min((vw * 0.78) / Math.max(1, baseW), (vh * 0.62) / Math.max(1, baseH))));
+    return { focalPx, tgtScale: fit, isWard: false, rotYDeg: 0 };
   }
 
   snapToTarget(camera: THREE.PerspectiveCamera, vw: number, vh: number): BookFrameInfo {
     this.openAmt = this.isOpen ? 1 : 0;
-    this.enchantWaitT = 0;
     this.flipping = false;
     this.flipGroup.visible = false;
     this.settleFade = 1;
     this.activeChapter = this.pendingChapter;
     if (this.isOpen) this.applyRestChapter(this.activeChapter);
-    const { tgtX, tgtY, tgtZ, tgtRotY, tgtRotX, tgtScale } = this.computeTarget(camera, vw, vh);
-    this.curX = tgtX;
-    this.curY = tgtY;
-    this.curZ = tgtZ;
-    this.curRotY = tgtRotY;
-    this.curRotX = tgtRotX;
-    this.curScale = tgtScale;
+    if (this.enchantMode) {
+      const { tgtScale } = this.computeEnchantGoal(camera, vw, vh);
+      this.curWorldPos.copy(this.tmpGoalPos);
+      this.curWorldQuat.copy(this.tmpGoalQuat);
+      this.curScale = tgtScale;
+    } else {
+      const { tgtX, tgtY, tgtZ, tgtRotY, tgtRotX, tgtScale } = this.computeClassicTarget(camera, vw, vh);
+      this.curX = tgtX;
+      this.curY = tgtY;
+      this.curZ = tgtZ;
+      this.curRotY = tgtRotY;
+      this.curRotX = tgtRotX;
+      this.curScale = tgtScale;
+    }
     return this.update(0.016, camera, vw, vh);
   }
 
   update(dt: number, camera: THREE.PerspectiveCamera, vw: number, vh: number): BookFrameInfo {
     this.clockT += dt;
-    if (this.enchantWaitT > 0) {
-      this.enchantWaitT = Math.max(0, this.enchantWaitT - dt);
-    }
+    this.idleSpin = (this.idleSpin + dt * 0.72 * (1 - this.openAmt)) % (Math.PI * 2);
 
-    const activeOpen = this.isOpen && this.enchantWaitT <= 0;
-    const kOpen = 1 - Math.exp(-7.8 * dt);
-    const kMove = 1 - Math.exp(-6.5 * dt);
+    const kOpen = 1 - Math.exp(-6.8 * dt);
+    const kMove = 1 - Math.exp(-5.4 * dt);
 
-    const tgtOpen = activeOpen ? 1 : 0;
+    const tgtOpen = this.isOpen ? 1 : 0;
     this.openAmt += (tgtOpen - this.openAmt) * kOpen;
 
-    const { focalPx, tgtX, tgtY, tgtZ, tgtRotY, tgtRotX, tgtScale } = this.computeTarget(camera, vw, vh);
-    if (activeOpen || !this.isOpen) {
+    let focalPx = (vh / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+    let activeRotYDeg = 0;
+
+    if (this.enchantMode) {
+      const goal = this.computeEnchantGoal(camera, vw, vh);
+      focalPx = goal.focalPx;
+      activeRotYDeg = goal.rotYDeg;
+      this.curWorldPos.lerp(this.tmpGoalPos, kMove);
+      this.curWorldQuat.slerp(this.tmpGoalQuat, kMove);
+      this.curScale += (goal.tgtScale - this.curScale) * kMove;
+
+      this.group.visible = true;
+      this.group.position.copy(this.curWorldPos);
+      this.group.quaternion.copy(this.curWorldQuat);
+      this.group.scale.setScalar(this.curScale);
+    } else {
+      const { focalPx: fp, tgtX, tgtY, tgtZ, tgtRotY, tgtRotX, tgtScale } = this.computeClassicTarget(camera, vw, vh);
+      focalPx = fp;
+      activeRotYDeg = tgtRotY * (180 / Math.PI);
       this.curX += (tgtX - this.curX) * kMove;
       this.curY += (tgtY - this.curY) * kMove;
       this.curZ += (tgtZ - this.curZ) * kMove;
       this.curRotY += (tgtRotY - this.curRotY) * kMove;
       this.curRotX += (tgtRotX - this.curRotX) * kMove;
       this.curScale += (tgtScale - this.curScale) * kMove;
-    }
 
-    this.group.visible = this.openAmt > 0.025 && (!this.enchantMode || this.enchantWaitT <= 0 || this.openAmt > 0.06);
-    if (!this.group.visible) {
-      return {
-        leftPx: vw / 2,
-        topPx: vh / 2,
-        widthPx: 0,
-        heightPx: 0,
-        rotYDeg: 0,
-        wingDeg: 0,
-        flipping: false,
-        flipDir: 1,
-        flipProgress: 0,
-        opacity: 0,
-        interactive: false,
-        perspPx: focalPx,
-      };
+      this.group.visible = this.openAmt > 0.015;
+      if (!this.group.visible) {
+        return {
+          leftPx: vw / 2, topPx: vh / 2, widthPx: 0, heightPx: 0,
+          rotYDeg: 0, wingDeg: 0, flipping: false, flipDir: 1, flipProgress: 0,
+          opacity: 0, interactive: false, perspPx: focalPx,
+          closedLeftPx: 0, closedTopPx: 0, closedSizePx: 0, closedVisible: false,
+        };
+      }
+
+      this.group.position.set(this.curX, this.curY, this.curZ).applyQuaternion(camera.quaternion).add(camera.position);
+      this.group.quaternion.copy(camera.quaternion);
+      this.group.rotateY(this.curRotY);
+      this.group.rotateX(this.curRotX);
+      this.group.scale.setScalar(this.curScale);
     }
 
     const sMat = this.shadowPlane.material as THREE.MeshBasicMaterial;
-    sMat.opacity = THREE.MathUtils.clamp((this.openAmt - 0.2) / 0.8, 0, 1) * 0.65;
+    sMat.opacity = THREE.MathUtils.clamp((this.openAmt - 0.35) / 0.65, 0, 1) * 0.42;
 
-    // Place book directly in camera space (zero mouse drift, crisp alignment)
-    this.group.position.set(this.curX, this.curY, this.curZ).applyQuaternion(camera.quaternion).add(camera.position);
-    this.group.quaternion.copy(camera.quaternion);
-    this.group.rotateY(this.curRotY);
-    this.group.rotateX(this.curRotX);
-    this.group.scale.setScalar(this.curScale);
+    // Show swallowtail ribbons, brass clasps & crimson tassel once book starts unfolding (pure vanilla look when closed!)
+    const showOrnaments = this.openAmt > 0.25;
+    for (const rm of this.ribbonMeshes) rm.visible = showOrnaments;
+    for (const cm of this.claspMeshes) cm.visible = showOrnaments;
+    this.tailRibbon.visible = showOrnaments;
+    this.shadowPlane.visible = showOrnaments;
 
     // Subtle open-V resting book angle (0.045 rad ~2.6°) so physical depth pops while ink stays sharp!
     const restWing = 0.045;
-    const closedAngle = (1 - this.openAmt) * (Math.PI * 0.46) + this.openAmt * restWing;
+    const closedAngle = (1 - this.openAmt) * (Math.PI * 0.47) + this.openAmt * restWing;
     this.leftWing.rotation.y = closedAngle;
     this.rightWing.rotation.y = -closedAngle;
 
@@ -1060,15 +1169,19 @@ export class Book3D {
     const heightPx = (SPREAD_H * this.curScale / zC) * focalPx;
 
     const settledOpacity = this.isOpen && !this.flipping
-      ? Math.max(0, Math.min(1, (this.openAmt - 0.55) / 0.42)) * this.settleFade
+      ? Math.max(0, Math.min(1, (this.openAmt - 0.62) / 0.35)) * this.settleFade
       : 0;
+
+    // Closed spinning book click hotspot (Home screen in Enchanting Table mode)
+    const closedVisible = this.enchantMode && !this.isOpen && this.tmpC.z < -0.5;
+    const closedSizePx = closedVisible ? Math.max(58, (0.95 / zC) * focalPx) : 0;
 
     return {
       leftPx: cx,
       topPx: cy,
       widthPx,
       heightPx,
-      rotYDeg: this.curRotY * (180 / Math.PI),
+      rotYDeg: activeRotYDeg,
       wingDeg: closedAngle * (180 / Math.PI),
       flipping: this.flipping,
       flipDir: this.flipDir,
@@ -1076,13 +1189,19 @@ export class Book3D {
       opacity: settledOpacity,
       interactive: settledOpacity > 0.65,
       perspPx: focalPx,
+      closedLeftPx: cx,
+      closedTopPx: cy,
+      closedSizePx,
+      closedVisible,
     };
   }
 
   dispose() {
+    this.disposed = true;
     this.leatherTex.dispose();
     this.edgeTex.dispose();
     this.shadowTex.dispose();
+    this.extraTextures.forEach((t) => t.dispose());
     this.restTexCache.forEach((t) => t.dispose());
     this.turnTexCache.forEach((t) => t.dispose());
     this.group.traverse((o) => {

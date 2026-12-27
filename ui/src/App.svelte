@@ -41,7 +41,7 @@
   import { launch } from './lib/shell/launch.svelte';
   import { toasts } from './lib/shell/toast.svelte';
   import { call, on, inTauri } from './lib/shell/ipc';
-  import { bindBookOverlay } from './lib/shell/bookBridge';
+  import { bindBookOverlay, registerClosedBookHotspot } from './lib/shell/bookBridge';
   import { unlockBookAudio, playBookClick, playQuillType } from './lib/shell/bookAudio';
 
   type ToastKind = 'info' | 'success' | 'warning' | 'error';
@@ -57,6 +57,7 @@
   let deepLinkModalOpen = $state(false);
   let pendingDeepLink = $state<DeepLinkAction | DeepLinkActionDto | null>(null);
   let mainEl: HTMLElement | undefined = $state();
+  let closedBookEl: HTMLButtonElement | undefined = $state();
 
   let CrashSheet = $state<any>(null);
   let OnboardingModal = $state<any>(null);
@@ -270,6 +271,22 @@
       window.removeEventListener('pointerdown', onBookPointer, true);
       window.removeEventListener('keydown', onBookType, true);
     });
+    stops.push(
+      registerClosedBookHotspot((h) => {
+        if (!closedBookEl) return;
+        if (!h.visible || router.route !== 'home') {
+          closedBookEl.style.opacity = '0';
+          closedBookEl.style.pointerEvents = 'none';
+          return;
+        }
+        const sz = Math.round(h.sizePx);
+        closedBookEl.style.width = `${sz}px`;
+        closedBookEl.style.height = `${sz}px`;
+        closedBookEl.style.transform = `translate3d(${(h.leftPx - sz / 2).toFixed(1)}px, ${(h.topPx - sz / 2).toFixed(1)}px, 0)`;
+        closedBookEl.style.opacity = '1';
+        closedBookEl.style.pointerEvents = 'auto';
+      })
+    );
     void builds.load().then(() => {
       // The active account decides the player name shown everywhere.
       // First start (or every account signed out): choose how to play.
@@ -390,6 +407,22 @@
     {/if}
   </main>
 
+  {#if router.route === 'home'}
+    <button
+      type="button"
+      class="enchant-hotspot"
+      aria-label={t('shell.builds')}
+      bind:this={closedBookEl}
+      onclick={() => {
+        const target = builds.selectedId || builds.list[0]?.id;
+        if (target) router.go(buildRoute(target));
+        else router.go('servers');
+      }}
+    >
+      <span class="eh-tip">{t('shell.builds')}</span>
+    </button>
+  {/if}
+
   {#if router.route !== 'home' && router.route !== 'wardrobe'}
     <div class="update-slot-float"><UpdateCard /></div>
     <section class="book-overlay wx" aria-label={router.route} use:bindBookOverlay>
@@ -487,6 +520,45 @@
     right: 24px;
     z-index: 35;
     pointer-events: auto;
+  }
+  .enchant-hotspot {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 10;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    display: grid;
+    place-items: start center;
+    transition: opacity 160ms ease;
+  }
+  .enchant-hotspot:hover {
+    box-shadow: 0 0 0 1.5px rgba(124, 246, 244, 0.55), 0 0 28px rgba(75, 227, 223, 0.25);
+  }
+  .eh-tip {
+    margin-top: -30px;
+    padding: 3px 10px;
+    border-radius: 3px;
+    background: rgba(24, 15, 9, 0.88);
+    border: 1px solid rgba(218, 174, 96, 0.55);
+    color: #f7eedb;
+    font-family: Georgia, Cambria, serif;
+    font-size: 12.5px;
+    font-style: italic;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 140ms ease, transform 140ms ease;
+    pointer-events: none;
+  }
+  .enchant-hotspot:hover .eh-tip {
+    opacity: 1;
+    transform: translateY(0);
   }
   .container {
     max-width: var(--container-max, 1320px);
