@@ -241,8 +241,16 @@
           crashSheetOpen = false;
           return true;
         }
+        if (accountUi.sheetOpen) {
+          accountUi.sheetOpen = false;
+          return true;
+        }
         // Sheets (logs, report, import) listen for this.
         window.dispatchEvent(new CustomEvent('wex-escape'));
+        if (router.route !== 'home') {
+          router.go('home');
+          return true;
+        }
         return false;
       },
     });

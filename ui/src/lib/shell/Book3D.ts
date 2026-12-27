@@ -811,10 +811,10 @@ export class Book3D {
       t.anisotropy = mipmaps ? this.maxAniso : 1;
       return t;
     };
-    this.leftLiveTex = makeLiveTex(this.leftCanvas, false);
-    this.rightLiveTex = makeLiveTex(this.rightCanvas, false);
-    this.flipFrontLiveTex = makeLiveTex(this.flipFrontCanvas, false);
-    this.flipBackLiveTex = makeLiveTex(this.flipBackCanvas, false);
+    this.leftLiveTex = makeLiveTex(this.leftCanvas, true);
+    this.rightLiveTex = makeLiveTex(this.rightCanvas, true);
+    this.flipFrontLiveTex = makeLiveTex(this.flipFrontCanvas, true);
+    this.flipBackLiveTex = makeLiveTex(this.flipBackCanvas, true);
     // Clean parchment shown when hovering the Enchanting Table (vanilla Minecraft peek-open with ZERO menu text until clicked!)
     this.blankLeftBase = makeParchmentCanvas('left', 'builds', false);
     this.blankRightBase = makeParchmentCanvas('right', 'builds', false);
@@ -1197,7 +1197,8 @@ export class Book3D {
   private computeEnchantGoal(camera: THREE.PerspectiveCamera, vw: number, vh: number) {
     const isWard = this.isOpen && this.pendingChapter === 'wardrobe';
     const focalPx = (vh / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-    const bob = Math.sin(this.clockT * 2.2) * (this.isOpen ? 0.004 : 0.042);
+    // Zero bob while open so thin serif letters stay 100% locked and razor-steady while reading!
+    const bob = this.isOpen ? 0 : Math.sin(this.clockT * 2.2) * 0.042;
 
     if (!this.isOpen) {
       // Closed & gently spinning over pedestal; on hover rises, faces camera & peeks open like vanilla Minecraft!
@@ -1345,9 +1346,10 @@ export class Book3D {
         this.curWorldQuat.slerp(this.tmpGoalQuat, Math.min(1, 7.5 * dt));
         this.curScale += (goal.tgtScale - this.curScale) * Math.min(1, 7.5 * dt);
       } else {
-        this.curWorldPos.lerp(this.tmpGoalPos, kMove);
-        this.curWorldQuat.slerp(this.tmpGoalQuat, kMove);
-        this.curScale += (goal.tgtScale - this.curScale) * kMove;
+        // Snap dead-steady once settled so serif strokes never jitter across subpixels!
+        this.curWorldPos.copy(this.tmpGoalPos);
+        this.curWorldQuat.copy(this.tmpGoalQuat);
+        this.curScale = goal.tgtScale;
       }
 
       this.group.visible = true;

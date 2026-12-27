@@ -73,17 +73,110 @@ function makeArcaneFloorTex(): THREE.CanvasTexture {
   cv.width = 256;
   cv.height = 256;
   const c = cv.getContext('2d')!;
-  const g = c.createRadialGradient(128, 128, 14, 128, 128, 126);
-  g.addColorStop(0.0, 'rgba(130, 248, 255, 0.82)');
-  g.addColorStop(0.28, 'rgba(72, 214, 248, 0.44)');
-  g.addColorStop(0.62, 'rgba(42, 138, 210, 0.14)');
-  g.addColorStop(1.0, 'rgba(30, 90, 170, 0.0)');
+  const g = c.createRadialGradient(128, 128, 8, 128, 128, 126);
+  g.addColorStop(0.0, 'rgba(130, 238, 255, 0.72)');
+  g.addColorStop(0.22, 'rgba(98, 186, 255, 0.42)');
+  g.addColorStop(0.48, 'rgba(128, 96, 238, 0.22)');
+  g.addColorStop(0.76, 'rgba(66, 72, 182, 0.08)');
+  g.addColorStop(1.0, 'rgba(40, 46, 130, 0.0)');
   c.fillStyle = g;
   c.fillRect(0, 0, 256, 256);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.minFilter = THREE.LinearFilter;
   tex.magFilter = THREE.LinearFilter;
+  return tex;
+}
+
+function makeArcaneSigilTex(): THREE.CanvasTexture {
+  const cv = document.createElement('canvas');
+  cv.width = 256;
+  cv.height = 256;
+  const c = cv.getContext('2d')!;
+  c.translate(128, 128);
+  // Very soft feathered arcane rune circle (zero sharp sticker ring!)
+  const ringG = c.createRadialGradient(0, 0, 62, 0, 0, 108);
+  ringG.addColorStop(0.0, 'rgba(140, 230, 255, 0)');
+  ringG.addColorStop(0.36, 'rgba(124, 212, 255, 0.36)');
+  ringG.addColorStop(0.54, 'rgba(166, 140, 255, 0.42)');
+  ringG.addColorStop(0.74, 'rgba(104, 148, 255, 0.14)');
+  ringG.addColorStop(1.0, 'rgba(80, 96, 220, 0)');
+  c.fillStyle = ringG;
+  c.beginPath();
+  c.arc(0, 0, 108, 0, Math.PI * 2);
+  c.fill();
+
+  c.strokeStyle = 'rgba(196, 240, 255, 0.58)';
+  c.lineWidth = 1.6;
+  c.setLineDash([7, 9]);
+  c.beginPath();
+  c.arc(0, 0, 86, 0, Math.PI * 2);
+  c.stroke();
+  c.setLineDash([]);
+
+  // Delicate Standard-Galactic-inspired glyph ticks around orbit
+  const glyphs = ['ᔑ', 'リ', 'ᓵ', 'ℸ', '⎓', 'ᒷ', '∷', '∷', '⋮', '⊣', '⍊', '∴'];
+  c.fillStyle = 'rgba(218, 244, 255, 0.72)';
+  c.font = 'bold 13px monospace';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  for (let i = 0; i < glyphs.length; i++) {
+    const a = (i / glyphs.length) * Math.PI * 2;
+    c.save();
+    c.rotate(a);
+    c.fillText(glyphs[i], 0, -92);
+    c.restore();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  return tex;
+}
+
+function makeLightShaftTex(): THREE.CanvasTexture {
+  const cv = document.createElement('canvas');
+  cv.width = 128;
+  cv.height = 192;
+  const c = cv.getContext('2d')!;
+  const g = c.createLinearGradient(0, 192, 0, 0);
+  g.addColorStop(0.0, 'rgba(128, 232, 255, 0.58)');
+  g.addColorStop(0.35, 'rgba(154, 152, 255, 0.28)');
+  g.addColorStop(0.75, 'rgba(182, 134, 255, 0.08)');
+  g.addColorStop(1.0, 'rgba(182, 134, 255, 0.0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, 128, 192);
+  // Feather horizontal edges seamlessly
+  c.globalCompositeOperation = 'destination-in';
+  const hg = c.createLinearGradient(0, 0, 128, 0);
+  hg.addColorStop(0.0, 'rgba(0,0,0,0)');
+  hg.addColorStop(0.28, 'rgba(0,0,0,0.85)');
+  hg.addColorStop(0.5, 'rgba(0,0,0,1)');
+  hg.addColorStop(0.72, 'rgba(0,0,0,0.85)');
+  hg.addColorStop(1.0, 'rgba(0,0,0,0)');
+  c.fillStyle = hg;
+  c.fillRect(0, 0, 128, 192);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  return tex;
+}
+
+function makeMoteTex(): THREE.CanvasTexture {
+  const cv = document.createElement('canvas');
+  cv.width = 32;
+  cv.height = 32;
+  const c = cv.getContext('2d')!;
+  const g = c.createRadialGradient(16, 16, 0.5, 16, 16, 15);
+  g.addColorStop(0.0, 'rgba(255, 255, 255, 1)');
+  g.addColorStop(0.28, 'rgba(170, 232, 255, 0.8)');
+  g.addColorStop(0.65, 'rgba(166, 124, 255, 0.25)');
+  g.addColorStop(1.0, 'rgba(140, 100, 255, 0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, 32, 32);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
@@ -99,7 +192,12 @@ export class EnchantingTable3D {
   readonly group = new THREE.Group();
 
   private tableGlow: THREE.PointLight;
+  private bookUplight: THREE.PointLight;
   private floorAuraMat: THREE.MeshBasicMaterial;
+  private sigilDisc: THREE.Mesh;
+  private sigilMat: THREE.MeshBasicMaterial;
+  private shaftMats: THREE.MeshBasicMaterial[] = [];
+  private motes: Array<{ sp: THREE.Sprite; mat: THREE.SpriteMaterial; angle: number; radius: number; phase: number; speed: number }> = [];
   private topMat: THREE.MeshStandardMaterial;
   private sideMat: THREE.MeshStandardMaterial;
   private bottomMat: THREE.MeshStandardMaterial;
@@ -214,9 +312,14 @@ export class EnchantingTable3D {
     shDisc.position.y = 0.012;
     this.group.add(shDisc);
 
-    // Soft arcane cyan ground aura right under the pedestal — gently wakes up on hover!
+    // Multi-layered arcane hover illumination: soft cyan/amethyst ground wash, rotating sigil,
+    // delicate volumetric light shaft & rising sparkles illuminating the peek-open book!
     const auraTex = makeArcaneFloorTex();
-    this.ownedTextures.push(auraTex);
+    const sigilTex = makeArcaneSigilTex();
+    const shaftTex = makeLightShaftTex();
+    const moteTex = makeMoteTex();
+    this.ownedTextures.push(auraTex, sigilTex, shaftTex, moteTex);
+
     this.floorAuraMat = new THREE.MeshBasicMaterial({
       map: auraTex,
       transparent: true,
@@ -224,15 +327,72 @@ export class EnchantingTable3D {
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
-    const auraDisc = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 3.1), this.floorAuraMat);
+    const auraDisc = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 4.0), this.floorAuraMat);
     auraDisc.rotation.x = -Math.PI / 2;
     auraDisc.position.y = 0.02;
     this.group.add(auraDisc);
 
-    // Soft cyan enchanting light hugging the pedestal diamonds
-    this.tableGlow = new THREE.PointLight(0x6fe8ff, 0.65, 5.2, 1.6);
-    this.tableGlow.position.set(0, 1.05, 0);
+    this.sigilMat = new THREE.MeshBasicMaterial({
+      map: sigilTex,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.sigilDisc = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 2.35), this.sigilMat);
+    this.sigilDisc.rotation.x = -Math.PI / 2;
+    this.sigilDisc.position.y = 0.028;
+    this.group.add(this.sigilDisc);
+
+    // Crossed translucent vertical enchanting light rays rising from the crimson cloth
+    for (let i = 0; i < 3; i++) {
+      const sMat = new THREE.MeshBasicMaterial({
+        map: shaftTex,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+      });
+      const ray = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.85), sMat);
+      ray.position.set(0, 1.62, 0);
+      ray.rotation.y = (i / 3) * Math.PI;
+      this.group.add(ray);
+      this.shaftMats.push(sMat);
+    }
+
+    // Soft cyan/amethyst sparks drifting upward into the book on hover
+    for (let i = 0; i < 14; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: moteTex,
+        color: i % 3 === 0 ? 0xffe4a8 : i % 2 === 0 ? 0x8aeaff : 0xc0a0ff,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const sp = new THREE.Sprite(mat);
+      const sz = 0.14 + (i % 4) * 0.045;
+      sp.scale.set(sz, sz, 1);
+      this.group.add(sp);
+      this.motes.push({
+        sp,
+        mat,
+        angle: (i / 14) * Math.PI * 2,
+        radius: 0.36 + (i % 5) * 0.14,
+        phase: i * 0.37,
+        speed: 0.55 + (i % 3) * 0.28,
+      });
+    }
+
+    // Dual sculpted enchanting lights: cool diamond rim + violet-blue uplight under the floating book
+    this.tableGlow = new THREE.PointLight(0x63e4ff, 0.65, 5.8, 1.5);
+    this.tableGlow.position.set(0, 0.92, 0);
     this.group.add(this.tableGlow);
+
+    this.bookUplight = new THREE.PointLight(0xa48cff, 0, 5.2, 1.5);
+    this.bookUplight.position.set(0, 1.72, 0.35);
+    this.group.add(this.bookUplight);
 
     // Slice authentic vanilla Mojang Standard Galactic Alphabet runes from ascii_sga.png!
     loader.load('/textures/enchant/ascii_sga.png', (fontTex) => {
@@ -316,12 +476,27 @@ export class EnchantingTable3D {
     const hTgt = this.targetHover && !this.targetOpen ? 1 : 0;
     this.hoverAmt += (hTgt - this.hoverAmt) * Math.min(1, 6.2 * dt);
 
-    const energy = Math.min(1, this.openAmt + this.hoverAmt * 0.92);
-    const pulse = Math.sin(this.clockT * (2.8 + this.hoverAmt * 2.2)) * (0.08 + this.hoverAmt * 0.06);
-    this.topMat.emissiveIntensity = THREE.MathUtils.lerp(0.36, 0.95, energy) + pulse * 0.45;
-    this.sideMat.emissiveIntensity = THREE.MathUtils.lerp(0.30, 0.78, energy) + pulse * 0.35;
-    this.tableGlow.intensity = THREE.MathUtils.lerp(0.45, 2.35, energy) + pulse * 1.1;
-    this.floorAuraMat.opacity = Math.max(0, THREE.MathUtils.lerp(0.06, 0.56, this.hoverAmt) + this.openAmt * 0.22 + pulse * 0.14);
+    const energy = Math.min(1, this.openAmt + this.hoverAmt * 0.95);
+    const pulse = Math.sin(this.clockT * (2.6 + this.hoverAmt * 2.0)) * (0.08 + this.hoverAmt * 0.06);
+    this.topMat.emissiveIntensity = THREE.MathUtils.lerp(0.36, 1.08, energy) + pulse * 0.45;
+    this.sideMat.emissiveIntensity = THREE.MathUtils.lerp(0.30, 0.88, energy) + pulse * 0.35;
+    this.tableGlow.intensity = THREE.MathUtils.lerp(0.45, 2.75, energy) + pulse * 1.1;
+    this.bookUplight.intensity = THREE.MathUtils.lerp(0.0, 2.95, this.hoverAmt) + this.openAmt * 0.85 + pulse * 0.4;
+    this.floorAuraMat.opacity = Math.max(0, THREE.MathUtils.lerp(0.06, 0.68, this.hoverAmt) + this.openAmt * 0.24 + pulse * 0.14);
+    this.sigilMat.opacity = Math.max(0, this.hoverAmt * (0.48 + pulse * 0.4));
+    this.sigilDisc.rotation.z = this.clockT * (0.28 + this.hoverAmt * 0.22);
+
+    for (const sm of this.shaftMats) {
+      sm.opacity = Math.max(0, this.hoverAmt * (0.24 + pulse * 0.18));
+    }
+    for (const m of this.motes) {
+      m.angle += dt * m.speed * (0.65 + this.hoverAmt * 1.15);
+      const cyc = (this.clockT * (0.34 + this.hoverAmt * 0.28) + m.phase) % 1.35;
+      const rad = m.radius * (1 - cyc * 0.28);
+      m.sp.position.set(Math.cos(m.angle) * rad, 0.82 + cyc, Math.sin(m.angle) * rad);
+      const fade = Math.sin((cyc / 1.35) * Math.PI);
+      m.mat.opacity = Math.max(0, fade) * this.hoverAmt * 0.82;
+    }
 
     for (const r of this.runes) {
       r.angle += dt * r.speed * (1 + energy * 1.15);

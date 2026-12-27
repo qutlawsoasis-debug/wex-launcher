@@ -291,7 +291,9 @@ export class BookDiegeticUI {
     const onKey = (e: KeyboardEvent) => {
       if (!this.focusedInput) return;
       if (e.key === 'Escape') {
+        e.stopPropagation();
         this.blurInput();
+        return;
       } else if (e.key === 'Enter') {
         const fid = this.focusedInput;
         if (fid === 'srv_name' || fid === 'srv_addr') void this.saveServer();

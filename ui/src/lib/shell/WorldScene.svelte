@@ -28,7 +28,7 @@
   import { Book3D, type BookChapter } from './Book3D';
   import { BookDiegeticUI } from './BookDiegeticUI';
   import { EnchantingTable3D } from './EnchantingTable3D';
-  import { WexSign3D } from './WexSign3D';
+  import { WexSign3D, type WexSceneTextures } from './WexSign3D';
   import { getBookSink, registerBookFlip, emitClosedBookHotspot } from './bookBridge';
   import { bookPrefs } from './bookPrefs.svelte';
   import { playBookOpen, playBookClose, playPageFlip } from './bookAudio';
@@ -612,13 +612,13 @@
     camera.position.set(76, 24.5, 12);
     camera.lookAt(26, 22.0, 8);
 
-    // Lightweight 2x MSAA + half-resolution bloom for silky edges at buttery 60 FPS.
+    // 4x hardware MSAA + half-resolution bloom for razor-smooth book & scene edges.
     const msaaTarget = new THREE.WebGLRenderTarget(
       Math.max(1, window.innerWidth),
       Math.max(1, window.innerHeight),
       {
         type: THREE.HalfFloatType,
-        samples: renderer.capabilities.isWebGL2 ? 2 : 0,
+        samples: renderer.capabilities.isWebGL2 ? Math.min(4, (renderer.capabilities as { maxSamples?: number }).maxSamples ?? 4) : 0,
       }
     );
     const composer = new EffectComposer(renderer, msaaTarget);
@@ -942,11 +942,8 @@
     enchantTable.group.position.set(50.8, 15.5, 3.9);
     scene.add(enchantTable.group);
 
-    // Medieval illuminated 3D "WEX" voxel monument grounded on the left side of the village grounds.
-    const wexSign = new WexSign3D(glowTex);
-    wexSign.group.position.set(50.8, 15.5, 21.5);
-    wexSign.group.rotation.y = Math.atan2(76 - 50.8, 12 - 21.5);
-    scene.add(wexSign.group);
+    // Medieval carved-wood & stone "WEX" guild signboard (created once real Mojang textures load from wex_scene.glb).
+    let wexSign: WexSign3D | null = null;
 
     const tableTopPos = new THREE.Vector3();
     enchantTable.getTableTop(tableTopPos);
@@ -1173,6 +1170,7 @@
         gltf.cameras.forEach(extractCamera);
         root.traverse(extractCamera);
 
+        const extracted: WexSceneTextures = {};
         root.traverse((obj) => {
           if (!(obj instanceof THREE.Mesh)) return;
           obj.castShadow = true;
@@ -1183,6 +1181,17 @@
           for (const mat of mats) {
             if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
             const lower = (mat.name || '').toLowerCase();
+            if (mat.map) {
+              if (lower.includes('spruce_log_top') && !lower.includes('stripped')) extracted.spruceLogTop = mat.map;
+              else if (lower.endsWith('spruce_log')) extracted.spruceLog = mat.map;
+              else if (lower.endsWith('spruce_planks')) extracted.sprucePlanks = mat.map;
+              else if (lower.endsWith('dark_oak_planks')) extracted.darkOakPlanks = mat.map;
+              else if (lower.endsWith('mossy_cobblestone')) extracted.mossyCobble = mat.map;
+              else if (lower.endsWith('cobblestone')) extracted.cobble = mat.map;
+              else if (lower.endsWith('smooth_stone')) extracted.smoothStone = mat.map;
+              else if (lower.endsWith('lantern')) extracted.lantern = mat.map;
+              else if (lower.endsWith('glowstone')) extracted.glowstone = mat.map;
+            }
 
             // Force Mojang voxel smooth Ambient Occlusion baked into COLOR_0!
             if (hasVertexColor) {
@@ -1237,6 +1246,13 @@
         });
 
         scene.add(root);
+
+        if (!wexSign) {
+          wexSign = new WexSign3D(extracted, glowTex, maxAniso);
+          wexSign.group.position.set(50.8, 15.5, 21.5);
+          wexSign.group.rotation.y = Math.atan2(76 - 50.8, 12 - 21.5);
+          scene.add(wexSign.group);
+        }
 
         playerRoot = root.getObjectByName('Wex_Player') ?? null;
         if (!playerRoot) {
@@ -1382,7 +1398,7 @@
       enchantTable.setOpen(enchantOpen);
       enchantTable.setHover(enchantPeek);
       enchantTable.update(dt);
-      wexSign.update(t, curLanternFactor);
+      wexSign?.update(t, curLanternFactor);
       book.setHoverPeek(enchantPeek);
 
       const bf = book.update(dt, camera, window.innerWidth, window.innerHeight);
@@ -1405,7 +1421,7 @@
       diegeticUI.dispose();
       book.dispose();
       enchantTable.dispose();
-      wexSign.dispose();
+      wexSign?.dispose();
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
       glowTex.dispose();
