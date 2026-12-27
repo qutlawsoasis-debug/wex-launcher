@@ -91,12 +91,12 @@ pub fn get_bundled_release_notes() -> Vec<ReleaseNoteVersion> {
             version: format!("v{}", env!("CARGO_PKG_VERSION")),
             internal_version: env!("CARGO_PKG_VERSION").to_string(),
             date_text: "27 декабря 2026".to_string(),
-            short_title: "Minecraft 3D-сцена из Blender с пролётами камер".to_string(),
+            short_title: "Исправлены текстуры в 3D-сцене Minecraft".to_string(),
             is_current: true,
             items: vec![
-                ReleaseNoteItem::parse("[Новое] Полноценная Minecraft 3D-сцена (wex_scene.glb) из Blender с официальными текстурами 1.21.1"),
-                ReleaseNoteItem::parse("[Новое] Плавные пролёты камер при переключении вкладок в нижнем доке (Главная, Сборки, Серверы, Друзья, Гардероб, Настройки)"),
-                ReleaseNoteItem::parse("[Исправлено] Посадка персонажа Wex_Player на пьедестале, текстуры фонарей и геометрия укрытия"),
+                ReleaseNoteItem::parse("[Исправлено] Добавлены blob: и data: в connect-src CSP — все 42 текстуры Minecraft и альфа-маски листвы/травы теперь загружаются"),
+                ReleaseNoteItem::parse("[Исправлено] Запечён таёжный зелёный цвет в текстуру травы внутри wex_scene.glb"),
+                ReleaseNoteItem::parse("[Улучшено] Ночное освещение, туман и читаемость нижнего дока поверх 3D-сцены"),
             ],
         },
         ReleaseNoteVersion {

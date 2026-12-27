@@ -89,25 +89,25 @@
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
 
-    const skyColor = new THREE.Color(0x0a0e18);
+    const skyColor = new THREE.Color(0x05070e);
     const scene = new THREE.Scene();
     scene.background = skyColor;
-    scene.fog = new THREE.FogExp2(0x0a0e18, 0.032);
+    scene.fog = new THREE.FogExp2(0x05070e, 0.028);
 
     const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 160);
     // Sensible initial framing matching Cam_Home (glTF Y-up) while GLB streams in
     camera.position.set(6.5, 7.2, 16.8);
     camera.lookAt(-0.5, 2.2, -2.2);
 
-    // Balanced twilight fill so the taiga valley stays readable across all angles.
-    const hemi = new THREE.HemisphereLight(0x7c97c7, 0x222630, 0.95);
+    // Moody twilight fill so night contrast matches the Blender render.
+    const hemi = new THREE.HemisphereLight(0x6e88b8, 0x161922, 0.42);
     scene.add(hemi);
 
-    const moon = new THREE.DirectionalLight(0xb8cff5, 1.05);
+    const moon = new THREE.DirectionalLight(0xaac4f2, 0.68);
     moon.position.set(-14, 22, -16);
     scene.add(moon);
 
-    const rim = new THREE.DirectionalLight(0x4b6a9b, 0.45);
+    const rim = new THREE.DirectionalLight(0x3f5b8a, 0.25);
     rim.position.set(16, 10, 18);
     scene.add(rim);
 
@@ -227,7 +227,8 @@
             for (const tex of [mat.map, mat.emissiveMap, mat.normalMap, mat.roughnessMap]) {
               if (!tex) continue;
               tex.magFilter = THREE.NearestFilter;
-              tex.minFilter = THREE.NearestMipmapLinearFilter;
+              tex.minFilter = THREE.NearestFilter;
+              tex.generateMipmaps = false;
               tex.anisotropy = 1;
               tex.needsUpdate = true;
             }
@@ -379,11 +380,17 @@
   .scrim {
     position: absolute;
     inset: 0;
-    background: rgba(9, 9, 11, 0.28);
+    background: linear-gradient(
+      to bottom,
+      rgba(5, 7, 14, 0.34) 0%,
+      rgba(5, 7, 14, 0.14) 35%,
+      rgba(5, 7, 14, 0.18) 72%,
+      rgba(5, 7, 14, 0.72) 100%
+    );
     transition: background-color 420ms ease, backdrop-filter 420ms ease;
   }
   .world.sub .scrim {
-    background: rgba(9, 9, 11, 0.68);
-    backdrop-filter: blur(6px);
+    background: rgba(9, 9, 11, 0.48);
+    backdrop-filter: blur(4px);
   }
 </style>

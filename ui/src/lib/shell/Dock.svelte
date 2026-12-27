@@ -122,7 +122,8 @@
     font: inherit;
     font-size: 13px;
     font-weight: 500;
-    color: var(--label-3);
+    color: rgba(250, 250, 250, 0.62);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -131,7 +132,7 @@
     transition: color var(--dur-micro), border-color var(--dur-micro);
   }
   button:hover {
-    color: var(--label-2);
+    color: rgba(250, 250, 250, 0.88);
   }
   button.active {
     color: var(--label);
