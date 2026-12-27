@@ -322,9 +322,14 @@
 
     <hr class="book-rule" />
 
-    <nav class="book-chips" aria-label={t('settings2.contents')}>
-      {#each SECTIONS as [id, label] (id)}
-        <a href="#options" aria-current={current === id ? 'true' : 'false'} onclick={(e) => jump(e, id)}>{t(label)}</a>
+    <nav class="book-toc" aria-label={t('settings2.contents')}>
+      {#each SECTIONS as [id, label], i (id)}
+        <a href="#options" aria-current={current === id ? 'true' : 'false'} onclick={(e) => jump(e, id)}>
+          <span class="num">{['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][i]}.</span>
+          <span>{t(label)}</span>
+          <span class="dots" aria-hidden="true"></span>
+          <span class="mark" aria-hidden="true">✦</span>
+        </a>
       {/each}
     </nav>
   </div>
@@ -596,23 +601,24 @@
     100% { opacity: 1; transform: translateY(0); }
   }
   .sgroup h2 {
-    font-size: 13px;
-    font-weight: 800;
+    font-size: 16px;
+    font-weight: 700;
+    font-style: italic;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #6c4d2c;
-    margin: 0 0 8px;
-    padding-bottom: 6px;
-    border-bottom: 1px solid rgba(74, 48, 24, 0.22);
+    color: #6b4320;
+    margin: 0 0 10px;
+    padding-bottom: 8px;
+    border-bottom: 1.5px solid rgba(78, 48, 22, 0.28);
   }
   .srow {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 6px 12px;
+    gap: 8px 14px;
     align-items: center;
-    min-height: 46px;
-    padding: 8px 0;
-    border-bottom: 1px solid rgba(74, 48, 24, 0.18);
+    min-height: 54px;
+    padding: 10px 0;
+    border-bottom: 1px dotted rgba(78, 48, 22, 0.28);
   }
   .srow:last-child {
     border-bottom: 0;
@@ -628,20 +634,21 @@
   }
   .srow .l {
     font-weight: 700;
-    color: #24160b;
+    color: #211207;
   }
   .srow .d {
-    font-size: 11px;
-    color: #5c422a;
+    font-size: 14px;
+    font-style: italic;
+    color: #5c4026;
   }
   .code {
     font-family: var(--font-mono);
     overflow-wrap: anywhere;
   }
   .val {
-    font-size: 14px;
-    font-weight: 800;
-    color: #24160b;
+    font-size: 18px;
+    font-weight: 700;
+    color: #211207;
     white-space: nowrap;
   }
   .ram {
@@ -675,10 +682,11 @@
   }
   .ram-legend {
     display: flex;
-    gap: 10px;
+    gap: 12px;
     flex-wrap: wrap;
-    font-size: 11px;
-    color: #5c422a;
+    font-size: 13.5px;
+    font-style: italic;
+    color: #5c4026;
   }
   .ram-legend span {
     display: inline-flex;
@@ -730,23 +738,24 @@
   }
   .hint {
     margin: 0;
-    font-size: 11px;
-    color: #6b4e32;
+    font-size: 13.5px;
+    font-style: italic;
+    color: #6b4c2e;
   }
   .themes {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
+    gap: 8px;
   }
   .theme-card {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 7px 7px 9px;
+    padding: 8px 8px 10px;
     text-align: left;
   }
   .theme-card b {
-    font-size: 11px;
+    font-size: 13.5px;
     font-weight: 700;
     padding-left: 2px;
   }
@@ -807,10 +816,11 @@
   .acc-current {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    font-size: 11px;
+    gap: 5px;
+    font-size: 14px;
+    font-style: italic;
     font-weight: 700;
-    color: #2e5f1c;
+    color: #24571a;
   }
   .acc-current svg {
     width: 14px;

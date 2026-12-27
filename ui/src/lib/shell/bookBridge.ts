@@ -1,6 +1,11 @@
 /**
  * Zero-allocation bridge between Three.js Book3D and the ink-on-parchment HTML
  * overlay resting on the open pages, plus manual page-flip triggers.
+ *
+ * Uses a 1040 x 654 supersampled design coordinate space (exact 1.59 aspect
+ * matching SPREAD_W / SPREAD_H = 1.24 / 0.78) so text stays razor-sharp at
+ * 1080p, 1440p, and 720p — and omits perspective/rotateY when flat so
+ * Chromium uses crisp 2D subpixel font rendering.
  */
 export interface BookSink {
   (
@@ -15,12 +20,17 @@ export interface BookSink {
   ): void;
 }
 
-export const BOOK_DESIGN_W = 760;
-export const BOOK_DESIGN_H = 478;
+export const BOOK_DESIGN_W = 1040;
+export const BOOK_DESIGN_H = 654;
 
 let activeSink: BookSink | null = null;
 let lastArgs: Parameters<BookSink> | null = null;
 let flipListener: ((dir: 1 | -1) => void) | null = null;
+
+const dispatchSink: BookSink = (a, b, c, d, e, f, g, h) => {
+  lastArgs = [a, b, c, d, e, f, g, h];
+  activeSink?.(a, b, c, d, e, f, g, h);
+};
 
 export function registerBookSink(sink: BookSink): () => void {
   activeSink = sink;
@@ -30,11 +40,8 @@ export function registerBookSink(sink: BookSink): () => void {
   };
 }
 
-export function getBookSink(): BookSink | null {
-  return (...args: Parameters<BookSink>) => {
-    lastArgs = args;
-    activeSink?.(...args);
-  };
+export function getBookSink(): BookSink {
+  return dispatchSink;
 }
 
 export function registerBookFlip(fn: (dir: 1 | -1) => void): () => void {
@@ -48,7 +55,7 @@ export function triggerPageFlip(dir: 1 | -1 = 1): void {
   flipListener?.(dir);
 }
 
-/** Svelte action: aligns a 760x478 ink-on-parchment overlay directly onto the open 3D book pages. */
+/** Svelte action: aligns a crisp 1040x654 manuscript overlay directly onto the open 3D book pages. */
 export function bindBookOverlay(node: HTMLElement) {
   const stop = registerBookSink((cx, cy, wPx, hPx, rotYDeg, opacity, interactive, perspPx) => {
     if (wPx < 20 || hPx < 20) {
@@ -56,9 +63,11 @@ export function bindBookOverlay(node: HTMLElement) {
       node.style.pointerEvents = 'none';
       return;
     }
-    const sx = wPx / BOOK_DESIGN_W;
-    const sy = hPx / BOOK_DESIGN_H;
-    node.style.transform = `translate3d(${(cx - BOOK_DESIGN_W / 2).toFixed(1)}px, ${(cy - BOOK_DESIGN_H / 2).toFixed(1)}px, 0) perspective(${Math.round(perspPx)}px) rotateY(${rotYDeg.toFixed(2)}deg) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+    const s = Math.min(wPx / BOOK_DESIGN_W, hPx / BOOK_DESIGN_H);
+    const tx = (cx - BOOK_DESIGN_W / 2).toFixed(1);
+    const ty = (cy - BOOK_DESIGN_H / 2).toFixed(1);
+    const rot = Math.abs(rotYDeg) > 0.25 ? ` perspective(${Math.round(perspPx)}px) rotateY(${rotYDeg.toFixed(2)}deg)` : '';
+    node.style.transform = `translate3d(${tx}px, ${ty}px, 0)${rot} scale(${s.toFixed(4)})`;
     node.style.opacity = opacity.toFixed(3);
     node.style.pointerEvents = interactive ? 'auto' : 'none';
   });

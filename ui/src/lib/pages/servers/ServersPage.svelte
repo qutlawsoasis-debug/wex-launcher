@@ -171,7 +171,7 @@
 </div>
 
 <div class="book-col srv-right">
-  <h2 class="srv-sec-title">{t('shell.nav_servers')}</h2>
+  <h2 class="book-sec-title">{t('shell.nav_servers')}</h2>
   <div class="list">
     {#if list === null}
       <p class="empty" aria-busy="true">{t('build.loading')}</p>
@@ -212,78 +212,70 @@
 
 <style>
   .srv-left {
-    gap: 12px;
+    gap: 16px;
   }
   .srv-cta {
     display: flex;
     align-items: flex-start;
   }
-  .srv-sec-title {
-    margin: 0;
-    font-size: 13px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #6c4d2c;
-    padding-bottom: 6px;
-    border-bottom: 1px solid rgba(74, 48, 24, 0.22);
-  }
   .srv-empty {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 14px 0 4px;
+    gap: 16px;
+    padding: 18px 0 6px;
   }
   .empty-ic {
-    width: 38px;
-    height: 38px;
-    border-radius: 4px;
-    background: rgba(108, 72, 34, 0.10);
-    border: 1px solid rgba(74, 48, 24, 0.24);
+    width: 42px;
+    height: 42px;
     color: #7c4d14;
     display: grid;
     place-items: center;
     flex: none;
+    border-right: 1px dotted rgba(78, 48, 22, 0.32);
+    padding-right: 10px;
   }
   .empty-ic svg {
-    width: 18px;
-    height: 18px;
+    width: 24px;
+    height: 24px;
     fill: currentColor;
+    opacity: 0.78;
   }
   .srv-empty b {
     display: block;
-    font-size: 13.5px;
+    font-size: 17px;
     font-weight: 700;
-    color: #24160b;
+    color: #211207;
   }
   .srv-empty span {
-    font-size: 12px;
-    color: #5c422a;
+    font-size: 14.5px;
+    font-style: italic;
+    color: #5c4026;
   }
   .edit-grid {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 10px;
+    gap: 14px;
   }
   .ed-title {
-    font-size: 13px;
+    font-size: 17px;
     font-weight: 700;
-    color: #24160b;
+    color: #211207;
   }
   .lrow-srv {
-    grid-template-columns: 34px minmax(0, 1fr) auto;
-    gap: 5px 10px;
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    gap: 6px 12px;
   }
   .lrow-srv .meter {
     grid-column: 2 / 4;
-    font-size: 11px;
-    gap: 4px;
+    font-size: 13.5px;
+    font-style: italic;
+    gap: 5px;
   }
   .meter {
     display: grid;
     gap: 5px;
-    font-size: 11px;
-    color: #5c422a;
+    font-size: 13.5px;
+    color: #5c4026;
     min-width: 0;
   }
   .meter span {
@@ -294,41 +286,42 @@
   .meter i {
     display: block;
     height: 4px;
-    border-radius: 2px;
-    background: rgba(74, 48, 24, 0.16);
+    border-radius: 1px;
+    background: rgba(78, 48, 22, 0.16);
     overflow: hidden;
   }
   .meter i::after {
     content: '';
     display: block;
     height: 100%;
-    background: #3c7a26;
+    background: #2c6821;
     transform: scaleX(var(--w));
     transform-origin: left;
   }
   .acts {
     display: flex;
-    gap: 6px;
-    align-items: center;
+    gap: 12px;
+    align-items: baseline;
   }
   .editor {
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 14px;
   }
   .editor label {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    font-size: 11.5px;
-    font-weight: 600;
-    color: #5c422a;
+    font-size: 14px;
+    font-style: italic;
+    color: #5c4026;
   }
   .editor .row {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    align-items: baseline;
+    gap: 14px;
   }
   .grow {
     flex: 1;

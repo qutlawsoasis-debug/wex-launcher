@@ -1,12 +1,14 @@
 /**
- * Book3D — Genuine physical 3D Minecraft leather-bound tome with:
- *   - Stitched dark leather covers, rounded spine hinge & brass corner clasps
- *   - Dynamic left/right stacked parchment thickness driven by active chapter index
- *   - Cloth bookmark ribbons peeking out of the page block
- *   - Real vertex-bent curved 3D turning page with distinct front/back CanvasTextures
- *   - Painted parchment grain, ruling lines, spine crease AO & ink chapter sketches
- *
- * Zero external image dependencies, zero extra shadow maps, fog-free crisp lighting.
+ * Book3D — High-craft physical 3D Minecraft leather-bound tome:
+ *   - 512x512 stitched deep-brown leather cover with gold-embossed inner fillets
+ *   - Real cylindrical ribbed spine with 5 raised binding cords
+ *   - Sculpted L-shaped brass corner plates with embossed rivets
+ *   - Layered deckled page-edge blocks (128 fine leaf lines) with dynamic chapter thickness
+ *   - Notched swallowtail cloth bookmark ribbons (active pulls up) + swaying silk tail ribbon
+ *   - 1024x1280 crisp aged parchment with fine paper tooth, double ink frame, filigree corners
+ *     and deep spine-crease AO shadow (zero chunky noise squares!)
+ *   - 24x8 organically curving turning leaf (bottom corner peels gently ahead of top)
+ *   - Real directional sculpted lighting (low emissive so curvature & shadows pop!)
  */
 import * as THREE from 'three';
 
@@ -14,12 +16,15 @@ export type BookChapter = 'builds' | 'servers' | 'friends' | 'wardrobe' | 'optio
 
 const CHAPTER_ORDER: BookChapter[] = ['builds', 'servers', 'friends', 'wardrobe', 'options'];
 
-const CHAPTER_META: Record<BookChapter, { title: string; eyebrow: string; accent: string; glyph: 'anvil' | 'compass' | 'heart' | 'armor' | 'quill' }> = {
-  builds:   { title: 'Сборки',    eyebrow: 'Глава I',   accent: '#3c7a26', glyph: 'anvil' },
-  servers:  { title: 'Серверы',   eyebrow: 'Глава II',  accent: '#2e648f', glyph: 'compass' },
-  friends:  { title: 'Друзья',    eyebrow: 'Глава III', accent: '#9e322c', glyph: 'heart' },
-  wardrobe: { title: 'Гардероб',  eyebrow: 'Глава IV',  accent: '#8f6224', glyph: 'armor' },
-  options:  { title: 'Настройки', eyebrow: 'Глава V',   accent: '#594230', glyph: 'quill' },
+const CHAPTER_META: Record<
+  BookChapter,
+  { title: string; eyebrow: string; accent: string; glyph: 'anvil' | 'compass' | 'heart' | 'armor' | 'quill' }
+> = {
+  builds:   { title: 'Сборки',    eyebrow: 'Глава I',   accent: '#2e6420', glyph: 'anvil' },
+  servers:  { title: 'Серверы',   eyebrow: 'Глава II',  accent: '#265378', glyph: 'compass' },
+  friends:  { title: 'Друзья',    eyebrow: 'Глава III', accent: '#8e2822', glyph: 'heart' },
+  wardrobe: { title: 'Гардероб',  eyebrow: 'Глава IV',  accent: '#82531d', glyph: 'armor' },
+  options:  { title: 'Настройки', eyebrow: 'Глава V',   accent: '#4f3825', glyph: 'quill' },
 };
 
 // Book physical dimensions (meters in local camera-aligned space)
@@ -28,245 +33,378 @@ export const PAGE_H = 0.78;
 export const SPREAD_W = PAGE_W * 2;
 export const SPREAD_H = PAGE_H;
 
-const COVER_PAD_X = 0.045;
-const COVER_PAD_Y = 0.042;
-const COVER_T = 0.022;
-const MAX_STACK_T = 0.058;
+const COVER_PAD_X = 0.056;
+const COVER_PAD_Y = 0.050;
+const COVER_T = 0.024;
+const MAX_STACK_T = 0.068;
+
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 function makeLeatherTexture(): THREE.CanvasTexture {
+  const S = 512;
   const cv = document.createElement('canvas');
-  cv.width = 256;
-  cv.height = 256;
+  cv.width = S;
+  cv.height = S;
   const c = cv.getContext('2d')!;
-  c.fillStyle = '#4a2617';
-  c.fillRect(0, 0, 256, 256);
 
-  // Subtle Minecraft-style pixel leather grain
-  let seed = 1337;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-  for (let y = 0; y < 256; y += 4) {
-    for (let x = 0; x < 256; x += 4) {
-      const v = rand();
-      if (v > 0.72) {
-        c.fillStyle = 'rgba(255, 200, 145, 0.07)';
-        c.fillRect(x, y, 4, 4);
-      } else if (v < 0.28) {
-        c.fillStyle = 'rgba(18, 6, 2, 0.14)';
-        c.fillRect(x, y, 4, 4);
-      }
+  // Rich warm oxblood-espresso leather base with gentle edge vignette
+  const g = c.createRadialGradient(S * 0.5, S * 0.5, S * 0.14, S * 0.5, S * 0.5, S * 0.72);
+  g.addColorStop(0, '#5a2d18');
+  g.addColorStop(0.68, '#401e10');
+  g.addColorStop(1, '#261007');
+  c.fillStyle = g;
+  c.fillRect(0, 0, S, S);
+
+  // Fine organic pebbled leather grain (not chunky squares!)
+  const rand = mulberry32(4207);
+  for (let i = 0; i < 9500; i++) {
+    const x = rand() * S;
+    const y = rand() * S;
+    const r = 0.8 + rand() * 2.2;
+    if (rand() > 0.48) {
+      c.fillStyle = `rgba(255, 206, 150, ${(0.015 + rand() * 0.032).toFixed(3)})`;
+    } else {
+      c.fillStyle = `rgba(12, 4, 1, ${(0.04 + rand() * 0.09).toFixed(3)})`;
     }
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fill();
   }
-  // Stitched gold-amber border
-  c.strokeStyle = 'rgba(218, 174, 98, 0.55)';
+
+  // Subtle horizontal worn scuff fibers
+  for (let i = 0; i < 160; i++) {
+    c.strokeStyle = `rgba(255, 194, 136, ${(0.012 + rand() * 0.025).toFixed(3)})`;
+    c.lineWidth = 0.8;
+    const x = rand() * S;
+    const y = rand() * S;
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + 8 + rand() * 28, y + (rand() - 0.5) * 3);
+    c.stroke();
+  }
+
+  // Gold-leaf tooled double border fillet + delicate corner ticks
+  c.strokeStyle = 'rgba(218, 174, 96, 0.58)';
   c.lineWidth = 3;
-  c.setLineDash([8, 6]);
-  c.strokeRect(14, 14, 228, 228);
-  c.setLineDash([]);
-  // Inner subtle debossed seam
-  c.strokeStyle = 'rgba(20, 8, 4, 0.42)';
+  c.strokeRect(20, 20, S - 40, S - 40);
+
+  c.strokeStyle = 'rgba(218, 174, 96, 0.28)';
+  c.lineWidth = 1.5;
+  c.strokeRect(32, 32, S - 64, S - 64);
+
+  // Subtle hand-stitched saddle seam
+  c.strokeStyle = 'rgba(232, 192, 120, 0.42)';
   c.lineWidth = 2;
-  c.strokeRect(22, 22, 212, 212);
+  c.setLineDash([7, 7]);
+  c.strokeRect(12, 12, S - 24, S - 24);
+  c.setLineDash([]);
 
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   return tex;
 }
 
 function makePageEdgesTexture(): THREE.CanvasTexture {
   const cv = document.createElement('canvas');
-  cv.width = 64;
-  cv.height = 128;
+  cv.width = 256;
+  cv.height = 256;
   const c = cv.getContext('2d')!;
-  c.fillStyle = '#d4bf92';
-  c.fillRect(0, 0, 64, 128);
-  for (let x = 0; x < 64; x += 4) {
-    c.fillStyle = x % 8 === 0 ? 'rgba(92, 62, 28, 0.22)' : 'rgba(255, 245, 215, 0.18)';
-    c.fillRect(x, 0, 2, 128);
+  c.fillStyle = '#dec99d';
+  c.fillRect(0, 0, 256, 256);
+
+  const rand = mulberry32(991);
+  // 128 fine crisp stacked paper leaf lines (reads like a thick bound volume!)
+  for (let x = 0; x < 256; x += 2) {
+    const shade = rand();
+    if (shade > 0.55) {
+      c.fillStyle = `rgba(255, 248, 224, ${(0.22 + rand() * 0.28).toFixed(2)})`;
+    } else {
+      c.fillStyle = `rgba(104, 70, 32, ${(0.12 + rand() * 0.22).toFixed(2)})`;
+    }
+    c.fillRect(x, 0, 1, 256);
   }
+  // Subtle gilded top/edge aging
+  const vg = c.createLinearGradient(0, 0, 0, 256);
+  vg.addColorStop(0, 'rgba(98, 62, 24, 0.28)');
+  vg.addColorStop(0.12, 'rgba(98, 62, 24, 0)');
+  vg.addColorStop(0.88, 'rgba(98, 62, 24, 0)');
+  vg.addColorStop(1, 'rgba(98, 62, 24, 0.30)');
+  c.fillStyle = vg;
+  c.fillRect(0, 0, 256, 256);
+
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   return tex;
 }
 
-function drawGlyph(c: CanvasRenderingContext2D, glyph: string, cx: number, cy: number, color: string) {
+function drawFiligreeCorner(c: CanvasRenderingContext2D, x: number, y: number, sx: number, sy: number, color: string) {
   c.save();
+  c.translate(x, y);
+  c.scale(sx, sy);
+  c.strokeStyle = color;
+  c.lineWidth = 2.4;
+  c.beginPath();
+  c.moveTo(0, 36);
+  c.lineTo(0, 8);
+  c.quadraticCurveTo(0, 0, 8, 0);
+  c.lineTo(36, 0);
+  c.stroke();
+
+  c.lineWidth = 1.6;
+  c.beginPath();
+  c.moveTo(8, 28);
+  c.lineTo(8, 12);
+  c.quadraticCurveTo(8, 8, 12, 8);
+  c.lineTo(28, 8);
+  c.stroke();
+
+  // Tiny botanical diamond dot at corner
   c.fillStyle = color;
-  c.globalAlpha = 0.20;
-  const px = 6;
-  const drawGrid = (rows: string[]) => {
-    const h = rows.length * px;
-    const w = rows[0].length * px;
-    const ox = cx - w / 2;
-    const oy = cy - h / 2;
-    rows.forEach((r, ry) => {
-      for (let rx = 0; rx < r.length; rx++) {
-        if (r[rx] === '#') c.fillRect(ox + rx * px, oy + ry * px, px, px);
-      }
-    });
-  };
+  c.beginPath();
+  c.moveTo(14, 14);
+  c.lineTo(18, 10);
+  c.lineTo(22, 14);
+  c.lineTo(18, 18);
+  c.closePath();
+  c.fill();
+  c.restore();
+}
+
+function drawInkWatermark(c: CanvasRenderingContext2D, glyph: string, cx: number, cy: number, color: string) {
+  c.save();
+  c.translate(cx, cy);
+  c.strokeStyle = color;
+  c.fillStyle = color;
+  c.globalAlpha = 0.14;
+  c.lineWidth = 4;
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+
+  // Delicate compass circle frame around watermark
+  c.beginPath();
+  c.arc(0, 0, 56, 0, Math.PI * 2);
+  c.stroke();
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.arc(0, 0, 48, 0, Math.PI * 2);
+  c.stroke();
+
   if (glyph === 'anvil') {
-    drawGrid([
-      '  ######  ',
-      ' ######## ',
-      '##########',
-      '  ######  ',
-      '   ####   ',
-      '  ######  ',
-      ' ######## ',
-    ]);
+    c.beginPath();
+    c.moveTo(-30, -14); c.lineTo(30, -14); c.lineTo(22, -2); c.lineTo(10, -2);
+    c.lineTo(10, 12); c.lineTo(24, 24); c.lineTo(-24, 24); c.lineTo(-10, 12);
+    c.lineTo(-10, -2); c.lineTo(-22, -2); c.closePath();
+    c.fill();
   } else if (glyph === 'compass') {
-    drawGrid([
-      '   ####   ',
-      ' ##    ## ',
-      '#   ##   #',
-      '#  ####  #',
-      '#   ##   #',
-      ' ##    ## ',
-      '   ####   ',
-    ]);
+    c.beginPath();
+    c.moveTo(0, -34); c.lineTo(9, 0); c.lineTo(0, 34); c.lineTo(-9, 0); c.closePath();
+    c.fill();
+    c.beginPath();
+    c.moveTo(-34, 0); c.lineTo(0, -9); c.lineTo(34, 0); c.lineTo(0, 9); c.closePath();
+    c.stroke();
   } else if (glyph === 'heart') {
-    drawGrid([
-      ' ##  ## ',
-      '########',
-      '########',
-      ' ###### ',
-      '  ####  ',
-      '   ##   ',
-    ]);
+    c.beginPath();
+    c.moveTo(0, 28);
+    c.bezierCurveTo(-36, 4, -36, -26, -15, -26);
+    c.bezierCurveTo(-4, -26, 0, -16, 0, -12);
+    c.bezierCurveTo(0, -16, 4, -26, 15, -26);
+    c.bezierCurveTo(36, -26, 36, 4, 0, 28);
+    c.fill();
   } else if (glyph === 'armor') {
-    drawGrid([
-      '###  ###',
-      '########',
-      '########',
-      ' ###### ',
-      ' ###### ',
-      ' ###### ',
-      ' ##  ## ',
-    ]);
+    c.beginPath();
+    c.moveTo(-22, -24); c.lineTo(-10, -24); c.quadraticCurveTo(0, -14, 10, -24);
+    c.lineTo(22, -24); c.lineTo(30, -6); c.lineTo(18, -2); c.lineTo(18, 26);
+    c.lineTo(-18, 26); c.lineTo(-18, -2); c.lineTo(-30, -6); c.closePath();
+    c.fill();
   } else {
-    drawGrid([
-      '      ##',
-      '     ###',
-      '    ### ',
-      '   ###  ',
-      '  ###   ',
-      ' ###    ',
-      '###     ',
-      '#       ',
-    ]);
+    c.beginPath();
+    c.moveTo(-26, 28); c.lineTo(24, -28);
+    c.quadraticCurveTo(32, -8, 10, 12);
+    c.quadraticCurveTo(-8, 22, -26, 28);
+    c.fill();
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(-30, 32); c.lineTo(16, -20);
+    c.stroke();
   }
   c.restore();
 }
 
 function makeParchmentCanvas(side: 'left' | 'right', chapter: BookChapter, detailed: boolean): HTMLCanvasElement {
+  const W = 1024;
+  const H = 1280;
   const cv = document.createElement('canvas');
-  cv.width = 512;
-  cv.height = 640;
+  cv.width = W;
+  cv.height = H;
   const c = cv.getContext('2d')!;
   const meta = CHAPTER_META[chapter];
 
-  // Warm Minecraft Book & Quill parchment gradient
-  const baseGrad = c.createLinearGradient(side === 'left' ? 0 : 512, 0, side === 'left' ? 512 : 0, 0);
-  baseGrad.addColorStop(0.0, '#dec898');
-  baseGrad.addColorStop(0.14, '#ead9b0');
-  baseGrad.addColorStop(0.76, '#f1e4c0');
-  baseGrad.addColorStop(0.92, '#dec896');
-  baseGrad.addColorStop(1.0, '#ad905e'); // natural spine crease ambient shadow!
-  c.fillStyle = baseGrad;
-  c.fillRect(0, 0, 512, 640);
+  // Warm cream vellum parchment base with realistic deep spine gully AO!
+  const g = c.createLinearGradient(side === 'left' ? 0 : W, 0, side === 'left' ? W : 0, 0);
+  g.addColorStop(0.0, '#dcc699');   // slightly aged outer deckled rim
+  g.addColorStop(0.05, '#ebdbb6');
+  g.addColorStop(0.18, '#f5ebd1');
+  g.addColorStop(0.70, '#f3e7c8');
+  g.addColorStop(0.86, '#e2cd9e');
+  g.addColorStop(0.95, '#be9f6c');
+  g.addColorStop(1.0, '#7c5c34');   // realistic bound spine gutter shadow!
+  c.fillStyle = g;
+  c.fillRect(0, 0, W, H);
 
-  // Pixel parchment paper tooth
-  let seed = (side === 'left' ? 91 : 47) + CHAPTER_ORDER.indexOf(chapter) * 313;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-  for (let y = 0; y < 640; y += 6) {
-    for (let x = 0; x < 512; x += 6) {
-      const v = rand();
-      if (v > 0.80) {
-        c.fillStyle = 'rgba(255, 250, 232, 0.20)';
-        c.fillRect(x, y, 6, 6);
-      } else if (v < 0.16) {
-        c.fillStyle = 'rgba(130, 94, 48, 0.08)';
-        c.fillRect(x, y, 6, 6);
-      }
-    }
+  // Top/bottom aged warm vignette
+  const vg = c.createLinearGradient(0, 0, 0, H);
+  vg.addColorStop(0.0, 'rgba(104, 68, 28, 0.24)');
+  vg.addColorStop(0.06, 'rgba(104, 68, 28, 0.04)');
+  vg.addColorStop(0.93, 'rgba(104, 68, 28, 0.04)');
+  vg.addColorStop(1.0, 'rgba(104, 68, 28, 0.28)');
+  c.fillStyle = vg;
+  c.fillRect(0, 0, W, H);
+
+  // Delicate organic parchment fibers & tiny age foxing specks (zero ugly pixel confetti!)
+  const rand = mulberry32((side === 'left' ? 731 : 219) + CHAPTER_ORDER.indexOf(chapter) * 199);
+  for (let i = 0; i < 6500; i++) {
+    const x = rand() * W;
+    const y = rand() * H;
+    const r = 0.6 + rand() * 1.9;
+    c.fillStyle = rand() > 0.45
+      ? `rgba(128, 90, 44, ${(0.015 + rand() * 0.030).toFixed(3)})`
+      : `rgba(255, 250, 236, ${(0.04 + rand() * 0.08).toFixed(3)})`;
+    c.fillRect(x, y, r, r);
+  }
+  for (let i = 0; i < 36; i++) {
+    const x = 40 + rand() * (W - 80);
+    const y = 40 + rand() * (H - 80);
+    const r = 14 + rand() * 52;
+    const rg = c.createRadialGradient(x, y, 0, x, y, r);
+    rg.addColorStop(0, `rgba(146, 102, 48, ${(0.035 + rand() * 0.045).toFixed(3)})`);
+    rg.addColorStop(1, 'rgba(146, 102, 48, 0)');
+    c.fillStyle = rg;
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fill();
+  }
+  // Tiny subtle laid-paper horizontal wire lines
+  c.strokeStyle = 'rgba(124, 88, 44, 0.035)';
+  c.lineWidth = 1;
+  for (let ly = 18; ly < H; ly += 18) {
+    c.beginPath();
+    c.moveTo(0, ly);
+    c.lineTo(W, ly);
+    c.stroke();
   }
 
-  // Subtle aged edge vignette (top/bottom)
-  const vGrad = c.createLinearGradient(0, 0, 0, 640);
-  vGrad.addColorStop(0.0, 'rgba(116, 80, 38, 0.20)');
-  vGrad.addColorStop(0.08, 'rgba(116, 80, 38, 0.0)');
-  vGrad.addColorStop(0.92, 'rgba(116, 80, 38, 0.0)');
-  vGrad.addColorStop(1.0, 'rgba(116, 80, 38, 0.24)');
-  c.fillStyle = vGrad;
-  c.fillRect(0, 0, 512, 640);
+  // Crisp classic double-ruled ink border + filigree corner flourishes
+  const mx = side === 'left' ? 54 : 42;
+  const mw = W - 96;
+  c.strokeStyle = 'rgba(84, 54, 26, 0.30)';
+  c.lineWidth = 2.4;
+  c.strokeRect(mx, 48, mw, H - 96);
 
-  // Delicate double ink frame corner ornaments
-  c.strokeStyle = 'rgba(92, 62, 34, 0.22)';
-  c.lineWidth = 2;
-  const mx = side === 'left' ? 30 : 22;
-  const mw = 460;
-  c.strokeRect(mx, 28, mw, 584);
+  c.strokeStyle = 'rgba(84, 54, 26, 0.14)';
+  c.lineWidth = 1.4;
+  c.strokeRect(mx + 12, 60, mw - 24, H - 120);
 
-  // Corner brass-ink pixel ticks
-  c.fillStyle = meta.accent;
-  c.globalAlpha = 0.52;
-  for (const [cx, cy] of [[mx, 28], [mx + mw - 8, 28], [mx, 604], [mx + mw - 8, 604]]) {
-    c.fillRect(cx, cy, 8, 8);
-  }
-  c.globalAlpha = 1;
+  const cornerCol = 'rgba(92, 58, 24, 0.45)';
+  drawFiligreeCorner(c, mx + 2, 50, 1, 1, cornerCol);
+  drawFiligreeCorner(c, mx + mw - 2, 50, -1, 1, cornerCol);
+  drawFiligreeCorner(c, mx + 2, H - 50, 1, -1, cornerCol);
+  drawFiligreeCorner(c, mx + mw - 2, H - 50, -1, -1, cornerCol);
 
-  // Hand-drawn horizontal faint ink lines for turning-page realism!
   if (detailed) {
-    c.strokeStyle = 'rgba(92, 62, 34, 0.14)';
-    c.lineWidth = 1.5;
-    for (let ly = 148; ly <= 548; ly += 36) {
+    // Rich handwritten-look chapter leaf visible while turning in 3D!
+    c.strokeStyle = 'rgba(88, 58, 28, 0.16)';
+    c.lineWidth = 1.8;
+    for (let ly = 300; ly <= 1080; ly += 68) {
       c.beginPath();
-      c.moveTo(mx + 26, ly);
-      c.lineTo(mx + mw - 26, ly);
+      c.moveTo(mx + 56, ly);
+      c.lineTo(mx + mw - 56, ly);
       c.stroke();
     }
     if (side === 'left') {
-      drawGlyph(c, meta.glyph, 256, 330, meta.accent);
-      c.fillStyle = 'rgba(72, 46, 22, 0.72)';
-      c.font = '700 20px system-ui, sans-serif';
+      drawInkWatermark(c, meta.glyph, W / 2, 720, meta.accent);
+      c.fillStyle = 'rgba(92, 58, 26, 0.78)';
+      c.font = '700 34px Georgia, Cambria, serif';
       c.textAlign = 'center';
-      c.fillText(meta.eyebrow.toUpperCase(), 256, 98);
-      c.fillStyle = '#2a1a0e';
-      c.font = '800 44px system-ui, sans-serif';
-      c.fillText(meta.title, 256, 146);
+      c.fillText(meta.eyebrow.toUpperCase(), W / 2, 185);
+      c.fillStyle = '#241509';
+      c.font = '700 80px Georgia, Cambria, serif';
+      c.fillText(meta.title, W / 2, 268);
+      // Tapered ink flourish rule
+      c.strokeStyle = meta.accent;
+      c.globalAlpha = 0.65;
+      c.lineWidth = 3;
+      c.beginPath();
+      c.moveTo(W / 2 - 150, 304);
+      c.lineTo(W / 2 + 150, 304);
+      c.stroke();
+      c.globalAlpha = 1;
     } else {
-      c.fillStyle = 'rgba(72, 46, 22, 0.45)';
-      c.font = '600 18px system-ui, sans-serif';
-      c.textAlign = 'center';
-      for (let i = 0; i < 6; i++) {
-        c.fillStyle = 'rgba(72, 46, 22, 0.18)';
-        c.fillRect(mx + 40, 174 + i * 56, 220 + (i % 3) * 62, 10);
-        c.fillRect(mx + 40, 194 + i * 56, 150 + (i % 2) * 88, 7);
+      for (let i = 0; i < 8; i++) {
+        c.fillStyle = 'rgba(66, 42, 20, 0.18)';
+        c.fillRect(mx + 74, 336 + i * 96, 420 + (i % 3) * 110, 16);
+        c.fillRect(mx + 74, 366 + i * 96, 280 + (i % 2) * 170, 11);
       }
     }
   } else {
-    // Subtle corner ornament + page number on resting pages so native ink HTML reads ultra-clean!
-    c.fillStyle = 'rgba(92, 62, 34, 0.48)';
-    c.font = '600 15px system-ui, sans-serif';
+    // Subtle chapter crest watermark near bottom of left page + crisp serif page number
+    if (side === 'left') {
+      drawInkWatermark(c, meta.glyph, W / 2, 1055, meta.accent);
+    }
+    c.fillStyle = 'rgba(78, 50, 24, 0.62)';
+    c.font = 'italic 26px Georgia, Cambria, serif';
     c.textAlign = side === 'left' ? 'left' : 'right';
     const pgNum = CHAPTER_ORDER.indexOf(chapter) * 2 + (side === 'left' ? 1 : 2);
-    c.fillText(String(pgNum), side === 'left' ? mx + 20 : mx + mw - 20, 594);
-    if (side === 'left') {
-      drawGlyph(c, meta.glyph, 256, 520, meta.accent);
-    }
+    c.fillText(`— ${pgNum} —`, side === 'left' ? mx + 36 : mx + mw - 36, H - 78);
   }
 
   return cv;
+}
+
+function makeSwallowtailRibbonGeo(w: number, h: number, notchDepth: number): THREE.ExtrudeGeometry {
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2, 0);
+  s.lineTo(w / 2, 0);
+  s.lineTo(w / 2, h);
+  s.lineTo(0, h - notchDepth);
+  s.lineTo(-w / 2, h);
+  s.closePath();
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.005, bevelEnabled: false });
+  geo.translate(0, 0, -0.0025);
+  return geo;
+}
+
+function makeCornerClasp(mat: THREE.Material, dirX: 1 | -1, dirY: 1 | -1): THREE.Group {
+  const g = new THREE.Group();
+  const armLen = 0.082;
+  const armW = 0.024;
+  const depth = COVER_T + 0.008;
+  // Horizontal brass strap
+  const hBar = new THREE.Mesh(new THREE.BoxGeometry(armLen, armW, depth), mat);
+  hBar.position.set(-dirX * (armLen / 2 - armW / 2), 0, 0);
+  // Vertical brass strap
+  const vBar = new THREE.Mesh(new THREE.BoxGeometry(armW, armLen, depth), mat);
+  vBar.position.set(0, -dirY * (armLen / 2 - armW / 2), 0);
+  // Tiny decorative embossed rivet at outer corner
+  const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, depth + 0.004, 12), mat);
+  rivet.rotation.x = Math.PI / 2;
+  rivet.position.set(-dirX * 0.002, -dirY * 0.002, 0);
+  g.add(hBar, vBar, rivet);
+  return g;
 }
 
 export interface BookFrameInfo {
@@ -285,95 +423,123 @@ export class Book3D {
 
   private leftWing = new THREE.Group();
   private rightWing = new THREE.Group();
-  private spineMesh: THREE.Mesh;
   private leftStack: THREE.Mesh;
   private rightStack: THREE.Mesh;
   private leftPage: THREE.Mesh;
   private rightPage: THREE.Mesh;
   private ribbonMeshes: THREE.Mesh[] = [];
-  private bookLight: THREE.PointLight;
-  private bookHemi: THREE.HemisphereLight;
+  private tailRibbon: THREE.Mesh;
 
-  // Curved 3D turning leaf (two back-to-back bent sheets so front/back inks never clash!)
+  private bookHemi: THREE.HemisphereLight;
+  private bookKey: THREE.DirectionalLight;
+  private bookRim: THREE.DirectionalLight;
+
+  // Curved 24x8 3D turning leaf (front/back faces back-to-back!)
   private flipGroup = new THREE.Group();
   private flipFront: THREE.Mesh;
   private flipBack: THREE.Mesh;
   private flipFrontGeo: THREE.PlaneGeometry;
   private flipBackGeo: THREE.PlaneGeometry;
   private flipFrontBaseX: Float32Array;
+  private flipFrontBaseY: Float32Array;
   private flipBackBaseX: Float32Array;
+  private flipBackBaseY: Float32Array;
 
   private leatherTex: THREE.CanvasTexture;
   private edgeTex: THREE.CanvasTexture;
   private restTexCache = new Map<string, THREE.CanvasTexture>();
   private turnTexCache = new Map<string, THREE.CanvasTexture>();
+  private maxAniso: number;
 
   private activeChapter: BookChapter = 'builds';
   private isOpen = false;
-  private openAmt = 0; // 0 = closed & lowered, 1 = open in hands
+  private openAmt = 0;
   private curX = 0;
   private curY = -1.6;
-  private curZ = -1.56;
+  private curZ = -1.48;
   private curRotY = 0;
   private curRotX = 0.55;
   private curScale = 1;
+  private clockT = 0;
 
-  // Page-flip animation state
   private flipping = false;
   private flipT = 0;
   private flipDir: 1 | -1 = 1;
-  private flipDuration = 0.44;
+  private flipDuration = 0.48;
   private pendingChapter: BookChapter = 'builds';
   private settleFade = 1;
 
-  // Reusable projection temporaries
-  private tmpTL = new THREE.Vector3();
-  private tmpTR = new THREE.Vector3();
-  private tmpBL = new THREE.Vector3();
   private tmpC = new THREE.Vector3();
   private tmpCamInv = new THREE.Quaternion();
 
-  constructor() {
+  constructor(maxAniso = 8) {
+    this.maxAniso = Math.max(1, Math.min(8, maxAniso));
     this.leatherTex = makeLeatherTexture();
+    this.leatherTex.anisotropy = this.maxAniso;
     this.edgeTex = makePageEdgesTexture();
+    this.edgeTex.anisotropy = this.maxAniso;
 
     const leatherMat = new THREE.MeshStandardMaterial({
       map: this.leatherTex,
-      roughness: 0.84,
+      roughness: 0.72,
       metalness: 0.08,
-      emissive: new THREE.Color('#2b150b'),
-      emissiveIntensity: 0.35,
+      emissive: new THREE.Color('#221007'),
+      emissiveIntensity: 0.16,
       fog: false,
     });
     const brassMat = new THREE.MeshStandardMaterial({
-      color: 0xd4a44d,
-      roughness: 0.35,
-      metalness: 0.78,
-      emissive: new THREE.Color('#6b4d18'),
-      emissiveIntensity: 0.32,
+      color: 0xdfb259,
+      roughness: 0.30,
+      metalness: 0.84,
+      emissive: new THREE.Color('#4a3410'),
+      emissiveIntensity: 0.10,
       fog: false,
     });
     const edgeMat = new THREE.MeshStandardMaterial({
       map: this.edgeTex,
-      roughness: 0.92,
+      roughness: 0.90,
       metalness: 0,
-      emissive: new THREE.Color('#b09464'),
-      emissiveIntensity: 0.38,
+      emissive: new THREE.Color('#705a36'),
+      emissiveIntensity: 0.12,
       fog: false,
     });
 
-    // Center rounded leather spine
-    this.spineMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.068, PAGE_H + COVER_PAD_Y * 2, COVER_T * 1.1),
+    // Sculpted real directional reading light (low emissive so shadows & page curls read richly!)
+    this.bookHemi = new THREE.HemisphereLight(0xfff4e0, 0x4f351e, 0.72);
+    this.group.add(this.bookHemi);
+    this.bookKey = new THREE.DirectionalLight(0xffe7c4, 1.45);
+    this.bookKey.position.set(-1.1, 1.4, 2.2);
+    this.group.add(this.bookKey);
+    this.bookRim = new THREE.DirectionalLight(0xdbe8ff, 0.45);
+    this.bookRim.position.set(1.8, 0.8, 1.2);
+    this.group.add(this.bookRim);
+
+    // Real rounded leather spine cylinder (back -Z) + thin inner hinge strip + 5 raised binding cords!
+    const spineH = PAGE_H + COVER_PAD_Y * 2;
+    const spineCyl = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.036, 0.036, spineH, 16, 1, false, Math.PI * 0.5, Math.PI),
       leatherMat
     );
-    this.spineMesh.position.set(0, 0, -0.02);
-    this.group.add(this.spineMesh);
+    spineCyl.position.set(0, 0, -0.004);
+    this.group.add(spineCyl);
+
+    const innerHinge = new THREE.Mesh(new THREE.BoxGeometry(0.056, spineH, 0.012), leatherMat);
+    innerHinge.position.set(0, 0, -0.006);
+    this.group.add(innerHinge);
+
+    for (const bandY of [-0.30, -0.15, 0, 0.15, 0.30]) {
+      const band = new THREE.Mesh(
+        new THREE.BoxGeometry(0.072, 0.018, 0.012),
+        leatherMat
+      );
+      band.position.set(0, bandY, -0.036);
+      this.group.add(band);
+    }
 
     // Left cover wing (pivots around spine x=0)
     this.group.add(this.leftWing);
     const lCover = new THREE.Mesh(
-      new THREE.BoxGeometry(PAGE_W + COVER_PAD_X, PAGE_H + COVER_PAD_Y * 2, COVER_T),
+      new THREE.BoxGeometry(PAGE_W + COVER_PAD_X, spineH, COVER_T),
       leatherMat
     );
     lCover.position.set(-(PAGE_W + COVER_PAD_X) / 2, 0, -COVER_T / 2);
@@ -383,39 +549,39 @@ export class Book3D {
     // Right cover wing (pivots around spine x=0)
     this.group.add(this.rightWing);
     const rCover = new THREE.Mesh(
-      new THREE.BoxGeometry(PAGE_W + COVER_PAD_X, PAGE_H + COVER_PAD_Y * 2, COVER_T),
+      new THREE.BoxGeometry(PAGE_W + COVER_PAD_X, spineH, COVER_T),
       leatherMat
     );
     rCover.position.set((PAGE_W + COVER_PAD_X) / 2, 0, -COVER_T / 2);
     this.rightWing.add(rCover);
     this.addCornerClasps(this.rightWing, 1, brassMat);
 
-    // Dynamic stacked page blocks (thickness changes with chapter progress!)
+    // Dynamic layered page-edge blocks
     this.leftStack = new THREE.Mesh(new THREE.BoxGeometry(PAGE_W, PAGE_H, 1), edgeMat);
     this.leftWing.add(this.leftStack);
 
     this.rightStack = new THREE.Mesh(new THREE.BoxGeometry(PAGE_W, PAGE_H, 1), edgeMat);
     this.rightWing.add(this.rightStack);
 
-    // Subtle arched resting page planes sitting cleanly on top of left & right stacks
+    // Gently arched resting pages curving smoothly down into the spine gully!
     const makeRestingPage = (side: 'left' | 'right') => {
-      const geo = new THREE.PlaneGeometry(PAGE_W, PAGE_H, 16, 1);
+      const geo = new THREE.PlaneGeometry(PAGE_W, PAGE_H, 24, 1);
       const pos = geo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i);
-        const u = (x + PAGE_W / 2) / PAGE_W; // 0..1
-        // Arch gently up away from the spine (subtle so flat ink HTML hugs the paper cleanly!)
+        const u = (x + PAGE_W / 2) / PAGE_W;
         const spineU = side === 'left' ? 1 - u : u;
-        const arch = Math.sin(spineU * Math.PI) * 0.010;
+        const arch = Math.pow(Math.sin(spineU * Math.PI), 0.78) * 0.020;
         pos.setZ(i, arch);
       }
       geo.computeVertexNormals();
+      const tex = this.getRestTex(side, 'builds');
       const mat = new THREE.MeshStandardMaterial({
-        map: this.getRestTex(side, 'builds'),
-        emissiveMap: this.getRestTex(side, 'builds'),
-        emissive: new THREE.Color('#fff0d2'),
-        emissiveIntensity: 0.56,
-        roughness: 0.90,
+        map: tex,
+        emissiveMap: tex,
+        emissive: new THREE.Color('#ffeccf'),
+        emissiveIntensity: 0.14,
+        roughness: 0.92,
         metalness: 0,
         fog: false,
       });
@@ -429,76 +595,79 @@ export class Book3D {
     this.leftWing.add(this.leftPage);
     this.rightWing.add(this.rightPage);
 
-    // Soft warm candle-lit reading light attached locally inside bookScene (zero bleed onto world, works at every hour!)
-    this.bookHemi = new THREE.HemisphereLight(0xfff4df, 0x705131, 0.92);
-    this.group.add(this.bookHemi);
-    this.bookLight = new THREE.PointLight(0xffdfb0, 1.35, 6.0, 1.2);
-    this.bookLight.position.set(-0.35, 0.55, 1.25);
-    this.group.add(this.bookLight);
-
-    // 5 colorful cloth bookmark ribbons peeking out of the top edge (matching the 5 chapters!)
-    const ribbonColors = ['#3c8527', '#2e72a6', '#b0352d', '#d89b3c', '#7c624d'];
+    // 5 notched swallowtail cloth bookmark ribbons peeking above the top edge!
+    const ribbonColors = ['#386e26', '#2a5f8a', '#962e26', '#c2862e', '#6d5440'];
+    const ribGeo = makeSwallowtailRibbonGeo(0.056, 0.115, 0.024);
     ribbonColors.forEach((col, i) => {
       const rm = new THREE.Mesh(
-        new THREE.BoxGeometry(0.056, 0.095, 0.008),
+        ribGeo,
         new THREE.MeshStandardMaterial({
           color: col,
           emissive: col,
-          emissiveIntensity: 0.34,
-          roughness: 0.85,
+          emissiveIntensity: 0.12,
+          roughness: 0.88,
           fog: false,
         })
       );
-      rm.position.set(0.14 + i * 0.095, PAGE_H / 2 + 0.032, 0.008);
+      rm.position.set(0.14 + i * 0.095, PAGE_H / 2 - 0.022, 0.008);
       this.rightWing.add(rm);
       this.ribbonMeshes.push(rm);
     });
 
-    // Hanging crimson silk tassel ribbon emerging from the bottom center spine!
-    const tasselMat = new THREE.MeshStandardMaterial({
-      color: '#9e322c',
-      emissive: '#6e1e19',
-      emissiveIntensity: 0.32,
-      roughness: 0.82,
+    // Hanging notched crimson silk bookmark tail emerging from the bottom center spine!
+    const tailGeo = makeSwallowtailRibbonGeo(0.048, 0.165, 0.032);
+    tailGeo.rotateZ(Math.PI);
+    const tailMat = new THREE.MeshStandardMaterial({
+      color: '#8e261f',
+      emissive: '#4d100c',
+      emissiveIntensity: 0.10,
+      roughness: 0.80,
       fog: false,
     });
-    const tassel = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.145, 0.007), tasselMat);
-    tassel.position.set(0, -(PAGE_H / 2 + 0.055), -0.002);
-    this.group.add(tassel);
+    this.tailRibbon = new THREE.Mesh(tailGeo, tailMat);
+    this.tailRibbon.position.set(0, -(PAGE_H / 2 - 0.006), -0.002);
+    this.group.add(this.tailRibbon);
 
-    // Real vertex-bent 3D turning page sheet (front & back faces back-to-back!)
-    const segs = 22;
-    this.flipFrontGeo = new THREE.PlaneGeometry(PAGE_W, PAGE_H, segs, 1);
+    // Real 24x8 vertex-bent curved 3D turning leaf (bottom corner peels organically ahead of top!)
+    const segX = 24;
+    const segY = 8;
+    this.flipFrontGeo = new THREE.PlaneGeometry(PAGE_W, PAGE_H, segX, segY);
     this.flipFrontGeo.translate(PAGE_W / 2, 0, 0);
     this.flipFrontBaseX = new Float32Array(this.flipFrontGeo.attributes.position.count);
+    this.flipFrontBaseY = new Float32Array(this.flipFrontGeo.attributes.position.count);
     for (let i = 0; i < this.flipFrontBaseX.length; i++) {
       this.flipFrontBaseX[i] = this.flipFrontGeo.attributes.position.getX(i);
+      this.flipFrontBaseY[i] = this.flipFrontGeo.attributes.position.getY(i);
     }
 
-    this.flipBackGeo = new THREE.PlaneGeometry(PAGE_W, PAGE_H, segs, 1);
+    this.flipBackGeo = new THREE.PlaneGeometry(PAGE_W, PAGE_H, segX, segY);
     this.flipBackGeo.rotateY(Math.PI);
     this.flipBackGeo.translate(PAGE_W / 2, 0, 0);
     this.flipBackBaseX = new Float32Array(this.flipBackGeo.attributes.position.count);
+    this.flipBackBaseY = new Float32Array(this.flipBackGeo.attributes.position.count);
     for (let i = 0; i < this.flipBackBaseX.length; i++) {
       this.flipBackBaseX[i] = this.flipBackGeo.attributes.position.getX(i);
+      this.flipBackBaseY[i] = this.flipBackGeo.attributes.position.getY(i);
     }
 
+    const frontTex = this.getTurnTex('right', 'builds');
+    const backTex = this.getTurnTex('left', 'servers');
     const frontMat = new THREE.MeshStandardMaterial({
-      map: this.getTurnTex('right', 'builds'),
-      emissiveMap: this.getTurnTex('right', 'builds'),
-      emissive: new THREE.Color('#fff0d2'),
-      emissiveIntensity: 0.56,
-      roughness: 0.88,
+      map: frontTex,
+      emissiveMap: frontTex,
+      emissive: new THREE.Color('#ffeccf'),
+      emissiveIntensity: 0.14,
+      roughness: 0.90,
       metalness: 0,
       side: THREE.FrontSide,
       fog: false,
     });
     const backMat = new THREE.MeshStandardMaterial({
-      map: this.getTurnTex('left', 'servers'),
-      emissiveMap: this.getTurnTex('left', 'servers'),
-      emissive: new THREE.Color('#fff0d2'),
-      emissiveIntensity: 0.56,
-      roughness: 0.88,
+      map: backTex,
+      emissiveMap: backTex,
+      emissive: new THREE.Color('#ffeccf'),
+      emissiveIntensity: 0.14,
+      roughness: 0.90,
       metalness: 0,
       side: THREE.FrontSide,
       fog: false,
@@ -515,12 +684,11 @@ export class Book3D {
   }
 
   private addCornerClasps(wing: THREE.Group, dir: 1 | -1, mat: THREE.Material) {
-    const hw = PAGE_W + COVER_PAD_X;
-    const hh = PAGE_H / 2 + COVER_PAD_Y;
-    const s = 0.055;
-    for (const sy of [-1, 1]) {
-      const clasp = new THREE.Mesh(new THREE.BoxGeometry(s, s, COVER_T + 0.008), mat);
-      clasp.position.set(dir * (hw - s / 2 + 0.004), sy * (hh - s / 2 + 0.004), -COVER_T / 2);
+    const outerX = dir * (PAGE_W + COVER_PAD_X - 0.011);
+    const outerY = PAGE_H / 2 + COVER_PAD_Y - 0.011;
+    for (const sy of [-1, 1] as Array<-1 | 1>) {
+      const clasp = makeCornerClasp(mat, dir, sy);
+      clasp.position.set(outerX, sy * outerY, -COVER_T / 2);
       wing.add(clasp);
     }
   }
@@ -531,6 +699,9 @@ export class Book3D {
     if (!tex) {
       tex = new THREE.CanvasTexture(makeParchmentCanvas(side, ch, false));
       tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = this.maxAniso;
       this.restTexCache.set(k, tex);
     }
     return tex;
@@ -542,6 +713,9 @@ export class Book3D {
     if (!tex) {
       tex = new THREE.CanvasTexture(makeParchmentCanvas(side, ch, true));
       tex.colorSpace = THREE.SRGBColorSpace;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = this.maxAniso;
       this.turnTexCache.set(k, tex);
     }
     return tex;
@@ -550,10 +724,8 @@ export class Book3D {
   private applyRestChapter(ch: BookChapter) {
     const lMat = this.leftPage.material as THREE.MeshStandardMaterial;
     const rMat = this.rightPage.material as THREE.MeshStandardMaterial;
-    const lt = this.getRestTex('left', ch);
-    const rt = this.getRestTex('right', ch);
-    lMat.map = lMat.emissiveMap = lt;
-    rMat.map = rMat.emissiveMap = rt;
+    lMat.map = lMat.emissiveMap = this.getRestTex('left', ch);
+    rMat.map = rMat.emissiveMap = this.getRestTex('right', ch);
     lMat.needsUpdate = true;
     rMat.needsUpdate = true;
   }
@@ -581,8 +753,7 @@ export class Book3D {
     if (next !== this.activeChapter) {
       const i0 = CHAPTER_ORDER.indexOf(this.activeChapter);
       const i1 = CHAPTER_ORDER.indexOf(next);
-      const dir: 1 | -1 = i1 >= i0 ? 1 : -1;
-      this.startFlip(this.activeChapter, next, dir);
+      this.startFlip(this.activeChapter, next, i1 >= i0 ? 1 : -1);
     }
   }
 
@@ -597,14 +768,12 @@ export class Book3D {
     const bMat = this.flipBack.material as THREE.MeshStandardMaterial;
 
     if (dir === 1) {
-      // Forward: turning leaf lifts from right page -> reveals new right page underneath!
       fMat.map = fMat.emissiveMap = this.getTurnTex('right', fromCh);
       bMat.map = bMat.emissiveMap = this.getTurnTex('left', toCh);
       const rMat = this.rightPage.material as THREE.MeshStandardMaterial;
       rMat.map = rMat.emissiveMap = this.getRestTex('right', toCh);
       rMat.needsUpdate = true;
     } else {
-      // Backward: turning leaf lifts from left page -> reveals new left page underneath!
       fMat.map = fMat.emissiveMap = this.getTurnTex('right', toCh);
       bMat.map = bMat.emissiveMap = this.getTurnTex('left', fromCh);
       const lMat = this.leftPage.material as THREE.MeshStandardMaterial;
@@ -622,24 +791,36 @@ export class Book3D {
   }
 
   private deformFlipLeaf(progress: number, stackOffsetZ: number) {
-    // Smooth S-curve with snappy launch & soft paper settle
-    const eased = progress < 0.5
-      ? 4 * progress * progress * progress
-      : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+    const eased =
+      progress < 0.5
+        ? 4 * progress * progress * progress
+        : 1 - Math.pow(-2 * progress + 2, 3) / 2;
 
-    const angle = eased * Math.PI; // 0 = flat right, PI = flat left
-    // Outer edge trails behind spine pull direction for natural paper drag
-    const curlAmp = -this.flipDir * Math.sin(eased * Math.PI) * 0.26;
+    const angle = eased * Math.PI;
+    const wave = Math.sin(eased * Math.PI);
+    const curlAmp = -this.flipDir * wave * 0.30;
 
-    const deform = (geo: THREE.PlaneGeometry, baseX: Float32Array, zBias: number) => {
+    const deform = (
+      geo: THREE.PlaneGeometry,
+      baseX: Float32Array,
+      baseY: Float32Array,
+      zBias: number
+    ) => {
       const pos = geo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < pos.count; i++) {
         const bx = baseX[i];
-        const u = bx / PAGE_W; // 0 at spine, 1 at outer edge
-        // Hinged arc around spine + natural trailing curl + gentle normal separation (zero Z-fighting!)
-        const theta = angle + curlAmp * u;
+        const by = baseY[i];
+        const u = bx / PAGE_W;
+        const v = by / (PAGE_H / 2); // -1 bottom, +1 top
+        // Bottom corner peels gently ahead of top corner like a real hand turning a page!
+        const cornerLead = this.flipDir * wave * (1 - v) * 0.08 * u;
+        const theta = angle + curlAmp * u + cornerLead;
         const nx = Math.cos(theta) * bx - Math.sin(theta) * zBias;
-        const nz = Math.sin(theta) * bx + Math.cos(theta) * zBias + stackOffsetZ + Math.sin(u * Math.PI) * 0.015;
+        const nz =
+          Math.sin(theta) * bx +
+          Math.cos(theta) * zBias +
+          stackOffsetZ +
+          Math.sin(u * Math.PI) * 0.020;
         pos.setX(i, nx);
         pos.setZ(i, nz);
       }
@@ -647,8 +828,31 @@ export class Book3D {
       geo.computeVertexNormals();
     };
 
-    deform(this.flipFrontGeo, this.flipFrontBaseX, 0.0025);
-    deform(this.flipBackGeo, this.flipBackBaseX, -0.0025);
+    deform(this.flipFrontGeo, this.flipFrontBaseX, this.flipFrontBaseY, 0.0025);
+    deform(this.flipBackGeo, this.flipBackBaseX, this.flipBackBaseY, -0.0025);
+  }
+
+  private computeTarget(camera: THREE.PerspectiveCamera, vw: number, vh: number) {
+    const isWard = this.isOpen && this.pendingChapter === 'wardrobe';
+    const focalPx = (vh / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+    const baseZ = isWard ? -1.70 : -1.48;
+    const baseW = (SPREAD_W / Math.abs(baseZ)) * focalPx;
+    const baseH = (SPREAD_H / Math.abs(baseZ)) * focalPx;
+    const maxWFrac = isWard ? 0.56 : 0.80;
+    const fitScale = Math.min(
+      1.10,
+      Math.max(0.68, Math.min((vw * maxWFrac) / Math.max(1, baseW), (vh * 0.70) / Math.max(1, baseH)))
+    );
+    return {
+      isWard,
+      focalPx,
+      tgtX: isWard ? -0.35 : 0.0,
+      tgtY: this.isOpen ? 0.015 : -1.55,
+      tgtZ: this.isOpen ? baseZ : -1.42,
+      tgtRotY: isWard ? 0.14 : 0.0,
+      tgtRotX: this.isOpen ? 0.0 : 0.62,
+      tgtScale: this.isOpen ? fitScale : 0.88,
+    };
   }
 
   snapToTarget(camera: THREE.PerspectiveCamera, vw: number, vh: number): BookFrameInfo {
@@ -658,47 +862,25 @@ export class Book3D {
     this.settleFade = 1;
     this.activeChapter = this.pendingChapter;
     if (this.isOpen) this.applyRestChapter(this.activeChapter);
-    const isWard = this.isOpen && this.pendingChapter === 'wardrobe';
-    const focalPx = (vh / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-    const baseZ = isWard ? -1.72 : -1.48;
-    const baseW = (SPREAD_W / Math.abs(baseZ)) * focalPx;
-    const fitScale = Math.min(1.08, Math.max(0.72, ((isWard ? 0.56 : 0.78) * vw) / Math.max(1, baseW)));
-    this.curX = isWard ? -0.35 : 0.0;
-    this.curY = this.isOpen ? 0.015 : -1.55;
-    this.curZ = this.isOpen ? baseZ : -1.42;
-    this.curRotY = isWard ? 0.14 : 0.0;
-    this.curRotX = this.isOpen ? -0.025 : 0.62;
-    this.curScale = this.isOpen ? fitScale : 0.88;
+    const { tgtX, tgtY, tgtZ, tgtRotY, tgtRotX, tgtScale } = this.computeTarget(camera, vw, vh);
+    this.curX = tgtX;
+    this.curY = tgtY;
+    this.curZ = tgtZ;
+    this.curRotY = tgtRotY;
+    this.curRotX = tgtRotX;
+    this.curScale = tgtScale;
     return this.update(0.016, camera, vw, vh);
   }
 
   update(dt: number, camera: THREE.PerspectiveCamera, vw: number, vh: number): BookFrameInfo {
+    this.clockT += dt;
     const kOpen = 1 - Math.exp(-7.5 * dt);
     const kMove = 1 - Math.exp(-6.2 * dt);
 
     const tgtOpen = this.isOpen ? 1 : 0;
     this.openAmt += (tgtOpen - this.openAmt) * kOpen;
 
-    // Fit cleanly on narrow or wide screens; on Wardrobe slide book left so Steve stands unobstructed on right!
-    const isWard = this.isOpen && this.pendingChapter === 'wardrobe';
-    const focalPx = (vh / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-    const baseZ = isWard ? -1.72 : -1.48;
-    const baseW = (SPREAD_W / Math.abs(baseZ)) * focalPx;
-    const baseH = (SPREAD_H / Math.abs(baseZ)) * focalPx;
-    // Clamp by both viewport width AND height (clearing TopNav 44px + Dock 54px + leather cover lip!)
-    const maxWFrac = isWard ? 0.56 : 0.82;
-    const fitScale = Math.min(
-      1.10,
-      Math.max(0.68, Math.min((vw * maxWFrac) / Math.max(1, baseW), (vh * 0.70) / Math.max(1, baseH)))
-    );
-
-    const tgtX = isWard ? -0.35 : 0.0;
-    const tgtY = this.isOpen ? 0.015 : -1.55;
-    const tgtZ = this.isOpen ? baseZ : -1.42;
-    const tgtRotY = isWard ? 0.14 : 0.0;
-    const tgtRotX = this.isOpen ? -0.025 : 0.62;
-    const tgtScale = this.isOpen ? fitScale : 0.88;
-
+    const { focalPx, tgtX, tgtY, tgtZ, tgtRotY, tgtRotX, tgtScale } = this.computeTarget(camera, vw, vh);
     this.curX += (tgtX - this.curX) * kMove;
     this.curY += (tgtY - this.curY) * kMove;
     this.curZ += (tgtZ - this.curZ) * kMove;
@@ -708,26 +890,30 @@ export class Book3D {
 
     this.group.visible = this.openAmt > 0.015;
     if (!this.group.visible) {
-      return { leftPx: vw / 2, topPx: vh / 2, widthPx: 0, heightPx: 0, rotYDeg: 0, opacity: 0, interactive: false, perspPx: 900 };
+      return { leftPx: vw / 2, topPx: vh / 2, widthPx: 0, heightPx: 0, rotYDeg: 0, opacity: 0, interactive: false, perspPx: focalPx };
     }
 
-    // Place book directly in camera space (tracks camera smoothly with zero lag & zero drift)
+    // Place book directly in camera space (zero mouse drift, crisp alignment)
     this.group.position.set(this.curX, this.curY, this.curZ).applyQuaternion(camera.quaternion).add(camera.position);
     this.group.quaternion.copy(camera.quaternion);
     this.group.rotateY(this.curRotY);
     this.group.rotateX(this.curRotX);
     this.group.scale.setScalar(this.curScale);
 
-    // Swing covers open smoothly when lifting from Home
-    const closedAngle = (1 - this.openAmt) * (Math.PI * 0.46);
+    // Subtle open-V resting book angle (0.045 rad ~2.6°) so physical depth pops while ink stays sharp!
+    const restWing = 0.045;
+    const closedAngle = (1 - this.openAmt) * (Math.PI * 0.46) + this.openAmt * restWing;
     this.leftWing.rotation.y = closedAngle;
     this.rightWing.rotation.y = -closedAngle;
 
-    // Dynamic page-stack thickness reflecting active chapter position
+    // Gentle living sway on the hanging crimson silk bookmark tail
+    this.tailRibbon.rotation.z = Math.sin(this.clockT * 1.45) * 0.055;
+
+    // Dynamic page-stack thickness reflecting chapter position
     const chIdx = CHAPTER_ORDER.indexOf(this.pendingChapter);
     const ratio = chIdx / Math.max(1, CHAPTER_ORDER.length - 1);
-    const lThick = 0.014 + ratio * (MAX_STACK_T - 0.014);
-    const rThick = 0.014 + (1 - ratio) * (MAX_STACK_T - 0.014);
+    const lThick = 0.016 + ratio * (MAX_STACK_T - 0.016);
+    const rThick = 0.016 + (1 - ratio) * (MAX_STACK_T - 0.016);
     this.leftStack.scale.z = lThick;
     this.leftStack.position.set(-PAGE_W / 2, 0, lThick / 2);
     this.rightStack.scale.z = rThick;
@@ -735,9 +921,9 @@ export class Book3D {
     this.leftPage.position.z = lThick + 0.002;
     this.rightPage.position.z = rThick + 0.002;
 
-    // Pull active chapter's cloth bookmark ribbon slightly higher!
+    // Pull active chapter's swallowtail bookmark ribbon higher!
     for (let i = 0; i < this.ribbonMeshes.length; i++) {
-      const targetRibY = PAGE_H / 2 + (i === chIdx ? 0.056 : 0.028);
+      const targetRibY = PAGE_H / 2 - (i === chIdx ? -0.008 : 0.022);
       this.ribbonMeshes[i].position.y += (targetRibY - this.ribbonMeshes[i].position.y) * Math.min(1, 10 * dt);
     }
 
@@ -751,35 +937,24 @@ export class Book3D {
         this.applyRestChapter(this.activeChapter);
       } else {
         const progress = this.flipDir === 1 ? this.flipT : 1 - this.flipT;
-        this.deformFlipLeaf(progress, Math.max(lThick, rThick) + 0.005);
+        this.deformFlipLeaf(progress, Math.max(lThick, rThick) + 0.006);
       }
     } else {
       this.settleFade += (1 - this.settleFade) * Math.min(1, 10 * dt);
     }
 
-    // Project exact open spread bounds to screen pixels so ink-on-parchment HTML aligns corner-to-corner!
+    // Project exact open spread bounds to screen pixels so ink HTML aligns corner-to-corner!
     this.group.updateMatrixWorld(true);
-    const pageZ = Math.max(lThick, rThick) + 0.012;
+    const pageZ = Math.max(lThick, rThick) + 0.016;
     this.tmpCamInv.copy(camera.quaternion).invert();
+    this.tmpC.set(0, 0, pageZ).applyMatrix4(this.group.matrixWorld).sub(camera.position).applyQuaternion(this.tmpCamInv);
 
-    const toScreen = (lx: number, ly: number, lz: number, out: THREE.Vector3) => {
-      out.set(lx, ly, lz).applyMatrix4(this.group.matrixWorld).sub(camera.position).applyQuaternion(this.tmpCamInv);
-      return out;
-    };
-
-    toScreen(0, 0, pageZ, this.tmpC);
     const zC = Math.max(0.2, -this.tmpC.z);
     const cx = vw / 2 + (this.tmpC.x / zC) * focalPx;
     const cy = vh / 2 - (this.tmpC.y / zC) * focalPx;
 
-    toScreen(-PAGE_W, PAGE_H / 2, pageZ, this.tmpTL);
-    toScreen(PAGE_W, PAGE_H / 2, pageZ, this.tmpTR);
-    toScreen(-PAGE_W, -PAGE_H / 2, pageZ, this.tmpBL);
-
-    const wWorld = SPREAD_W * this.curScale;
-    const hWorld = SPREAD_H * this.curScale;
-    const widthPx = (wWorld / zC) * focalPx;
-    const heightPx = (hWorld / zC) * focalPx;
+    const widthPx = (SPREAD_W * this.curScale / zC) * focalPx;
+    const heightPx = (SPREAD_H * this.curScale / zC) * focalPx;
 
     const settledOpacity = this.isOpen && !this.flipping
       ? Math.max(0, Math.min(1, (this.openAmt - 0.55) / 0.42)) * this.settleFade

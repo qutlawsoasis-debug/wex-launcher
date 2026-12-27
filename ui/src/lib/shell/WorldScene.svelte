@@ -621,7 +621,7 @@
 
     // Separate depth-cleared pass for the 3D leather book: zero tree/wall clipping, zero bloom halo over ink!
     const bookScene = new THREE.Scene();
-    const book = new Book3D();
+    const book = new Book3D(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
     bookScene.add(book.group);
     const bookPass = new RenderPass(bookScene, camera);
     bookPass.clear = false;

@@ -1,73 +1,77 @@
 /*
- * Ink-on-parchment overlay mapped corner-to-corner onto the physical 3D Minecraft
+ * Manuscript ink-on-parchment overlay mapped onto the physical 3D Minecraft
  * leather tome rendered by Three.js (Book3D.ts).
  *
- * Design resolution: 760 x 478 (aspect 1.5899, exact match to SPREAD_W / SPREAD_H = 1.24 / 0.78).
- * Spine crease sits cleanly at x = 380px. Both page columns clear the painted
- * ink frame margins and spine shadow completely:
- *   padding: 28px 34px 30px; grid-template-columns: 1fr 1fr; column-gap: 48px;
- *   -> left page: 34..356 (322px wide), crease gutter: 356..404, right page: 404..726 (322px wide)
+ * Supersampled design coordinate space: 1040 x 654 (exact 1.590 aspect matching
+ * SPREAD_W / SPREAD_H = 1.24 / 0.78). Zero will-change bitmap upscaling, zero
+ * opaque web boxes, zero glossy SaaS buttons, zero iOS toggle pills.
  *
- * Zero opaque dark panels, zero backdrop-filter blur. Every shared Wex token is
- * remapped to dark sepia-iron ink so every subtab (Mods, Worlds, Rooms, Servers,
- * Settings, Wardrobe, etc.) reads natively as ink written on aged parchment.
+ * Typography uses classic Cyrillic book serifs ('Georgia', 'Cambria', 'Palatino
+ * Linotype', 'Times New Roman', serif) so every heading, index line, input,
+ * checkmark, and wax-seal stamp belongs natively to the parchment page.
+ *
+ * Spine crease sits cleanly at x = 520px:
+ *   padding: 40px 54px 48px; grid-template-columns: 1fr 1fr; column-gap: 78px;
+ *   -> left page: 54..481 (427px wide), gutter: 481..559 (78px), right page: 559..986 (427px)
  */
 
 .book-overlay {
   position: fixed;
   left: 0;
   top: 0;
-  width: 760px;
-  height: 478px;
+  width: 1040px;
+  height: 654px;
   z-index: 25;
   transform-origin: center center;
   opacity: 0;
   pointer-events: none;
   background: transparent;
   overflow: hidden;
-  transition: opacity 140ms ease;
-  will-change: transform, opacity;
+  transition: opacity 150ms ease;
 
-  /* Remap Wex design tokens to crisp dark sepia-iron ink on warm parchment! */
-  --label: #26180d;
-  --label-2: #594029;
-  --label-3: #7d6044;
-  --fill: rgba(74, 48, 24, 0.14);
-  --fill-2: rgba(74, 48, 24, 0.085);
-  --fill-3: rgba(74, 48, 24, 0.05);
-  --separator: rgba(74, 48, 24, 0.22);
+  /* Literary serif manuscript ink tokens (zero dark-UI leaks across all subtabs!) */
+  --font: Georgia, Cambria, 'Palatino Linotype', 'Times New Roman', serif;
+  --label: #231409;
+  --label-2: #573b22;
+  --label-3: #7c5938;
+  --fill: rgba(78, 48, 22, 0.12);
+  --fill-2: rgba(78, 48, 22, 0.06);
+  --fill-3: transparent;
+  --separator: rgba(78, 48, 22, 0.24);
   --card: transparent;
-  --card-hover: rgba(74, 48, 24, 0.05);
-  --edge: rgba(74, 48, 24, 0.24);
-  --edge-hi: rgba(74, 48, 24, 0.42);
-  --blue: #3c7a26;
-  --blue-hi: #4a9230;
-  --blue-text: #2e5f1c;
-  --blue-ink: #f7f3ea;
-  --blue-tint: rgba(143, 98, 36, 0.16);
-  --green: #3c7a26;
-  --red: #9c2b23;
-  --orange: #b06e1c;
-  --cover-ink: #f7f3ea;
+  --card-hover: rgba(112, 72, 32, 0.06);
+  --edge: rgba(78, 48, 22, 0.26);
+  --edge-hi: rgba(78, 48, 22, 0.48);
+  --blue: #8b261e;
+  --blue-hi: #a43026;
+  --blue-text: #7e221b;
+  --blue-ink: #faf2e2;
+  --blue-tint: rgba(139, 38, 30, 0.12);
+  --green: #2c6821;
+  --red: #8e2119;
+  --orange: #9c5b15;
+  --cover-ink: #faf2e2;
 
-  --av-1: #5a3c24;
-  --av-2: #3c6b2d;
-  --av-3: #2e5878;
-  --av-4: #8b332c;
-  --av-5: #7d5928;
+  --av-1: #5c3c22;
+  --av-2: #315e24;
+  --av-3: #2a4f6d;
+  --av-4: #7e2822;
+  --av-5: #745120;
 
+  font-family: Georgia, Cambria, 'Palatino Linotype', 'Times New Roman', serif;
   color: var(--label);
-  font-size: 13px;
-  line-height: 1.38;
+  font-size: 16.5px;
+  line-height: 1.42;
+  -webkit-font-smoothing: antialiased;
 }
 
 .book-spread {
   width: 100%;
   height: 100%;
-  padding: 26px 34px 30px;
+  padding: 40px 54px 48px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  column-gap: 48px;
+  column-gap: 78px;
   align-items: stretch;
   overflow: hidden;
 }
@@ -80,56 +84,151 @@
   overflow-x: hidden;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding-right: 4px;
+  gap: 14px;
+  padding-right: 6px;
   scrollbar-width: thin;
-  scrollbar-color: rgba(92, 62, 34, 0.34) transparent;
+  scrollbar-color: rgba(94, 60, 28, 0.28) transparent;
 }
 
 .book-col::-webkit-scrollbar {
-  width: 6px;
+  width: 5px;
 }
 .book-col::-webkit-scrollbar-thumb {
-  background-color: rgba(92, 62, 34, 0.30);
+  background-color: rgba(94, 60, 28, 0.28);
   border-radius: 3px;
   border: 0;
 }
 
-/* Chapter eyebrow & inked serif-feel title */
+/* Chapter eyebrow & classic illuminated book title */
 .book-eyebrow {
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 700;
+  font-style: italic;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #7c5b3b;
+  color: #7d4f24;
   line-height: 1;
 }
 
 .book-overlay h1 {
   margin: 0;
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   line-height: 1.06;
-  color: #24160b;
+  color: #211207;
 }
 
 .book-sub {
-  margin: 2px 0 0;
-  font-size: 12px;
-  color: #5c422a;
-  line-height: 1.35;
+  margin: 4px 0 0;
+  font-size: 15.5px;
+  font-style: italic;
+  color: #5d4026;
+  line-height: 1.38;
 }
 
+/* Delicate hand-drawn diamond flourish rule */
 .book-rule {
+  position: relative;
   height: 1px;
-  background: rgba(74, 48, 24, 0.22);
+  background: linear-gradient(90deg, rgba(78, 48, 22, 0.08), rgba(78, 48, 22, 0.36) 22%, rgba(78, 48, 22, 0.36) 78%, rgba(78, 48, 22, 0.08));
   border: 0;
-  margin: 2px 0;
+  margin: 4px 0;
   flex: none;
 }
 
-/* Strip nested card/box chrome inside the open pages — crisp ink hairline lists! */
+/* Section title inked at the top of the right page */
+.book-sec-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: #6b4320;
+  padding-bottom: 8px;
+  border-bottom: 1.5px solid rgba(78, 48, 22, 0.28);
+}
+
+/* ---- Book Table of Contents (replaces boxed chip/pill tabs!) ---- */
+.book-toc {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.book-toc button,
+.book-toc a {
+  display: grid;
+  grid-template-columns: 32px auto 1fr auto;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 4px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px dotted rgba(78, 48, 22, 0.14);
+  font: inherit;
+  font-size: 17px;
+  color: #4f341b;
+  text-align: left;
+  cursor: pointer;
+  transition: color 140ms ease, transform 140ms ease;
+}
+
+.book-toc button:last-child,
+.book-toc a:last-child {
+  border-bottom: 0;
+}
+
+.book-toc .num {
+  font-size: 13.5px;
+  font-style: italic;
+  font-weight: 700;
+  color: #845e36;
+}
+
+.book-toc .dots {
+  border-bottom: 1px dotted rgba(78, 48, 22, 0.28);
+  height: 1px;
+  transform: translateY(-4px);
+}
+
+.book-toc .mark {
+  font-size: 14px;
+  color: transparent;
+  transition: color 140ms ease, transform 140ms ease;
+}
+
+.book-toc button:hover,
+.book-toc a:hover {
+  color: #211207;
+  transform: translateX(3px);
+}
+
+.book-toc button:hover .mark,
+.book-toc a:hover .mark {
+  color: rgba(142, 38, 31, 0.55);
+}
+
+.book-toc button[aria-selected='true'],
+.book-toc a[aria-current='true'] {
+  color: #7c1f18;
+  font-weight: 700;
+  border-bottom-color: rgba(142, 38, 31, 0.35);
+}
+
+.book-toc button[aria-selected='true'] .num,
+.book-toc a[aria-current='true'] .num {
+  color: #7c1f18;
+}
+
+.book-toc button[aria-selected='true'] .mark,
+.book-toc a[aria-current='true'] .mark {
+  color: #8b261e;
+}
+
+/* ---- Strip ALL nested card/box UI containers ---- */
 .book-overlay .panel,
 .book-overlay .form,
 .book-overlay .tile,
@@ -149,17 +248,18 @@
   padding: 0 !important;
 }
 
+/* Fine dashed ledger rules between rows */
 .book-overlay .lrow,
 .book-overlay .prow,
 .book-overlay .frow,
 .book-overlay .srow {
   background: transparent !important;
   box-shadow: none !important;
-  border-bottom: 1px solid rgba(74, 48, 24, 0.18);
+  border-bottom: 1px dotted rgba(78, 48, 22, 0.30);
   border-radius: 0 !important;
-  min-height: 46px;
-  padding: 7px 2px;
-  gap: 6px 10px;
+  min-height: 56px;
+  padding: 10px 2px;
+  gap: 8px 14px;
   transition: background-color 140ms ease;
 }
 
@@ -167,7 +267,7 @@
 .book-overlay .prow:hover,
 .book-overlay .frow:hover,
 .book-overlay .srow:hover {
-  background: rgba(112, 76, 36, 0.08) !important;
+  background: rgba(112, 72, 32, 0.055) !important;
 }
 
 .book-overlay .lrow:last-child,
@@ -181,8 +281,8 @@
 .book-overlay .prow b,
 .book-overlay .frow .l,
 .book-overlay .srow .l {
-  color: #24160b;
-  font-size: 12.5px;
+  color: #211207;
+  font-size: 16.5px;
   font-weight: 700;
 }
 
@@ -190,8 +290,9 @@
 .book-overlay .prow > div > span,
 .book-overlay .frow .d,
 .book-overlay .srow .d {
-  color: #5c422a;
-  font-size: 11px;
+  color: #5c4026;
+  font-size: 14px;
+  font-style: italic;
 }
 
 .book-overlay .h-row {
@@ -199,290 +300,312 @@
 }
 .book-overlay .h-row h2,
 .book-overlay .sgroup h2 {
-  font-size: 12px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #5e4226;
-  margin: 0 0 6px;
-}
-
-/* Inked chip tabs (wrapped cleanly, zero horizontal clipping!) */
-.book-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.book-chips button,
-.book-chips a {
-  flex: none;
-  height: 26px;
-  padding: 0 9px;
-  display: inline-flex;
-  align-items: center;
-  border-radius: 3px;
-  background: rgba(108, 72, 34, 0.07);
-  border: 1px solid rgba(74, 48, 24, 0.22);
-  color: #4b341e;
-  font: inherit;
-  font-size: 11.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
-}
-
-.book-chips button:hover,
-.book-chips a:hover {
-  background: rgba(138, 92, 38, 0.16);
-  border-color: rgba(74, 48, 24, 0.42);
-  color: #24160b;
-}
-
-.book-chips button[aria-selected='true'],
-.book-chips a[aria-current='true'] {
-  background: rgba(176, 114, 34, 0.24);
-  border-color: #7c4d14;
-  color: #24160b;
+  font-size: 15.5px;
   font-weight: 700;
-  box-shadow: inset 0 -2px 0 #7c4d14;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #6b4320;
+  margin: 0 0 8px;
 }
 
-/* Inked secondary buttons */
+/* ---- Secondary actions: pure underlined manuscript ink links (NO button boxes!) ---- */
 .book-overlay .btn,
 .book-overlay .mini {
-  background: rgba(108, 72, 34, 0.10);
-  box-shadow: inset 0 -1px 0 rgba(74, 48, 24, 0.25);
-  border: 1px solid rgba(74, 48, 24, 0.30);
-  color: #2a1b0e;
-  border-radius: 4px;
-  height: 30px;
-  padding: 0 11px;
-  font-size: 12px;
-  font-weight: 600;
-  transition: transform 110ms ease, background-color 110ms ease;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  border-bottom: 1.5px solid rgba(78, 48, 22, 0.48) !important;
+  border-radius: 0 !important;
+  color: #2c190a !important;
+  height: auto !important;
+  min-height: 28px;
+  padding: 2px 4px !important;
+  font-family: Georgia, Cambria, 'Palatino Linotype', serif;
+  font-size: 15.5px;
+  font-weight: 700;
+  font-style: italic;
+  transition: color 120ms ease, border-color 120ms ease, transform 120ms ease;
 }
 
 .book-overlay .btn.big {
-  height: 36px;
-  padding: 0 18px;
-  font-size: 13px;
+  font-size: 18px;
+  padding: 4px 8px !important;
 }
 
 .book-overlay .mini {
-  height: 26px;
-  padding: 0 9px;
-  font-size: 11px;
+  font-size: 14.5px;
 }
 
 .book-overlay .btn:hover:not(:disabled),
 .book-overlay .mini:hover:not(:disabled) {
-  background: rgba(124, 82, 36, 0.20);
+  color: #7c1f18 !important;
+  border-bottom-color: #7c1f18 !important;
+  transform: translateY(-1px);
 }
 
 .book-overlay .btn:active:not(:disabled),
 .book-overlay .mini:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: translateY(0);
 }
 
 .book-overlay .btn.danger,
 .book-overlay .mini.danger {
-  color: #96261e;
-  border-color: rgba(150, 38, 30, 0.38);
+  color: #8e2119 !important;
+  border-bottom-color: rgba(142, 33, 25, 0.55) !important;
 }
 
-/* Iconic emerald wax-seal primary CTA */
+/* ---- Primary action: matte crimson sealing-wax / double-ruled manuscript stamp! ---- */
 .book-overlay .btn.blue,
 .book-overlay .mini.blue {
-  background: #3c7a26;
-  border: 1px solid #214714;
-  color: #f7f4ec;
+  background: #7f241c !important;
+  border: 1.5px solid #4d130e !important;
+  border-radius: 3px !important;
+  color: #faf0dc !important;
+  font-style: normal;
   font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 13.5px;
+  padding: 9px 20px !important;
+  min-height: 36px;
   box-shadow:
-    inset 0 1px 0 rgba(168, 236, 134, 0.42),
-    0 2px 0 #1f4b13;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+    inset 0 0 0 3px #7f241c,
+    inset 0 0 0 4px rgba(248, 232, 200, 0.52),
+    0 2px 5px rgba(58, 20, 12, 0.28) !important;
+  text-shadow: 0 1px 0 rgba(36, 8, 5, 0.45);
+}
+
+.book-overlay .btn.blue.big {
+  padding: 12px 28px !important;
+  font-size: 15px;
+  min-height: 44px;
+}
+
+.book-overlay .mini.blue {
+  padding: 6px 14px !important;
+  min-height: 30px;
+  font-size: 12px;
+  box-shadow:
+    inset 0 0 0 2px #7f241c,
+    inset 0 0 0 3px rgba(248, 232, 200, 0.46),
+    0 1px 3px rgba(58, 20, 12, 0.22) !important;
 }
 
 .book-overlay .btn.blue:hover:not(:disabled),
 .book-overlay .mini.blue:hover:not(:disabled) {
-  background: #48922f;
+  background: #962c22 !important;
+  color: #fff6e5 !important;
+  transform: translateY(-1px);
 }
 
 .book-overlay .btn.blue:active:not(:disabled),
 .book-overlay .mini.blue:active:not(:disabled) {
   transform: translateY(1px);
-  box-shadow: inset 0 1px 0 rgba(168, 236, 134, 0.28);
+  box-shadow: none !important;
 }
 
-/* Ink-ruled text inputs & search */
+/* ---- Inputs & Search: pure transparent ruled ink writing lines (NO boxed HTML input!) ---- */
 .book-overlay .search,
 .book-overlay .field {
-  background: rgba(255, 248, 232, 0.36) !important;
-  box-shadow: inset 0 -1px 0 rgba(74, 48, 24, 0.35) !important;
-  border: 1px solid rgba(74, 48, 24, 0.24) !important;
-  border-radius: 3px !important;
-  color: #24160b !important;
-  height: 32px !important;
-  padding: 0 9px !important;
-  font-size: 12px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  border-bottom: 1.5px solid rgba(78, 48, 22, 0.42) !important;
+  border-radius: 0 !important;
+  color: #211207 !important;
+  height: 38px !important;
+  padding: 4px 2px !important;
+  font-family: Georgia, Cambria, 'Palatino Linotype', serif;
+  font-size: 16px !important;
+  font-style: italic;
 }
 
 .book-overlay .search {
   flex: 1 1 100%;
-  min-height: 32px;
+  min-height: 38px;
+  color: #6b4524 !important;
 }
 
 .book-overlay .search input::placeholder,
 .book-overlay .field::placeholder {
-  color: rgba(92, 62, 34, 0.56);
+  color: rgba(94, 62, 34, 0.56);
+  font-style: italic;
 }
 
 .book-overlay .search:focus-within,
 .book-overlay .field:focus {
-  border-color: #3c7a26 !important;
-  box-shadow: inset 0 -2px 0 #3c7a26 !important;
+  border-bottom-color: #7f241c !important;
+  border-bottom-width: 2px !important;
 }
 
 .book-overlay select {
-  background: rgba(255, 248, 232, 0.42);
-  border: 1px solid rgba(74, 48, 24, 0.30);
-  color: #24160b;
-  height: 30px;
-  font-size: 12px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1.5px solid rgba(78, 48, 22, 0.42);
+  border-radius: 0;
+  color: #211207;
+  height: 36px;
+  font-size: 15.5px;
+  font-style: italic;
 }
 
 .book-overlay .tools {
-  gap: 6px;
-  margin-bottom: 8px;
+  gap: 12px 18px;
+  margin-bottom: 12px;
+  align-items: baseline;
 }
 
-/* Segmented controls & toggles in sepia/emerald ink */
+/* ---- Segmented choices: inline serif text with subtle crimson underline (NO pill boxes!) ---- */
 .book-overlay .seg {
-  background: rgba(92, 62, 34, 0.10);
-  border: 1px solid rgba(74, 48, 24, 0.22);
-  border-radius: 4px;
-}
-
-.book-overlay .seg button {
-  height: 26px;
-  padding: 0 9px;
-  font-size: 11.5px;
-  color: #5c422a;
-}
-
-.book-overlay .seg button[aria-pressed='true'] {
-  color: #24160b;
-  font-weight: 700;
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  gap: 12px;
 }
 
 .book-overlay .seg > .ind {
-  background: rgba(176, 114, 34, 0.26);
-  box-shadow: inset 0 0 0 1px rgba(124, 77, 20, 0.38);
-  border-radius: 3px;
+  display: none !important;
 }
 
+.book-overlay .seg button {
+  height: auto;
+  padding: 2px 1px;
+  font-size: 15.5px;
+  font-style: italic;
+  color: #6e4e2e;
+  border-bottom: 1.5px solid transparent;
+  border-radius: 0;
+}
+
+.book-overlay .seg button:hover {
+  color: #211207;
+}
+
+.book-overlay .seg button[aria-pressed='true'] {
+  color: #7c1f18;
+  font-weight: 700;
+  font-style: normal;
+  border-bottom-color: #7c1f18;
+}
+
+/* ---- Toggles: hand-drawn ink checkboxes [ ] / [✓] instead of iOS pill switches! ---- */
 .book-overlay .switch {
-  background: rgba(92, 62, 34, 0.20);
-  box-shadow: inset 0 0 0 1px rgba(74, 48, 24, 0.28);
+  width: 24px !important;
+  height: 24px !important;
+  border-radius: 2px !important;
+  background: transparent !important;
+  border: 1.8px solid #59381d !important;
+  box-shadow: none !important;
+  display: grid;
+  place-items: center;
+  flex: none;
 }
 
 .book-overlay .switch::after {
-  background: #f8f1e2;
-  box-shadow: 0 1px 2px rgba(42, 26, 14, 0.45);
+  content: '';
+  position: static !important;
+  transform: none !important;
+  width: 12px !important;
+  height: 12px !important;
+  border-radius: 1px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transition: background-color 120ms ease, transform 120ms ease;
 }
 
 .book-overlay .switch[aria-checked='true'] {
-  background: #3c7a26;
-  box-shadow: inset 0 0 0 1px #214714;
+  border-color: #2c6821 !important;
+  background: rgba(44, 104, 33, 0.14) !important;
 }
 
 .book-overlay .switch[aria-checked='true']::after {
-  background: #f7f4ec;
+  content: '✓';
+  width: auto !important;
+  height: auto !important;
+  color: #24571a;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1;
+  background: transparent !important;
 }
 
-/* Tabs underline on Wardrobe */
-.book-overlay .tabs {
-  margin-top: 0;
-  gap: 14px;
-  box-shadow: inset 0 -1px 0 rgba(74, 48, 24, 0.22);
-}
-
-.book-overlay .tabs button {
-  height: 32px;
-  padding: 0 2px;
-  font-size: 12.5px;
-  color: #6b4e32;
-}
-
-.book-overlay .tabs button:hover,
-.book-overlay .tabs button[aria-selected='true'] {
-  color: #24160b;
-}
-
-.book-overlay .tabs > .ind {
-  background: #8f4e16 !important;
-  height: 2px;
-  border-radius: 1px;
-}
-
+/* ---- Presets & Theme cards: ink-ruled editorial choices (NO rounded UI tiles!) ---- */
 .book-overlay .preset,
 .book-overlay .theme-card {
-  background: rgba(108, 72, 34, 0.07) !important;
-  box-shadow: inset 0 0 0 1px rgba(74, 48, 24, 0.22) !important;
-  border-radius: 4px !important;
-  padding: 10px !important;
-  color: #24160b;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 1px dashed rgba(78, 48, 22, 0.28) !important;
+  border-radius: 2px !important;
+  padding: 12px !important;
+  color: #211207;
+}
+
+.book-overlay .preset:hover,
+.book-overlay .theme-card:hover {
+  background: rgba(112, 72, 32, 0.05) !important;
 }
 
 .book-overlay .preset[aria-checked='true'],
 .book-overlay .theme-card[aria-checked='true'] {
-  background: rgba(176, 114, 34, 0.22) !important;
-  box-shadow: inset 0 0 0 1.5px #7c4d14 !important;
+  border: 1.5px solid #7f241c !important;
+  background: rgba(127, 36, 28, 0.07) !important;
 }
 
 .book-overlay .empty {
-  padding: 8px 0;
-  color: #5c422a;
-  font-size: 12px;
+  padding: 10px 0;
+  color: #5c4026;
+  font-size: 15.5px;
+  font-style: italic;
 }
 
 .book-overlay .empty b {
-  color: #24160b;
+  color: #211207;
+  font-style: normal;
 }
 
 .book-overlay .hint {
-  color: #6b4e32;
-  font-size: 11px;
+  color: #6b4c2e;
+  font-size: 14px;
+  font-style: italic;
 }
 
 .book-overlay .tag {
-  background: rgba(108, 72, 34, 0.14);
-  color: #4a311a;
-  border: 1px solid rgba(74, 48, 24, 0.18);
-  padding: 2px 6px;
-  font-size: 10.5px;
+  background: transparent;
+  color: #6d4722;
+  border: 1px solid rgba(78, 48, 22, 0.30);
+  border-radius: 2px;
+  padding: 2px 7px;
+  font-size: 12.5px;
+  font-style: italic;
 }
 
 .book-overlay .keys kbd {
-  background: rgba(255, 248, 232, 0.55);
-  border: 1px solid rgba(74, 48, 24, 0.30);
-  box-shadow: inset 0 -1px 0 rgba(74, 48, 24, 0.25);
-  color: #24160b;
-  min-width: 24px;
-  height: 24px;
-  font-size: 11px;
+  background: transparent;
+  border: 1px solid rgba(78, 48, 22, 0.42);
+  border-radius: 2px;
+  box-shadow: none;
+  color: #211207;
+  min-width: 28px;
+  height: 28px;
+  font-family: Georgia, Cambria, serif;
+  font-size: 13.5px;
+  font-weight: 700;
 }
 
 .book-overlay .drop {
-  border-color: rgba(74, 48, 24, 0.35);
-  background: rgba(255, 248, 232, 0.24);
-  color: #24160b;
-  padding: 12px;
+  border: 1.5px dashed rgba(78, 48, 22, 0.38);
+  background: transparent;
+  color: #211207;
+  padding: 14px;
 }
 
 .book-overlay .drop.over {
-  border-color: #3c7a26;
-  background: rgba(60, 122, 38, 0.10);
+  border-color: #7f241c;
+  background: rgba(127, 36, 28, 0.06);
+}
+
+/* Crisp serif scale inside Range sliders & Monograms */
+.book-overlay input[type='range'] {
+  accent-color: #7f241c;
 }

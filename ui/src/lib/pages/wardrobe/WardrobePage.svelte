@@ -432,9 +432,14 @@
         <span class="book-eyebrow">Глава IV</span>
         <h1>{t('shell.nav_wardrobe')}</h1>
 
-        <div class="tabs" role="tablist" aria-label={t('shell.nav_wardrobe')} use:indicator={{ selector: '[aria-selected="true"]', key: tab, kind: 'underline' }}>
-          {#each TABS as [id, label] (id)}
-            <button type="button" role="tab" aria-selected={tab === id} onclick={() => selectTab(id)}>{t(label)}</button>
+        <div class="book-toc" role="tablist" aria-label={t('shell.nav_wardrobe')}>
+          {#each TABS as [id, label], i (id)}
+            <button type="button" role="tab" aria-selected={tab === id} onclick={() => selectTab(id)}>
+              <span class="num">{['I', 'II', 'III'][i]}.</span>
+              <span>{t(label)}</span>
+              <span class="dots" aria-hidden="true"></span>
+              <span class="mark" aria-hidden="true">✦</span>
+            </button>
           {/each}
         </div>
 
@@ -471,7 +476,7 @@
       </div>
 
       <div class="book-col wd-right" role="tabpanel">
-        <h2 class="wd-sec-title">{t(TABS.find(([id]) => id === tab)?.[1] ?? 'wardrobe2.tab_skins')}</h2>
+        <h2 class="book-sec-title">{t(TABS.find(([id]) => id === tab)?.[1] ?? 'wardrobe2.tab_skins')}</h2>
         {#key tab}
         <div class="tab-anim">
         {#if tab === 'skins'}
@@ -1210,62 +1215,57 @@
     animation: tabSlide 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .wd-left {
-    gap: 12px;
-  }
-  .wd-sec-title {
-    margin: 0;
-    font-size: 13px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #6c4d2c;
-    padding-bottom: 6px;
-    border-bottom: 1px solid rgba(74, 48, 24, 0.22);
+    gap: 16px;
   }
   .wd-tools-row {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 14px;
     flex-wrap: wrap;
   }
   .wd-tools {
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 10px;
   }
   .wd-tools .icon-b {
-    width: 30px;
-    height: 30px;
-    border-radius: 4px;
-    border: 1px solid rgba(74, 48, 24, 0.30);
-    background: rgba(108, 72, 34, 0.10);
-    box-shadow: inset 0 -1px 0 rgba(74, 48, 24, 0.22);
-    color: #2a1b0e;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-bottom: 1.5px solid rgba(78, 48, 22, 0.36);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: #3a2311;
     display: grid;
     place-items: center;
     cursor: pointer;
-    transition: background-color 120ms ease, transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+    transition: color 120ms ease, border-color 120ms ease, transform 120ms ease;
   }
   .wd-tools .icon-b:hover {
-    background: rgba(124, 82, 36, 0.20);
+    color: #7c1f18;
+    border-bottom-color: #7c1f18;
+    background: transparent;
+    transform: translateY(-1px);
   }
   .wd-tools .icon-b[aria-pressed='true'] {
-    background: #3c7a26;
-    border-color: #214714;
-    color: #f7f4ec;
+    background: rgba(127, 36, 28, 0.12);
+    border-bottom-color: #7f241c;
+    color: #7f241c;
   }
   .wd-tools .icon-b svg {
-    width: 14px;
-    height: 14px;
+    width: 17px;
+    height: 17px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.9;
-    stroke-linecap: square;
+    stroke-width: 1.8;
+    stroke-linecap: round;
   }
   .wd-worn-name {
-    font-size: 12px;
+    font-size: 15px;
+    font-style: italic;
     font-weight: 700;
-    color: #4a321e;
+    color: #4a2e17;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -1277,68 +1277,71 @@
     flex-direction: row;
     align-items: center;
     justify-content: flex-start !important;
-    gap: 10px;
-    padding: 9px 12px !important;
+    gap: 12px;
+    padding: 10px 16px !important;
     text-align: left;
   }
   .upload-tile b {
     display: block;
-    font-size: 12.5px;
+    font-size: 14px;
     font-weight: 700;
   }
   .upload-tile span:last-child {
-    font-size: 10.5px;
-    opacity: 0.86;
+    font-size: 12px;
+    opacity: 0.88;
+    text-transform: none;
+    letter-spacing: 0;
   }
   .upload-ic {
     width: 26px;
     height: 26px;
-    border-radius: 3px;
-    background: rgba(12, 26, 8, 0.26);
+    background: transparent;
     display: grid;
     place-items: center;
     flex: none;
   }
   .upload-ic svg {
-    width: 15px;
-    height: 15px;
+    width: 18px;
+    height: 18px;
     fill: currentColor;
   }
   .skin-grid-side {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 7px;
+    gap: 14px 12px;
+    margin-top: 6px;
   }
+  /* Pasted-in sketchbook portrait plate — delicate dashed corner frame, zero grey card box! */
   .skin-chip {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 3px;
-    padding: 8px 6px 7px;
-    border-radius: 4px;
-    background: rgba(108, 72, 34, 0.06);
-    border: 1px solid rgba(74, 48, 24, 0.22);
-    color: #24160b;
+    gap: 4px;
+    padding: 12px 8px 10px;
+    border-radius: 1px;
+    background: transparent;
+    border: 1px dashed rgba(78, 48, 22, 0.30);
+    color: #211207;
     cursor: pointer;
     transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
   }
   .skin-chip:hover:not(:disabled) {
-    background: rgba(138, 92, 38, 0.14);
-    transform: translateY(-1px);
+    background: rgba(112, 72, 32, 0.05);
+    border-color: rgba(78, 48, 22, 0.56);
+    transform: translateY(-2px);
   }
   .skin-chip[aria-pressed='true'] {
-    background: rgba(176, 114, 34, 0.22);
-    border-color: #7c4d14;
-    box-shadow: inset 0 -2px 0 #7c4d14;
+    background: rgba(127, 36, 28, 0.07);
+    border: 1.5px solid #7f241c;
   }
   .skin-chip canvas {
-    width: 34px;
-    height: 68px;
+    width: 48px;
+    height: 96px;
     image-rendering: pixelated;
-    filter: drop-shadow(0 4px 8px rgba(42, 24, 10, 0.28));
+    filter: drop-shadow(0 5px 8px rgba(42, 24, 10, 0.24));
   }
   .skin-chip b {
-    font-size: 11px;
+    font-size: 14.5px;
     font-weight: 700;
     max-width: 100%;
     overflow: hidden;
@@ -1346,30 +1349,32 @@
     white-space: nowrap;
   }
   .skin-chip span {
-    font-size: 10px;
-    color: #5c422a;
+    font-size: 12.5px;
+    font-style: italic;
+    color: #5c4026;
   }
   .arm-row {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
-    padding-top: 10px;
-    border-top: 1px solid rgba(74, 48, 24, 0.18);
+    padding-top: 12px;
+    border-top: 1px dotted rgba(78, 48, 22, 0.28);
   }
   .arm-row .l {
-    font-size: 12.5px;
+    font-size: 16px;
     font-weight: 700;
-    color: #24160b;
+    color: #211207;
   }
   .arm-row .d {
-    font-size: 11px;
-    color: #5c422a;
+    font-size: 13.5px;
+    font-style: italic;
+    color: #5c4026;
   }
   .cape-stack {
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 10px;
   }
   .cape-replace {
     width: 100%;
@@ -1379,37 +1384,37 @@
     width: 100%;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 9px 11px;
-    border-radius: 4px;
-    background: rgba(108, 72, 34, 0.06);
-    border: 1px solid rgba(74, 48, 24, 0.22);
-    color: #24160b;
+    gap: 14px;
+    padding: 12px 14px;
+    border-radius: 1px;
+    background: transparent;
+    border: 1px dashed rgba(78, 48, 22, 0.30);
+    color: #211207;
     text-align: left;
     cursor: pointer;
     transition: background-color 120ms ease, border-color 120ms ease;
   }
   .cape-chip:hover {
-    background: rgba(138, 92, 38, 0.14);
+    background: rgba(112, 72, 32, 0.05);
   }
   .cape-chip[aria-pressed='true'] {
-    background: rgba(176, 114, 34, 0.22);
-    border-color: #7c4d14;
-    box-shadow: inset 0 -2px 0 #7c4d14;
+    background: rgba(127, 36, 28, 0.07);
+    border: 1.5px solid #7f241c;
   }
   .cape-chip b {
     display: block;
-    font-size: 12.5px;
+    font-size: 16px;
     font-weight: 700;
   }
   .cape-chip span {
-    font-size: 11px;
-    color: #5c422a;
+    font-size: 13.5px;
+    font-style: italic;
+    color: #5c4026;
   }
   .profile-stack {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 14px;
   }
   .nick-box {
     display: flex;
@@ -1417,42 +1422,44 @@
     gap: 5px;
   }
   .nick-box .l {
-    font-size: 12px;
+    font-size: 15px;
     font-weight: 700;
-    color: #4a321e;
+    color: #4a2e17;
   }
   .nick-box .d {
-    font-size: 11px;
-    color: #5c422a;
+    font-size: 13.5px;
+    font-style: italic;
+    color: #5c4026;
   }
   .ach-toggle {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 10px;
-    border-radius: 4px;
-    background: rgba(108, 72, 34, 0.10);
-    border: 1px solid rgba(74, 48, 24, 0.24);
-    color: #24160b;
-    font-size: 12px;
+    padding: 10px 2px;
+    border: 0;
+    border-bottom: 1.5px dotted rgba(78, 48, 22, 0.34);
+    background: transparent;
+    color: #211207;
+    font-size: 15.5px;
     cursor: pointer;
   }
   .ach-toggle:hover {
-    background: rgba(138, 92, 38, 0.18);
+    color: #7c1f18;
   }
   .worn-label {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    color: #24160b !important;
+    gap: 6px;
+    color: #24571a !important;
     font-weight: 700;
+    font-style: normal !important;
   }
   .worn-label i {
-    width: 6px;
-    height: 6px;
-    border-radius: 1px;
-    background: #3c7a26;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #2c6821;
     display: inline-block;
   }
 </style>

@@ -34,6 +34,7 @@
   const b = $derived(builds.list.find((x) => x.id === version));
   const selected = $derived(builds.selectedId === version);
 
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
   const TAB_LABEL: Record<BuildTab, string> = {
     mods: 'build.tab_mods',
     worlds: 'build.tab_worlds',
@@ -135,8 +136,8 @@
   <hr class="book-rule" />
 
   <!-- svelte-ignore a11y_interactive_supports_focus -->
-  <div class="book-chips" role="tablist" aria-label={t('shell.build_tabs')} tabindex="-1" onkeydown={onTabKey}>
-    {#each BUILD_TABS as id (id)}
+  <div class="book-toc" role="tablist" aria-label={t('shell.build_tabs')} tabindex="-1" onkeydown={onTabKey}>
+    {#each BUILD_TABS as id, i (id)}
       <button
         type="button"
         role="tab"
@@ -144,14 +145,18 @@
         aria-selected={tab === id}
         aria-controls="bpanel"
         tabindex={tab === id ? 0 : -1}
-        onclick={() => selectTab(id)}>{t(TAB_LABEL[id])}</button
-      >
+        onclick={() => selectTab(id)}>
+        <span class="num">{ROMAN[i] ?? i + 1}.</span>
+        <span>{t(TAB_LABEL[id])}</span>
+        <span class="dots" aria-hidden="true"></span>
+        <span class="mark" aria-hidden="true">✦</span>
+      </button>
     {/each}
   </div>
 </div>
 
 <div class="book-col bp-right" id="bpanel" role="tabpanel" aria-labelledby="btab-{tab}">
-  <h2 class="bp-sec-title">{t(TAB_LABEL[tab])}</h2>
+  <h2 class="book-sec-title">{t(TAB_LABEL[tab])}</h2>
   {#key tab}
   <div class="btab-anim">
   {#if tab === 'mods'}<ModsTab />
@@ -174,27 +179,17 @@
     animation: bTabSlide 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .bp-left {
-    gap: 12px;
-  }
-  .bp-sec-title {
-    margin: 0;
-    font-size: 13px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #6c4d2c;
-    padding-bottom: 6px;
-    border-bottom: 1px solid rgba(74, 48, 24, 0.22);
+    gap: 16px;
   }
   .build-meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 6px;
+    gap: 4px 8px;
   }
   .hero-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 14px;
     align-items: center;
   }
 </style>

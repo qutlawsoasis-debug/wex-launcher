@@ -158,11 +158,19 @@
     <p class="book-sub">{t('friends2.subtitle')}</p>
   </div>
 
-  <div class="book-chips" role="tablist" aria-label={t('shell.nav_friends')}>
-    <button type="button" role="tab" aria-selected={tab === 'friends'} onclick={() => selectTab('friends')}>{t('friends2.tab_friends')}</button>
-    <button type="button" role="tab" aria-selected={tab === 'rooms'} onclick={() => selectTab('rooms')}>{t('friends2.tab_rooms')}</button>
-    <button type="button" role="tab" aria-selected={tab === 'server'} onclick={() => selectTab('server')}>{t('friends2.tab_server')}</button>
-    <button type="button" role="tab" aria-selected={tab === 'cloud'} onclick={() => selectTab('cloud')}>{t('friends2.tab_cloud')}</button>
+  <div class="book-toc" role="tablist" aria-label={t('shell.nav_friends')}>
+    <button type="button" role="tab" aria-selected={tab === 'friends'} onclick={() => selectTab('friends')}>
+      <span class="num">I.</span><span>{t('friends2.tab_friends')}</span><span class="dots" aria-hidden="true"></span><span class="mark" aria-hidden="true">✦</span>
+    </button>
+    <button type="button" role="tab" aria-selected={tab === 'rooms'} onclick={() => selectTab('rooms')}>
+      <span class="num">II.</span><span>{t('friends2.tab_rooms')}</span><span class="dots" aria-hidden="true"></span><span class="mark" aria-hidden="true">✦</span>
+    </button>
+    <button type="button" role="tab" aria-selected={tab === 'server'} onclick={() => selectTab('server')}>
+      <span class="num">III.</span><span>{t('friends2.tab_server')}</span><span class="dots" aria-hidden="true"></span><span class="mark" aria-hidden="true">✦</span>
+    </button>
+    <button type="button" role="tab" aria-selected={tab === 'cloud'} onclick={() => selectTab('cloud')}>
+      <span class="num">IV.</span><span>{t('friends2.tab_cloud')}</span><span class="dots" aria-hidden="true"></span><span class="mark" aria-hidden="true">✦</span>
+    </button>
   </div>
 
   {#if tab === 'friends'}
@@ -204,7 +212,7 @@
 </div>
 
 <div class="book-col fr-right" role="tabpanel">
-  <h2 class="fr-sec-title">
+  <h2 class="book-sec-title">
     {#if tab === 'rooms'}{t('friends2.tab_rooms')}
     {:else if tab === 'server'}{t('friends2.tab_server')}
     {:else if tab === 'cloud'}{t('friends2.tab_cloud')}
@@ -312,50 +320,39 @@
     animation: fTabSlide 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .fr-left {
-    gap: 12px;
-  }
-  .fr-sec-title {
-    margin: 0;
-    font-size: 13px;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #6c4d2c;
-    padding-bottom: 6px;
-    border-bottom: 1px solid rgba(74, 48, 24, 0.22);
+    gap: 16px;
   }
   .fr-notice {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 10px;
-    padding: 6px 0 2px;
+    gap: 12px;
+    padding: 8px 0 2px;
   }
   .notice-ic {
     width: 34px;
     height: 34px;
-    border-radius: 4px;
-    background: rgba(108, 72, 34, 0.10);
-    border: 1px solid rgba(74, 48, 24, 0.24);
     color: #7c4d14;
     display: grid;
     place-items: center;
     flex: none;
   }
   .notice-ic svg {
-    width: 17px;
-    height: 17px;
+    width: 22px;
+    height: 22px;
     fill: currentColor;
+    opacity: 0.78;
   }
   .notice-text b {
     display: block;
-    font-size: 13.5px;
+    font-size: 16.5px;
     font-weight: 700;
-    color: #24160b;
+    color: #211207;
   }
   .notice-text span {
-    font-size: 12px;
-    color: #5c422a;
+    font-size: 14.5px;
+    font-style: italic;
+    color: #5c4026;
   }
   .requests {
     margin-bottom: 16px;
@@ -414,8 +411,9 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    font-size: 11px;
-    color: #5c422a;
+    font-size: 13.5px;
+    font-style: italic;
+    color: #5c4026;
   }
   .prow.off {
     opacity: 0.52;
