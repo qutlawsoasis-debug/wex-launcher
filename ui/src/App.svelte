@@ -18,6 +18,7 @@
 
   import TopNav from './lib/shell/TopNav.svelte';
   import Dock from './lib/shell/Dock.svelte';
+  import WorldScene from './lib/shell/WorldScene.svelte';
   import ToastHost from './lib/shell/ToastHost.svelte';
   import CommandPalette from './lib/shell/CommandPalette.svelte';
   import { palette } from './lib/shell/commands.svelte';
@@ -330,6 +331,7 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <div class="app" class:game-active={isRunning} data-theme={theme.isDark ? 'dark' : 'light'}>
+  <WorldScene />
   <TopNav />
 
   <main class="main" class:home-main={router.route === 'home'} bind:this={mainEl}>
@@ -404,6 +406,7 @@
   }
   .main {
     position: relative;
+    z-index: 1;
     flex: 1;
     min-width: 0;
     min-height: 0;

@@ -61,11 +61,13 @@
     align-items: center;
     justify-content: space-between;
     padding: 0 14px 0 24px;
-    background: var(--base);
+    background: rgba(9, 9, 11, 0.48);
+    backdrop-filter: blur(8px);
     z-index: 20;
   }
   .chrome.home {
     background: transparent;
+    backdrop-filter: none;
   }
 
   .mark {

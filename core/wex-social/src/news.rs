@@ -90,15 +90,13 @@ pub fn get_bundled_release_notes() -> Vec<ReleaseNoteVersion> {
         ReleaseNoteVersion {
             version: format!("v{}", env!("CARGO_PKG_VERSION")),
             internal_version: env!("CARGO_PKG_VERSION").to_string(),
-            date_text: "26 декабря 2026".to_string(),
-            short_title: "3D-сцена с туманом на главном экране".to_string(),
+            date_text: "27 декабря 2026".to_string(),
+            short_title: "Minecraft 3D-сцена из Blender с пролётами камер".to_string(),
             is_current: true,
             items: vec![
-                ReleaseNoteItem::parse("[Улучшено] Главная расширена на весь экран (1320 px) без пустых полей: телеметрия ОЗУ, модов, миров и аккаунта"),
-                ReleaseNoteItem::parse("[Исправлено] Висящий разделитель при переносе строки статуса и обрезка длинных подписей"),
-                ReleaseNoteItem::parse("[Исправлено] Невидимый ползунок переключателя в тёмной теме и контраст подписей (WCAG AA)"),
-                ReleaseNoteItem::parse("[Исправлено] Актуальные новости релизов вместо старого v0.10.3 из кэша"),
-                ReleaseNoteItem::parse("[Улучшено] В верхней панели появился глобальный индикатор запуска, кнопки Назад/Вперёд и нормальная ширина меню аккаунта"),
+                ReleaseNoteItem::parse("[Новое] Полноценная Minecraft 3D-сцена (wex_scene.glb) из Blender с официальными текстурами 1.21.1"),
+                ReleaseNoteItem::parse("[Новое] Плавные пролёты камер при переключении вкладок в нижнем доке (Главная, Сборки, Серверы, Друзья, Гардероб, Настройки)"),
+                ReleaseNoteItem::parse("[Исправлено] Посадка персонажа Wex_Player на пьедестале, текстуры фонарей и геометрия укрытия"),
             ],
         },
         ReleaseNoteVersion {
