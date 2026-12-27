@@ -28,7 +28,6 @@
   import { Book3D, type BookChapter } from './Book3D';
   import { BookDiegeticUI } from './BookDiegeticUI';
   import { EnchantingTable3D } from './EnchantingTable3D';
-  import { WexSign3D, type WexSceneTextures } from './WexSign3D';
   import { getBookSink, registerBookFlip, emitClosedBookHotspot } from './bookBridge';
   import { bookPrefs } from './bookPrefs.svelte';
   import { playBookOpen, playBookClose, playPageFlip } from './bookAudio';
@@ -942,9 +941,6 @@
     enchantTable.group.position.set(50.8, 15.5, 3.9);
     scene.add(enchantTable.group);
 
-    // Medieval carved-wood & stone "WEX" guild signboard (created once real Mojang textures load from wex_scene.glb).
-    let wexSign: WexSign3D | null = null;
-
     const tableTopPos = new THREE.Vector3();
     enchantTable.getTableTop(tableTopPos);
     book.setTableAnchor(tableTopPos);
@@ -1146,14 +1142,11 @@
       }
     };
 
-    // Defer heavy GLB parse by 2 frames so the window & buttons show instantaneously!
+    // Start loading the village GLB immediately on mount to avoid showing an empty gray startup screen.
     const loader = new GLTFLoader();
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        if (!alive) return;
-        loader.load(
-          '/models/wex_scene.glb',
-          (gltf) => {
+    loader.load(
+      '/models/wex_scene.glb',
+      (gltf) => {
         if (!alive) return;
         const root = gltf.scene;
         root.updateMatrixWorld(true);
@@ -1170,7 +1163,6 @@
         gltf.cameras.forEach(extractCamera);
         root.traverse(extractCamera);
 
-        const extracted: WexSceneTextures = {};
         root.traverse((obj) => {
           if (!(obj instanceof THREE.Mesh)) return;
           obj.castShadow = true;
@@ -1181,17 +1173,6 @@
           for (const mat of mats) {
             if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
             const lower = (mat.name || '').toLowerCase();
-            if (mat.map) {
-              if (lower.includes('spruce_log_top') && !lower.includes('stripped')) extracted.spruceLogTop = mat.map;
-              else if (lower.endsWith('spruce_log')) extracted.spruceLog = mat.map;
-              else if (lower.endsWith('spruce_planks')) extracted.sprucePlanks = mat.map;
-              else if (lower.endsWith('dark_oak_planks')) extracted.darkOakPlanks = mat.map;
-              else if (lower.endsWith('mossy_cobblestone')) extracted.mossyCobble = mat.map;
-              else if (lower.endsWith('cobblestone')) extracted.cobble = mat.map;
-              else if (lower.endsWith('smooth_stone')) extracted.smoothStone = mat.map;
-              else if (lower.endsWith('lantern')) extracted.lantern = mat.map;
-              else if (lower.endsWith('glowstone')) extracted.glowstone = mat.map;
-            }
 
             // Force Mojang voxel smooth Ambient Occlusion baked into COLOR_0!
             if (hasVertexColor) {
@@ -1247,13 +1228,6 @@
 
         scene.add(root);
 
-        if (!wexSign) {
-          wexSign = new WexSign3D(extracted, glowTex, maxAniso);
-          wexSign.group.position.set(50.8, 15.5, 21.5);
-          wexSign.group.rotation.y = Math.atan2(76 - 50.8, 12 - 21.5);
-          scene.add(wexSign.group);
-        }
-
         playerRoot = root.getObjectByName('Wex_Player') ?? null;
         if (!playerRoot) {
           playerRoot = new THREE.Group();
@@ -1268,14 +1242,15 @@
         loaded = true;
         renderer.shadowMap.needsUpdate = true;
         renderSingleFrame();
+        worldCharacter.sceneReady = true;
         window.setTimeout(() => {
           if (alive) diegeticUI.prewarm(activeBuildId());
         }, 450);
       },
       undefined,
-      () => {}
-        );
-      })
+      () => {
+        worldCharacter.sceneReady = true;
+      }
     );
 
 
@@ -1398,7 +1373,6 @@
       enchantTable.setOpen(enchantOpen);
       enchantTable.setHover(enchantPeek);
       enchantTable.update(dt);
-      wexSign?.update(t, curLanternFactor);
       book.setHoverPeek(enchantPeek);
 
       const bf = book.update(dt, camera, window.innerWidth, window.innerHeight);
@@ -1421,7 +1395,6 @@
       diegeticUI.dispose();
       book.dispose();
       enchantTable.dispose();
-      wexSign?.dispose();
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
       glowTex.dispose();
@@ -1464,7 +1437,7 @@
     width: 100%;
     height: 100%;
     opacity: 0;
-    transition: opacity 520ms ease-out;
+    transition: opacity 280ms ease-out;
   }
   .world.loaded canvas {
     opacity: 1;

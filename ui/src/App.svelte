@@ -504,7 +504,7 @@
     isolation: isolate;
     display: flex;
     flex-direction: column;
-    background: var(--base);
+    background: #10172b;
     color: var(--label);
     font-family: var(--font);
   }

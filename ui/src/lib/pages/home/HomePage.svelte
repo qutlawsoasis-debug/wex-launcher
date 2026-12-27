@@ -3,12 +3,21 @@
   Zero admin panels, zero stat boxes, zero gradients, zero clutter.
 -->
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { builds, type Build } from '../../shell/builds.svelte';
   import { launch } from '../../shell/launch.svelte';
   import { network } from '../../design/network.svelte';
   import { toasts } from '../../shell/toast.svelte';
   import { formatError } from '../../design/errors';
+  import { worldCharacter } from '../../shell/worldCharacter.svelte';
   import { t, tn } from '../../i18n';
+
+  let fallbackReady = $state(false);
+  onMount(() => {
+    const id = window.setTimeout(() => (fallbackReady = true), 2600);
+    return () => window.clearTimeout(id);
+  });
+  const stageReady = $derived(worldCharacter.sceneReady || fallbackReady);
 
   const activeBuild = $derived(
     builds.list.find((b) => b.id === builds.selectedId) ?? builds.list[0] ?? null
@@ -76,7 +85,7 @@
 </script>
 
 <div class="stage">
-  <div class="center">
+  <div class="center" class:ready={stageReady}>
     {#if builds.list.length > 1}
       <div class="versions" role="tablist" aria-label={t('shell.builds')} bind:this={verListEl}>
         {#each builds.list as b (b.id)}
@@ -103,8 +112,10 @@
     {/if}
 
     <div class="ver-title-wrap">
-      {#key activeBuild ? activeBuild.id : 'Wex'}
-        <h1 class="ver-roll" class:down={verDir < 0}>{activeBuild ? activeBuild.id : 'Wex'}</h1>
+      {#key activeBuild ? activeBuild.id : builds.loaded ? 'Wex' : 'empty'}
+        {#if activeBuild || builds.loaded}
+          <h1 class="ver-roll" class:down={verDir < 0}>{activeBuild ? activeBuild.id : 'Wex'}</h1>
+        {/if}
       {/key}
     </div>
 
@@ -183,6 +194,13 @@
     width: 100%;
     max-width: 480px;
     pointer-events: none;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 380ms cubic-bezier(0.22, 1, 0.36, 1), transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .center.ready {
+    opacity: 1;
+    transform: translateY(0);
   }
 
   .versions {

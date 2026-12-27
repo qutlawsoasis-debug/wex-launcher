@@ -13,10 +13,13 @@ export const worldCharacter = $state<{
   slim: boolean;
   /** True while hovering the Enchanting Table hotspot on Home (triggers vanilla glow + book peek-open). */
   enchantHover: boolean;
+  /** True once wex_scene.glb has loaded and the first 3D frame has rendered. */
+  sceneReady: boolean;
 }>({
   turnDeg: 0,
   skinBase64: null,
   capeBase64: null,
   slim: false,
   enchantHover: false,
+  sceneReady: false,
 });
