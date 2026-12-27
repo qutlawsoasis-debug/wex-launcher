@@ -413,11 +413,37 @@
 
     const head = mcBox(8, 8, 8, 0, 0, 64, 64, bodyMat);
     head.position.set(0, 28 / 16, 0);
+    head.name = 'Rig_Head';
     g.add(head);
 
     const hat = mcBox(8, 8, 8, 32, 0, 64, 64, outerMat, 0.45);
     hat.position.set(0, 28 / 16, 0);
+    hat.name = 'Rig_Hat';
     g.add(hat);
+
+    // Subtle soft contact shadow disc right under the player's shoes so he feels grounded.
+    const shCv = document.createElement('canvas');
+    shCv.width = 64;
+    shCv.height = 64;
+    const shCtx = shCv.getContext('2d')!;
+    const shGrad = shCtx.createRadialGradient(32, 32, 4, 32, 32, 30);
+    shGrad.addColorStop(0.0, 'rgba(0, 0, 0, 0.46)');
+    shGrad.addColorStop(0.55, 'rgba(0, 0, 0, 0.22)');
+    shGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+    shCtx.fillStyle = shGrad;
+    shCtx.fillRect(0, 0, 64, 64);
+    const shTex = new THREE.CanvasTexture(shCv);
+    const shDisc = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.15, 0.85),
+      new THREE.MeshBasicMaterial({
+        map: shTex,
+        transparent: true,
+        depthWrite: false,
+      })
+    );
+    shDisc.rotation.x = -Math.PI / 2;
+    shDisc.position.set(0, 0.015, 0);
+    g.add(shDisc);
 
     const body = mcBox(8, 12, 4, 16, 16, 64, 64, bodyMat);
     body.position.set(0, 18 / 16, 0);
@@ -477,14 +503,22 @@
     camera.position.set(76, 24.5, 12);
     camera.lookAt(26, 22.0, 8);
 
-    // Post-processing pipeline: subtle BSL-style bloom on lanterns, fireflies & moon halo.
-    const composer = new EffectComposer(renderer);
+    // Post-processing with 4x MSAA render target so diagonal edges (roofs, trees, stairs) stay silky-smooth.
+    const msaaTarget = new THREE.WebGLRenderTarget(
+      Math.max(1, window.innerWidth),
+      Math.max(1, window.innerHeight),
+      {
+        type: THREE.HalfFloatType,
+        samples: renderer.capabilities.isWebGL2 ? 4 : 0,
+      }
+    );
+    const composer = new EffectComposer(renderer, msaaTarget);
     composer.addPass(new RenderPass(scene, camera));
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight)),
-      0.30,
-      0.62,
-      0.86
+      0.20,
+      0.55,
+      0.92
     );
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
@@ -575,20 +609,20 @@
     }
     scene.add(cloudGroup);
 
-    // Volumetric glowing lantern halos (soft additive radial sprites).
+    // Natural incandescent lantern halos (subtle, never harsh orange blobs).
     const glowTex = createGlowTexture();
     const haloMat = new THREE.SpriteMaterial({
       map: glowTex,
-      color: 0xffb85c,
+      color: 0xffcb84,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.36,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const haloSprites: THREE.Sprite[] = LANTERN_HALOS.map(([x, y, z]) => {
       const sp = new THREE.Sprite(haloMat.clone());
       sp.position.set(x, y, z);
-      sp.scale.set(4.6, 4.6, 1);
+      sp.scale.set(3.2, 3.2, 1);
       scene.add(sp);
       return sp;
     });
@@ -642,12 +676,12 @@
     fill.position.set(70, 26, 52);
     scene.add(fill);
 
-    // Warm golden pools of light on porch, balcony, steps & gazebo.
+    // Warm incandescent pools of light on porch, balcony, steps & gazebo.
     const porchLights = PORCH_LIGHTS.map(([x, y, z, baseIntensity]) => {
-      const pl = new THREE.PointLight(0xffa244, baseIntensity, 22, 1.45);
+      const pl = new THREE.PointLight(0xffbd72, baseIntensity * 0.72, 20, 1.5);
       pl.position.set(x, y, z);
       scene.add(pl);
-      return { pl, baseIntensity };
+      return { pl, baseIntensity: baseIntensity * 0.72 };
     });
 
     let curLanternFactor = 1.0;
@@ -669,7 +703,7 @@
       sun.intensity = m.sunIntensity;
       fill.intensity = m.fillIntensity;
       renderer.toneMappingExposure = m.exposure;
-      bloomPass.strength = m.bloomStrength;
+      bloomPass.strength = m.bloomStrength * 0.65;
       starMat.opacity = m.starAlpha;
       cloudMat.color.copy(m.cloudColor);
       cloudMat.opacity = m.starAlpha > 0.5 ? 0.20 : 0.44;
@@ -775,8 +809,9 @@
       }
     };
 
+    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
       const w = Math.max(1, window.innerWidth);
       const h = Math.max(1, window.innerHeight);
       renderer.setPixelRatio(dpr);
@@ -855,13 +890,14 @@
               mat.vertexColors = true;
             }
 
-            // Crisp authentic Minecraft pixels.
+            // Crisp pixel-art up close + smooth mipmaps & anisotropy in the distance (eliminates shimmering/aliasing!).
+            const isCutout = CUTOUT_KEYS.some((k) => lower.includes(k));
             for (const tex of [mat.map, mat.emissiveMap, mat.normalMap, mat.roughnessMap]) {
               if (!tex) continue;
               tex.magFilter = THREE.NearestFilter;
-              tex.minFilter = THREE.NearestFilter;
-              tex.generateMipmaps = false;
-              tex.anisotropy = 1;
+              tex.minFilter = isCutout ? THREE.NearestMipmapLinearFilter : THREE.LinearMipmapLinearFilter;
+              tex.generateMipmaps = true;
+              tex.anisotropy = maxAniso;
               tex.needsUpdate = true;
             }
 
@@ -954,12 +990,15 @@
       smy += (my - smy) * 0.04;
       const strength = router.route === 'home' ? 0.52 : 0.14;
 
+      const driftX = router.route === 'home' ? Math.sin(t * 0.22) * 0.42 : 0;
+      const driftY = router.route === 'home' ? Math.sin(t * 0.31) * 0.16 : 0;
+
       rightVec.set(1, 0, 0).applyQuaternion(curQuat);
       upVec.set(0, 1, 0).applyQuaternion(curQuat);
       parallaxOffset
         .copy(rightVec)
-        .multiplyScalar(smx * strength)
-        .addScaledVector(upVec, -smy * strength * 0.45);
+        .multiplyScalar(smx * strength + driftX)
+        .addScaledVector(upVec, -smy * strength * 0.45 + driftY);
 
       camera.position.copy(curPos).add(parallaxOffset);
       camera.quaternion.copy(curQuat);
@@ -991,20 +1030,25 @@
         porchLights[i].pl.intensity = porchLights[i].baseIntensity * curLanternFactor * flick;
       }
       for (let i = 0; i < haloSprites.length; i++) {
-        const flick = 0.92 + Math.sin(t * 5.2 + i * 1.7) * 0.06;
+        const flick = 0.94 + Math.sin(t * 4.4 + i * 1.7) * 0.04;
         const sm = haloSprites[i].material as THREE.SpriteMaterial;
-        sm.opacity = 0.58 * curLanternFactor * flick;
-        const sc = 4.2 + curLanternFactor * 1.1 * flick;
+        sm.opacity = 0.34 * curLanternFactor * flick;
+        const sc = 2.9 + curLanternFactor * 0.75 * flick;
         haloSprites[i].scale.set(sc, sc, 1);
       }
 
       if (playerRoot) {
-        // Hide player on Home only if it would get clipped by the dock; otherwise let him stand naturally on the plaza!
         playerRoot.visible = true;
         const wantY =
           playerBaseRotY +
           ((router.route === 'wardrobe' ? worldCharacter.turnDeg : -18) * Math.PI) / 180;
         playerRoot.rotation.y += (wantY - playerRoot.rotation.y) * Math.min(1, 8 * dt);
+        // Subtle lifelike idle head sway so the character feels alive.
+        const head = playerRoot.getObjectByName('Rig_Head');
+        const hat = playerRoot.getObjectByName('Rig_Hat');
+        const sway = Math.sin(t * 1.15) * 0.06;
+        if (head) head.rotation.y = sway;
+        if (hat) hat.rotation.y = sway;
       }
 
       composer.render();

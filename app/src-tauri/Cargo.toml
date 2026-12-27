@@ -1,6 +1,6 @@
 [package]
 name = "wex-app"
-version = "0.10.16"
+version = "0.10.17"
 description = "Wex Launcher Application"
 edition = "2021"
 

@@ -91,12 +91,12 @@ pub fn get_bundled_release_notes() -> Vec<ReleaseNoteVersion> {
             version: format!("v{}", env!("CARGO_PKG_VERSION")),
             internal_version: env!("CARGO_PKG_VERSION").to_string(),
             date_text: "27 декабря 2026".to_string(),
-            short_title: "Объём, Minecraft Smooth AO, bloom и тёплый свет".to_string(),
+            short_title: "Сглаживание 4× MSAA, мипмапы и естественный свет".to_string(),
             is_current: true,
             items: vec![
-                ReleaseNoteItem::parse("[Новое] Запечено настоящее воксельное AO Minecraft (COLOR_0) во все углы стен, лестниц, крыльца и крон деревьев"),
-                ReleaseNoteItem::parse("[Новое] Подключены UnrealBloomPass, объёмные ореолы на 22 фонаря и тёплый мерцающий свет по всему крыльцу и балкону"),
-                ReleaseNoteItem::parse("[Улучшено] Убран пересвет, глубже контраст теней; персонаж больше не обрезается нижним доком на главной"),
+                ReleaseNoteItem::parse("[Исправлено] Добавлен 4× MSAA render target для EffectComposer — пропали лесенки на крышах, деревьях и лестницах"),
+                ReleaseNoteItem::parse("[Улучшено] Включены мипмапы и анизотропная фильтрация до 8× для гладких текстур на расстоянии без ряби"),
+                ReleaseNoteItem::parse("[Улучшено] Более мягкий естественный bloom и ореолы фонарей, контактная тень под Стивом и лёгкое дыхание камеры/персонажа"),
             ],
         },
         ReleaseNoteVersion {
