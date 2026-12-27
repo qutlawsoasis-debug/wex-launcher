@@ -26,7 +26,10 @@
   import { toSkinCanvas } from '../pages/wardrobe/skinRig';
   import { wardrobe } from '../pages/wardrobe/wardrobe.svelte';
   import { Book3D, type BookChapter } from './Book3D';
+  import { EnchantingTable3D } from './EnchantingTable3D';
   import { getBookSink, registerBookFlip } from './bookBridge';
+  import { bookPrefs } from './bookPrefs.svelte';
+  import { playBookOpen, playBookClose, playPageFlip } from './bookAudio';
 
   function chapterOf(routeKey: string): BookChapter | null {
     if (
@@ -342,6 +345,10 @@
     return router.route;
   });
   const activeCamName = $derived.by(() => {
+    const ch = chapterOf(activeRouteKey);
+    if (bookPrefs.enchantMode && ch !== null && ch !== 'wardrobe') {
+      return 'Cam_Enchant';
+    }
     return CAMERA_FOR_ROUTE[activeRouteKey] ?? CAMERA_FOR_ROUTE.home;
   });
 
@@ -349,11 +356,11 @@
   let onTargetChanged: (() => void) | null = null;
   let onSkinChanged: ((b64: string | null, slim: boolean) => void) | null = null;
   let onCapeChanged: ((b64: string | null) => void) | null = null;
-  let onRouteChapterChanged: ((ch: BookChapter | null) => void) | null = null;
+  let onRouteChapterChanged: ((ch: BookChapter | null, enchant: boolean) => void) | null = null;
 
   $effect(() => {
     const ch = chapterOf(activeRouteKey);
-    onRouteChapterChanged?.(ch);
+    onRouteChapterChanged?.(ch, bookPrefs.enchantMode);
   });
 
   $effect(() => {
@@ -639,14 +646,37 @@
         bf.widthPx,
         bf.heightPx,
         bf.rotYDeg,
+        bf.wingDeg,
         bf.opacity,
         bf.interactive,
         bf.perspPx
       );
     };
 
-    book.setChapter(chapterOf(activeRouteKey));
-    onRouteChapterChanged = (ch) => {
+    const CHAPTER_IDX: Record<BookChapter, number> = {
+      builds: 0,
+      servers: 1,
+      friends: 2,
+      wardrobe: 3,
+      options: 4,
+    };
+    let prevChapter: BookChapter | null = chapterOf(activeRouteKey);
+    book.setEnchantMode(bookPrefs.enchantMode);
+    book.setChapter(prevChapter);
+
+    onRouteChapterChanged = (ch, enchant) => {
+      book.setEnchantMode(enchant);
+      if (ch !== prevChapter) {
+        if (prevChapter === null && ch !== null) {
+          playBookOpen(enchant && ch !== 'wardrobe');
+        } else if (prevChapter !== null && ch === null) {
+          playBookClose();
+        } else if (prevChapter !== null && ch !== null) {
+          const dir: 1 | -1 = CHAPTER_IDX[ch] >= CHAPTER_IDX[prevChapter] ? 1 : -1;
+          playPageFlip(dir);
+        }
+        prevChapter = ch;
+      }
       book.setChapter(ch);
       if (document.documentElement.dataset.reduceMotion === 'true') {
         const bf = book.snapToTarget(camera, window.innerWidth, window.innerHeight);
@@ -869,12 +899,24 @@
         skyUniforms.uSunDir.value.copy(dir);
         sun.position.copy(sun.target.position).addScaledVector(dir, 95);
       }
+      book.setLightWarmth(isDay ? 0.35 : 0.72, Math.min(1, curLanternFactor));
       renderer.shadowMap.needsUpdate = true;
     };
     applyTimeOfDay(currentLocalHour());
     const todTimer = window.setInterval(() => applyTimeOfDay(currentLocalHour()), 30000);
 
     const presets = new Map<string, CamPreset>();
+    {
+      const enchantPos = new THREE.Vector3(54.8, 17.55, -1.2);
+      const lookHelper = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 400);
+      lookHelper.position.copy(enchantPos);
+      lookHelper.lookAt(51.6, 16.85, 0.45);
+      presets.set('Cam_Enchant', { pos: enchantPos, quat: lookHelper.quaternion.clone(), fov: 45 });
+    }
+
+    const enchantTable = new EnchantingTable3D(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+    enchantTable.group.position.set(52.1, 15.5, 0.2);
+    scene.add(enchantTable.group);
 
     let playerRoot: THREE.Object3D | null = null;
     const playerBaseRotY = Math.PI / 2;
@@ -1019,6 +1061,9 @@
 
     const renderSingleFrame = () => {
       if (!alive) return;
+      const enchantOpen = bookPrefs.enchantMode && router.route !== 'home' && router.route !== 'wardrobe';
+      enchantTable.setOpen(enchantOpen);
+      enchantTable.update(0.016, camera.position);
       const bf = book.snapToTarget(camera, window.innerWidth, window.innerHeight);
       pushBookFrame(bf);
       composer.render();
@@ -1252,6 +1297,10 @@
       const bf = book.update(dt, camera, window.innerWidth, window.innerHeight);
       pushBookFrame(bf);
 
+      const enchantOpen = bookPrefs.enchantMode && router.route !== 'home' && router.route !== 'wardrobe';
+      enchantTable.setOpen(enchantOpen);
+      enchantTable.update(dt, camera.position);
+
       composer.render();
     };
 
@@ -1266,6 +1315,7 @@
       onRouteChapterChanged = null;
       unregFlip();
       book.dispose();
+      enchantTable.dispose();
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
       glowTex.dispose();

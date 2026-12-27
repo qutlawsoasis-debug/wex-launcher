@@ -42,6 +42,7 @@
   import { toasts } from './lib/shell/toast.svelte';
   import { call, on, inTauri } from './lib/shell/ipc';
   import { bindBookOverlay } from './lib/shell/bookBridge';
+  import { unlockBookAudio, playBookClick, playQuillType } from './lib/shell/bookAudio';
 
   type ToastKind = 'info' | 'success' | 'warning' | 'error';
   /** Bridge for sheets that report (type, title, message). */
@@ -232,6 +233,43 @@
     const stops: Array<() => void> = [];
     stops.push(launch.attach());
     stops.push(initScrollIndicators());
+
+    const onBookPointer = (e: PointerEvent) => {
+      unlockBookAudio();
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const inBook = target.closest('.book-overlay');
+      if (!inBook) {
+        if (target.closest('.dock button')) playBookClick('tab');
+        return;
+      }
+      // Book TOC & segmented tabs already call triggerPageFlip; play tactile clicks for other controls
+      if (target.closest('.book-toc button, .book-toc a')) return;
+      if (target.closest('.btn.blue, .mini.blue')) {
+        playBookClick('seal');
+      } else if (target.closest('.switch, [role="radio"], [role="checkbox"], .seg button')) {
+        playBookClick('toggle');
+      } else if (target.closest('button, a')) {
+        playBookClick('tab');
+      }
+    };
+    const onBookType = (e: KeyboardEvent) => {
+      unlockBookAudio();
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest('.book-overlay')) return;
+      if (target.matches('input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), textarea')) {
+        if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete' || e.key === 'Space') {
+          playQuillType();
+        }
+      }
+    };
+    window.addEventListener('pointerdown', onBookPointer, true);
+    window.addEventListener('keydown', onBookType, true);
+    stops.push(() => {
+      window.removeEventListener('pointerdown', onBookPointer, true);
+      window.removeEventListener('keydown', onBookType, true);
+    });
     void builds.load().then(() => {
       // The active account decides the player name shown everywhere.
       // First start (or every account signed out): choose how to play.

@@ -20,7 +20,7 @@
     if (!accounts.list.length) {
       openSignIn();
     } else {
-      accountUi.start = 'manage';
+      accountUi.start = 'choose';
       accountUi.sheetOpen = true;
     }
   }

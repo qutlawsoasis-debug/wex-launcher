@@ -309,21 +309,21 @@ function makeParchmentCanvas(side: 'left' | 'right', chapter: BookChapter, detai
   }
 
   // Crisp classic double-ruled ink border + filigree corner flourishes
-  const mx = side === 'left' ? 54 : 42;
-  const mw = W - 96;
-  c.strokeStyle = 'rgba(84, 54, 26, 0.30)';
-  c.lineWidth = 2.4;
-  c.strokeRect(mx, 48, mw, H - 96);
+  const mx = side === 'left' ? 42 : 34;
+  const mw = W - 76;
+  c.strokeStyle = 'rgba(84, 54, 26, 0.28)';
+  c.lineWidth = 2.2;
+  c.strokeRect(mx, 44, mw, H - 88);
 
-  c.strokeStyle = 'rgba(84, 54, 26, 0.14)';
+  c.strokeStyle = 'rgba(84, 54, 26, 0.13)';
   c.lineWidth = 1.4;
-  c.strokeRect(mx + 12, 60, mw - 24, H - 120);
+  c.strokeRect(mx + 10, 54, mw - 20, H - 108);
 
-  const cornerCol = 'rgba(92, 58, 24, 0.45)';
-  drawFiligreeCorner(c, mx + 2, 50, 1, 1, cornerCol);
-  drawFiligreeCorner(c, mx + mw - 2, 50, -1, 1, cornerCol);
-  drawFiligreeCorner(c, mx + 2, H - 50, 1, -1, cornerCol);
-  drawFiligreeCorner(c, mx + mw - 2, H - 50, -1, -1, cornerCol);
+  const cornerCol = 'rgba(92, 58, 24, 0.44)';
+  drawFiligreeCorner(c, mx + 2, 46, 1, 1, cornerCol);
+  drawFiligreeCorner(c, mx + mw - 2, 46, -1, 1, cornerCol);
+  drawFiligreeCorner(c, mx + 2, H - 46, 1, -1, cornerCol);
+  drawFiligreeCorner(c, mx + mw - 2, H - 46, -1, -1, cornerCol);
 
   if (detailed) {
     // Rich handwritten-look chapter leaf visible while turning in 3D!
@@ -407,12 +407,34 @@ function makeCornerClasp(mat: THREE.Material, dirX: 1 | -1, dirY: 1 | -1): THREE
   return g;
 }
 
+function makeBackdropShadowTexture(): THREE.CanvasTexture {
+  const S = 256;
+  const cv = document.createElement('canvas');
+  cv.width = S;
+  cv.height = S;
+  const c = cv.getContext('2d')!;
+  const g = c.createRadialGradient(S * 0.5, S * 0.5, S * 0.08, S * 0.5, S * 0.5, S * 0.5);
+  g.addColorStop(0.0, 'rgba(14, 8, 4, 0.48)');
+  g.addColorStop(0.55, 'rgba(14, 8, 4, 0.24)');
+  g.addColorStop(1.0, 'rgba(14, 8, 4, 0.0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, S, S);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  return tex;
+}
+
 export interface BookFrameInfo {
   leftPx: number;
   topPx: number;
   widthPx: number;
   heightPx: number;
   rotYDeg: number;
+  wingDeg: number;
+  flipping: boolean;
+  flipDir: 1 | -1;
+  flipProgress: number;
   opacity: number;
   interactive: boolean;
   perspPx: number;
@@ -447,12 +469,16 @@ export class Book3D {
 
   private leatherTex: THREE.CanvasTexture;
   private edgeTex: THREE.CanvasTexture;
+  private shadowTex: THREE.CanvasTexture;
+  private shadowPlane: THREE.Mesh;
   private restTexCache = new Map<string, THREE.CanvasTexture>();
   private turnTexCache = new Map<string, THREE.CanvasTexture>();
   private maxAniso: number;
 
   private activeChapter: BookChapter = 'builds';
   private isOpen = false;
+  private enchantMode = true;
+  private enchantWaitT = 0;
   private openAmt = 0;
   private curX = 0;
   private curY = -1.6;
@@ -478,6 +504,21 @@ export class Book3D {
     this.leatherTex.anisotropy = this.maxAniso;
     this.edgeTex = makePageEdgesTexture();
     this.edgeTex.anisotropy = this.maxAniso;
+    this.shadowTex = makeBackdropShadowTexture();
+
+    const shadowMat = new THREE.MeshBasicMaterial({
+      map: this.shadowTex,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      fog: false,
+    });
+    this.shadowPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(SPREAD_W * 1.48, SPREAD_H * 1.56),
+      shadowMat
+    );
+    this.shadowPlane.position.set(0, -0.02, -COVER_T - 0.045);
+    this.group.add(this.shadowPlane);
 
     const leatherMat = new THREE.MeshStandardMaterial({
       map: this.leatherTex,
@@ -556,31 +597,39 @@ export class Book3D {
     this.rightWing.add(rCover);
     this.addCornerClasps(this.rightWing, 1, brassMat);
 
-    // Dynamic layered page-edge blocks
-    this.leftStack = new THREE.Mesh(new THREE.BoxGeometry(PAGE_W, PAGE_H, 1), edgeMat);
+    // Dynamic layered page-edge blocks (inset slightly so top resting leaves overlap cleanly)
+    this.leftStack = new THREE.Mesh(new THREE.BoxGeometry(PAGE_W - 0.004, PAGE_H - 0.004, 1), edgeMat);
     this.leftWing.add(this.leftStack);
 
-    this.rightStack = new THREE.Mesh(new THREE.BoxGeometry(PAGE_W, PAGE_H, 1), edgeMat);
+    this.rightStack = new THREE.Mesh(new THREE.BoxGeometry(PAGE_W - 0.004, PAGE_H - 0.004, 1), edgeMat);
     this.rightWing.add(this.rightStack);
 
     // Gently arched resting pages curving smoothly down into the spine gully!
     const makeRestingPage = (side: 'left' | 'right') => {
-      const geo = new THREE.PlaneGeometry(PAGE_W, PAGE_H, 24, 1);
+      const geo = new THREE.PlaneGeometry(PAGE_W, PAGE_H, 32, 1);
       const pos = geo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i);
-        const u = (x + PAGE_W / 2) / PAGE_W;
+        // Clamp u to [0, 1] because Float32Array vertex X can exceed +-PAGE_W/2 by ~2e-9,
+        // which otherwise produces negative sin() and NaN in Math.pow(..., 0.78).
+        const u = THREE.MathUtils.clamp((x + PAGE_W / 2) / PAGE_W, 0, 1);
         const spineU = side === 'left' ? 1 - u : u;
-        const arch = Math.pow(Math.sin(spineU * Math.PI), 0.78) * 0.020;
+        const arch = Math.pow(Math.max(0, Math.sin(spineU * Math.PI)), 0.78) * 0.020;
         pos.setZ(i, arch);
       }
       geo.computeVertexNormals();
+      const norm = geo.attributes.normal as THREE.BufferAttribute;
+      for (let i = 0; i < norm.count; i++) {
+        if (!Number.isFinite(norm.getX(i)) || !Number.isFinite(norm.getY(i)) || !Number.isFinite(norm.getZ(i))) {
+          norm.setXYZ(i, 0, 0, 1);
+        }
+      }
       const tex = this.getRestTex(side, 'builds');
       const mat = new THREE.MeshStandardMaterial({
         map: tex,
         emissiveMap: tex,
         emissive: new THREE.Color('#ffeccf'),
-        emissiveIntensity: 0.14,
+        emissiveIntensity: 0.16,
         roughness: 0.92,
         metalness: 0,
         fog: false,
@@ -730,9 +779,26 @@ export class Book3D {
     rMat.needsUpdate = true;
   }
 
+  setEnchantMode(enabled: boolean) {
+    this.enchantMode = enabled;
+  }
+
+  setLightWarmth(warmth: number, lampGlow: number) {
+    const t = THREE.MathUtils.clamp(warmth, 0, 1);
+    const l = THREE.MathUtils.clamp(lampGlow, 0, 1);
+    this.bookKey.color.setRGB(
+      1.0,
+      THREE.MathUtils.lerp(0.93, 0.84, Math.max(t * 0.5, l * 0.8)),
+      THREE.MathUtils.lerp(0.84, 0.62, Math.max(t * 0.6, l))
+    );
+    this.bookKey.intensity = THREE.MathUtils.lerp(1.42, 1.25, l * 0.6);
+    this.bookHemi.intensity = THREE.MathUtils.lerp(0.74, 0.62, l * 0.7);
+  }
+
   setChapter(next: BookChapter | null) {
     if (next === null) {
       this.isOpen = false;
+      this.enchantWaitT = 0;
       this.flipping = false;
       this.flipGroup.visible = false;
       return;
@@ -747,6 +813,15 @@ export class Book3D {
       this.applyRestChapter(next);
       this.flipping = false;
       this.flipGroup.visible = false;
+      if (this.enchantMode && wasClosed && this.openAmt < 0.08) {
+        this.enchantWaitT = 0.24;
+        this.curX = 0;
+        this.curY = -0.30;
+        this.curZ = -2.15;
+        this.curRotX = 0.62;
+        this.curRotY = 0;
+        this.curScale = 0.34;
+      }
       return;
     }
 
@@ -810,7 +885,7 @@ export class Book3D {
       for (let i = 0; i < pos.count; i++) {
         const bx = baseX[i];
         const by = baseY[i];
-        const u = bx / PAGE_W;
+        const u = THREE.MathUtils.clamp(bx / PAGE_W, 0, 1);
         const v = by / (PAGE_H / 2); // -1 bottom, +1 top
         // Bottom corner peels gently ahead of top corner like a real hand turning a page!
         const cornerLead = this.flipDir * wave * (1 - v) * 0.08 * u;
@@ -820,7 +895,7 @@ export class Book3D {
           Math.sin(theta) * bx +
           Math.cos(theta) * zBias +
           stackOffsetZ +
-          Math.sin(u * Math.PI) * 0.020;
+          Math.max(0, Math.sin(u * Math.PI)) * 0.020;
         pos.setX(i, nx);
         pos.setZ(i, nz);
       }
@@ -835,28 +910,33 @@ export class Book3D {
   private computeTarget(camera: THREE.PerspectiveCamera, vw: number, vh: number) {
     const isWard = this.isOpen && this.pendingChapter === 'wardrobe';
     const focalPx = (vh / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-    const baseZ = isWard ? -1.70 : -1.48;
+    const baseZ = isWard ? -1.70 : this.enchantMode ? -1.52 : -1.48;
     const baseW = (SPREAD_W / Math.abs(baseZ)) * focalPx;
     const baseH = (SPREAD_H / Math.abs(baseZ)) * focalPx;
-    const maxWFrac = isWard ? 0.56 : 0.80;
+    const maxWFrac = isWard ? 0.56 : this.enchantMode ? 0.78 : 0.80;
+    const maxHFrac = this.enchantMode ? 0.67 : 0.70;
     const fitScale = Math.min(
       1.10,
-      Math.max(0.68, Math.min((vw * maxWFrac) / Math.max(1, baseW), (vh * 0.70) / Math.max(1, baseH)))
+      Math.max(0.66, Math.min((vw * maxWFrac) / Math.max(1, baseW), (vh * maxHFrac) / Math.max(1, baseH)))
     );
+    const closedY = this.enchantMode ? -0.32 : -1.55;
+    const closedZ = this.enchantMode ? -2.10 : -1.42;
+    const openY = this.enchantMode ? 0.048 : 0.015;
     return {
       isWard,
       focalPx,
       tgtX: isWard ? -0.35 : 0.0,
-      tgtY: this.isOpen ? 0.015 : -1.55,
-      tgtZ: this.isOpen ? baseZ : -1.42,
+      tgtY: this.isOpen ? openY : closedY,
+      tgtZ: this.isOpen ? baseZ : closedZ,
       tgtRotY: isWard ? 0.14 : 0.0,
       tgtRotX: this.isOpen ? 0.0 : 0.62,
-      tgtScale: this.isOpen ? fitScale : 0.88,
+      tgtScale: this.isOpen ? fitScale : this.enchantMode ? 0.34 : 0.88,
     };
   }
 
   snapToTarget(camera: THREE.PerspectiveCamera, vw: number, vh: number): BookFrameInfo {
     this.openAmt = this.isOpen ? 1 : 0;
+    this.enchantWaitT = 0;
     this.flipping = false;
     this.flipGroup.visible = false;
     this.settleFade = 1;
@@ -874,24 +954,47 @@ export class Book3D {
 
   update(dt: number, camera: THREE.PerspectiveCamera, vw: number, vh: number): BookFrameInfo {
     this.clockT += dt;
-    const kOpen = 1 - Math.exp(-7.5 * dt);
-    const kMove = 1 - Math.exp(-6.2 * dt);
+    if (this.enchantWaitT > 0) {
+      this.enchantWaitT = Math.max(0, this.enchantWaitT - dt);
+    }
 
-    const tgtOpen = this.isOpen ? 1 : 0;
+    const activeOpen = this.isOpen && this.enchantWaitT <= 0;
+    const kOpen = 1 - Math.exp(-7.8 * dt);
+    const kMove = 1 - Math.exp(-6.5 * dt);
+
+    const tgtOpen = activeOpen ? 1 : 0;
     this.openAmt += (tgtOpen - this.openAmt) * kOpen;
 
     const { focalPx, tgtX, tgtY, tgtZ, tgtRotY, tgtRotX, tgtScale } = this.computeTarget(camera, vw, vh);
-    this.curX += (tgtX - this.curX) * kMove;
-    this.curY += (tgtY - this.curY) * kMove;
-    this.curZ += (tgtZ - this.curZ) * kMove;
-    this.curRotY += (tgtRotY - this.curRotY) * kMove;
-    this.curRotX += (tgtRotX - this.curRotX) * kMove;
-    this.curScale += (tgtScale - this.curScale) * kMove;
-
-    this.group.visible = this.openAmt > 0.015;
-    if (!this.group.visible) {
-      return { leftPx: vw / 2, topPx: vh / 2, widthPx: 0, heightPx: 0, rotYDeg: 0, opacity: 0, interactive: false, perspPx: focalPx };
+    if (activeOpen || !this.isOpen) {
+      this.curX += (tgtX - this.curX) * kMove;
+      this.curY += (tgtY - this.curY) * kMove;
+      this.curZ += (tgtZ - this.curZ) * kMove;
+      this.curRotY += (tgtRotY - this.curRotY) * kMove;
+      this.curRotX += (tgtRotX - this.curRotX) * kMove;
+      this.curScale += (tgtScale - this.curScale) * kMove;
     }
+
+    this.group.visible = this.openAmt > 0.025 && (!this.enchantMode || this.enchantWaitT <= 0 || this.openAmt > 0.06);
+    if (!this.group.visible) {
+      return {
+        leftPx: vw / 2,
+        topPx: vh / 2,
+        widthPx: 0,
+        heightPx: 0,
+        rotYDeg: 0,
+        wingDeg: 0,
+        flipping: false,
+        flipDir: 1,
+        flipProgress: 0,
+        opacity: 0,
+        interactive: false,
+        perspPx: focalPx,
+      };
+    }
+
+    const sMat = this.shadowPlane.material as THREE.MeshBasicMaterial;
+    sMat.opacity = THREE.MathUtils.clamp((this.openAmt - 0.2) / 0.8, 0, 1) * 0.65;
 
     // Place book directly in camera space (zero mouse drift, crisp alignment)
     this.group.position.set(this.curX, this.curY, this.curZ).applyQuaternion(camera.quaternion).add(camera.position);
@@ -915,9 +1018,9 @@ export class Book3D {
     const lThick = 0.016 + ratio * (MAX_STACK_T - 0.016);
     const rThick = 0.016 + (1 - ratio) * (MAX_STACK_T - 0.016);
     this.leftStack.scale.z = lThick;
-    this.leftStack.position.set(-PAGE_W / 2, 0, lThick / 2);
+    this.leftStack.position.set(-PAGE_W / 2 + 0.002, 0, lThick / 2);
     this.rightStack.scale.z = rThick;
-    this.rightStack.position.set(PAGE_W / 2, 0, rThick / 2);
+    this.rightStack.position.set(PAGE_W / 2 - 0.002, 0, rThick / 2);
     this.leftPage.position.z = lThick + 0.002;
     this.rightPage.position.z = rThick + 0.002;
 
@@ -966,6 +1069,10 @@ export class Book3D {
       widthPx,
       heightPx,
       rotYDeg: this.curRotY * (180 / Math.PI),
+      wingDeg: closedAngle * (180 / Math.PI),
+      flipping: this.flipping,
+      flipDir: this.flipDir,
+      flipProgress: this.flipping ? this.flipT : 0,
       opacity: settledOpacity,
       interactive: settledOpacity > 0.65,
       perspPx: focalPx,
@@ -975,6 +1082,7 @@ export class Book3D {
   dispose() {
     this.leatherTex.dispose();
     this.edgeTex.dispose();
+    this.shadowTex.dispose();
     this.restTexCache.forEach((t) => t.dispose());
     this.turnTexCache.forEach((t) => t.dispose());
     this.group.traverse((o) => {

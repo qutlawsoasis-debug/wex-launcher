@@ -26,6 +26,7 @@
   import Monogram from '../../shell/Monogram.svelte';
   import { accounts } from '../../shell/accounts.svelte';
   import { accountUi } from '../../shell/accountUi.svelte';
+  import { bookPrefs } from '../../shell/bookPrefs.svelte';
 
   interface Props {
     onopenonboarding?: () => void;
@@ -467,6 +468,14 @@
         <div class="srow" data-k={t('settings2.k_transparency')}>
           <div><div class="l">{t('settings2.transparency')}</div><div class="d">{t('settings2.transparency_d')}</div></div>
           <button type="button" class="switch" role="switch" aria-checked={on('reduce_transparency')} aria-label={t('settings2.transparency')} disabled={!s} onclick={() => flip('reduce_transparency')}></button>
+        </div>
+        <div class="srow" data-k={t('settings2.k_enchant_mode')}>
+          <div><div class="l">{t('settings2.enchant_mode')}</div><div class="d">{t('settings2.enchant_mode_d')}</div></div>
+          <button type="button" class="switch" role="switch" aria-checked={bookPrefs.enchantMode} aria-label={t('settings2.enchant_mode')} onclick={() => bookPrefs.setEnchantMode(!bookPrefs.enchantMode)}></button>
+        </div>
+        <div class="srow" data-k={t('settings2.k_book_sounds')}>
+          <div><div class="l">{t('settings2.book_sounds')}</div><div class="d">{t('settings2.book_sounds_d')}</div></div>
+          <button type="button" class="switch" role="switch" aria-checked={bookPrefs.sounds} aria-label={t('settings2.book_sounds')} onclick={() => bookPrefs.setSounds(!bookPrefs.sounds)}></button>
         </div>
       </div>
     </section>
