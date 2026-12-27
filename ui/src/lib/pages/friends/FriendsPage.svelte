@@ -147,7 +147,7 @@
     <h1>{t('shell.nav_friends')}</h1>
     <p>{t('friends2.subtitle')}</p>
   </div>
-  <div class="tabs fr-tabs" role="tablist" aria-label={t('shell.nav_friends')} use:indicator={{ selector: '[aria-selected="true"]', key: tab, kind: 'underline' }}>
+  <div class="fr-tabs" role="tablist" aria-label={t('shell.nav_friends')}>
     <button type="button" role="tab" aria-selected={tab === 'friends'} onclick={() => (tab = 'friends')}>{t('friends2.tab_friends')}</button>
     <button type="button" role="tab" aria-selected={tab === 'rooms'} onclick={() => (tab = 'rooms')}>{t('friends2.tab_rooms')}</button>
     <button type="button" role="tab" aria-selected={tab === 'server'} onclick={() => (tab = 'server')}>{t('friends2.tab_server')}</button>
@@ -298,16 +298,37 @@
     align-items: stretch;
     gap: 10px;
     border-bottom: 1px solid rgba(244, 218, 176, 0.12);
-    padding-bottom: 0;
+    padding-bottom: 12px;
   }
-  .fr-head :global(.fr-tabs) {
-    box-shadow: none !important;
-    gap: 14px;
-    overflow-x: auto;
-    scrollbar-width: none;
+  .fr-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
   }
-  .fr-head :global(.fr-tabs::-webkit-scrollbar) {
-    display: none;
+  .fr-tabs button {
+    flex: none;
+    height: 28px;
+    padding: 0 11px;
+    border-radius: 4px;
+    background: rgba(244, 226, 198, 0.06);
+    border: 1px solid rgba(244, 218, 176, 0.10);
+    color: rgba(244, 230, 206, 0.72);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+  .fr-tabs button:hover {
+    background: rgba(244, 226, 198, 0.13);
+    color: #f7f1e6;
+  }
+  .fr-tabs button[aria-selected='true'] {
+    background: rgba(230, 170, 82, 0.22);
+    border-color: #e6aa52;
+    color: #f7f1e6;
+    font-weight: 600;
   }
   .fr-notice {
     display: flex;

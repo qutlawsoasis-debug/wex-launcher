@@ -126,7 +126,7 @@
 
   <div class="build-tabs-wrap">
     <!-- svelte-ignore a11y_interactive_supports_focus -->
-    <div class="tabs" role="tablist" aria-label={t('shell.build_tabs')} tabindex="-1" onkeydown={onTabKey} use:indicator={{ selector: '[aria-selected="true"]', key: tab, kind: 'underline' }}>
+    <div class="btabs-wrap" role="tablist" aria-label={t('shell.build_tabs')} tabindex="-1" onkeydown={onTabKey}>
       {#each BUILD_TABS as id (id)}
         <button
           type="button"
@@ -165,7 +165,8 @@
   }
   .build-shell {
     width: 100%;
-    height: 100%;
+    height: auto;
+    max-height: calc(100vh - 112px);
     overflow-y: auto;
     padding: 20px 20px 18px;
     background: transparent;
@@ -174,6 +175,38 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+  }
+  .btabs-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(244, 218, 176, 0.12);
+  }
+  .btabs-wrap button {
+    flex: none;
+    height: 28px;
+    padding: 0 11px;
+    border-radius: 4px;
+    background: rgba(244, 226, 198, 0.06);
+    border: 1px solid rgba(244, 218, 176, 0.10);
+    color: rgba(244, 230, 206, 0.72);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+  .btabs-wrap button:hover {
+    background: rgba(244, 226, 198, 0.13);
+    color: #f7f1e6;
+  }
+  .btabs-wrap button[aria-selected='true'] {
+    background: rgba(230, 170, 82, 0.22);
+    border-color: #e6aa52;
+    color: #f7f1e6;
+    font-weight: 600;
   }
   .build-bar {
     display: flex;

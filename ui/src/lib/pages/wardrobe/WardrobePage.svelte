@@ -1201,16 +1201,18 @@
     position: fixed;
     left: 18px;
     top: 52px;
-    bottom: 60px;
-    width: min(392px, calc(100vw - 36px));
+    width: min(410px, calc(100vw - 36px));
+    max-height: calc(100vh - 112px);
     z-index: 25;
     pointer-events: auto;
     display: flex;
+    align-items: flex-start;
     animation: wdSideSnap 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .wd-side {
     width: 100%;
-    height: 100%;
+    height: auto;
+    max-height: calc(100vh - 112px);
     overflow-y: auto;
     overflow-x: hidden;
     padding: 20px 20px 18px;

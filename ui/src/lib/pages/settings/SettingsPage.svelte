@@ -314,7 +314,7 @@
 </div>
 
 <div class="set2" bind:this={root}>
-  <nav class="subnav" aria-label={t('settings2.contents')} use:indicator={{ selector: '[aria-current="true"]', key: current, kind: 'underline' }}>
+  <nav class="subnav" aria-label={t('settings2.contents')}>
     {#each SECTIONS as [id, label] (id)}
       <a href="#options" aria-current={current === id ? 'true' : 'false'} onclick={(e) => jump(e, id)}>{t(label)}</a>
     {/each}
@@ -573,75 +573,63 @@
   }
   .set-head {
     display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 20px;
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
   }
   .set2 {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
   }
   .subnav {
     position: relative;
     display: flex;
     flex-direction: row;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    gap: 18px;
-    padding-bottom: 1px;
-    box-shadow: inset 0 -1px 0 rgba(244, 218, 176, 0.14);
-    scrollbar-width: none;
-  }
-  .subnav::-webkit-scrollbar {
-    display: none;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(244, 218, 176, 0.12);
+    box-shadow: none;
   }
   .subnav a {
     position: relative;
-    z-index: 1;
     flex: none;
-    height: 34px;
-    display: flex;
+    height: 28px;
+    display: inline-flex;
     align-items: center;
-    padding: 0 2px;
-    border-radius: 0;
-    color: rgba(244, 230, 206, 0.58);
+    padding: 0 11px;
+    border-radius: 4px;
+    background: rgba(244, 226, 198, 0.06);
+    border: 1px solid rgba(244, 218, 176, 0.10);
+    color: rgba(244, 230, 206, 0.72);
     font-weight: 500;
-    font-size: 13px;
+    font-size: 12px;
     white-space: nowrap;
-    transition: color var(--dur-micro);
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
   }
-  .subnav a:hover,
-  .subnav a[aria-current='true'] {
+  .subnav a:hover {
+    background: rgba(244, 226, 198, 0.13);
     color: #f7f1e6;
   }
-  .subnav :global(> .ind) {
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    top: auto;
-    height: 2px;
-    z-index: 2;
-    pointer-events: none;
-    border-radius: 1px;
-    background: #e6aa52;
-    transition:
-      transform var(--dur-ind) var(--spring),
-      opacity var(--dur-short);
+  .subnav a[aria-current='true'] {
+    background: rgba(230, 170, 82, 0.22);
+    border-color: #e6aa52;
+    color: #f7f1e6;
+    font-weight: 600;
   }
   .set-main {
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 14px;
     min-width: 0;
   }
   .set-search {
     flex: none;
     position: relative;
-    width: min(210px, 100%);
-    min-height: 32px;
-    margin-bottom: 4px;
+    width: 100%;
+    min-height: 34px;
+    margin-bottom: 0;
     background: transparent;
     box-shadow: none;
   }
