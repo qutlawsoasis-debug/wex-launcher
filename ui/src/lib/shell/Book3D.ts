@@ -245,14 +245,18 @@ function drawInkWatermark(c: CanvasRenderingContext2D, glyph: string, cx: number
   c.restore();
 }
 
-export function makeParchmentCanvas(side: 'left' | 'right', chapter: BookChapter, detailed: boolean): HTMLCanvasElement {
+const rawParchmentCache = new Map<'left' | 'right', HTMLCanvasElement>();
+
+function getRawParchmentBase(side: 'left' | 'right'): HTMLCanvasElement {
+  const existing = rawParchmentCache.get(side);
+  if (existing) return existing;
+
   const W = 1024;
   const H = 1280;
   const cv = document.createElement('canvas');
   cv.width = W;
   cv.height = H;
   const c = cv.getContext('2d')!;
-  const meta = CHAPTER_META[chapter];
 
   // Warm cream vellum parchment base with deep realistic spine gully AO & deckled rim!
   const g = c.createLinearGradient(side === 'left' ? 0 : W, 0, side === 'left' ? W : 0, 0);
@@ -276,9 +280,9 @@ export function makeParchmentCanvas(side: 'left' | 'right', chapter: BookChapter
   c.fillStyle = vg;
   c.fillRect(0, 0, W, H);
 
-  // Delicate organic parchment fibers & tiny age foxing specks (zero ugly pixel confetti!)
-  const rand = mulberry32((side === 'left' ? 731 : 219) + CHAPTER_ORDER.indexOf(chapter) * 199);
-  for (let i = 0; i < 6500; i++) {
+  // Delicate organic parchment fibers & tiny age foxing specks (generated ONCE per side!)
+  const rand = mulberry32(side === 'left' ? 731 : 219);
+  for (let i = 0; i < 4200; i++) {
     const x = rand() * W;
     const y = rand() * H;
     const r = 0.6 + rand() * 1.9;
@@ -287,7 +291,7 @@ export function makeParchmentCanvas(side: 'left' | 'right', chapter: BookChapter
       : `rgba(255, 250, 236, ${(0.04 + rand() * 0.08).toFixed(3)})`;
     c.fillRect(x, y, r, r);
   }
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0; i < 28; i++) {
     const x = 40 + rand() * (W - 80);
     const y = 40 + rand() * (H - 80);
     const r = 14 + rand() * 52;
@@ -325,6 +329,24 @@ export function makeParchmentCanvas(side: 'left' | 'right', chapter: BookChapter
   drawFiligreeCorner(c, mx + mw - 2, 46, -1, 1, cornerCol);
   drawFiligreeCorner(c, mx + 2, H - 46, 1, -1, cornerCol);
   drawFiligreeCorner(c, mx + mw - 2, H - 46, -1, -1, cornerCol);
+
+  rawParchmentCache.set(side, cv);
+  return cv;
+}
+
+export function makeParchmentCanvas(side: 'left' | 'right', chapter: BookChapter, detailed: boolean): HTMLCanvasElement {
+  const W = 1024;
+  const H = 1280;
+  const cv = document.createElement('canvas');
+  cv.width = W;
+  cv.height = H;
+  const c = cv.getContext('2d')!;
+  const meta = CHAPTER_META[chapter];
+
+  c.drawImage(getRawParchmentBase(side), 0, 0);
+
+  const mx = side === 'left' ? 42 : 34;
+  const mw = W - 76;
 
   if (detailed) {
     // Rich handwritten-look chapter leaf visible while turning in 3D!
@@ -553,6 +575,16 @@ export class Book3D {
   private tableAnchor = new THREE.Vector3(50.8, 16.25, 3.9);
   private idleSpin = 0.55;
   private openAmt = 0;
+  private openT = 1;
+  private openStart = 0;
+  private openTarget = 0;
+  private openDur = 0.92;
+  private moveT = 1;
+  private moveDur = 0.98;
+  private moveStartPos = new THREE.Vector3(50.8, 16.68, 3.9);
+  private moveStartQuat = new THREE.Quaternion();
+  private moveStartScale = 0.36;
+  private lastGoalKey = '';
   private hoverPeek = false;
   private peekAmt = 0;
   private blankLeftBase: HTMLCanvasElement;
@@ -770,23 +802,24 @@ export class Book3D {
     this.rightCanvas = makeParchmentCanvas('right', 'builds', false);
     this.flipFrontCanvas = makeParchmentCanvas('right', 'builds', false);
     this.flipBackCanvas = makeParchmentCanvas('left', 'builds', false);
-    const makeLiveTex = (cv: HTMLCanvasElement) => {
+    const makeLiveTex = (cv: HTMLCanvasElement, mipmaps = false) => {
       const t = new THREE.CanvasTexture(cv);
       t.colorSpace = THREE.SRGBColorSpace;
-      t.minFilter = THREE.LinearMipmapLinearFilter;
+      t.minFilter = mipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
       t.magFilter = THREE.LinearFilter;
-      t.anisotropy = this.maxAniso;
+      t.generateMipmaps = mipmaps;
+      t.anisotropy = mipmaps ? this.maxAniso : 1;
       return t;
     };
-    this.leftLiveTex = makeLiveTex(this.leftCanvas);
-    this.rightLiveTex = makeLiveTex(this.rightCanvas);
-    this.flipFrontLiveTex = makeLiveTex(this.flipFrontCanvas);
-    this.flipBackLiveTex = makeLiveTex(this.flipBackCanvas);
+    this.leftLiveTex = makeLiveTex(this.leftCanvas, false);
+    this.rightLiveTex = makeLiveTex(this.rightCanvas, false);
+    this.flipFrontLiveTex = makeLiveTex(this.flipFrontCanvas, false);
+    this.flipBackLiveTex = makeLiveTex(this.flipBackCanvas, false);
     // Clean parchment shown when hovering the Enchanting Table (vanilla Minecraft peek-open with ZERO menu text until clicked!)
     this.blankLeftBase = makeParchmentCanvas('left', 'builds', false);
     this.blankRightBase = makeParchmentCanvas('right', 'builds', false);
-    this.blankLeftTex = makeLiveTex(this.blankLeftBase);
-    this.blankRightTex = makeLiveTex(this.blankRightBase);
+    this.blankLeftTex = makeLiveTex(this.blankLeftBase, true);
+    this.blankRightTex = makeLiveTex(this.blankRightBase, true);
 
     const makeRestingPage = (side: 'left' | 'right') => {
       const geo = new THREE.PlaneGeometry(PAGE_W, PAGE_H, 32, 1);
@@ -1217,6 +1250,10 @@ export class Book3D {
 
   snapToTarget(camera: THREE.PerspectiveCamera, vw: number, vh: number): BookFrameInfo {
     this.openAmt = this.isOpen ? 1 : 0;
+    this.openStart = this.openTarget = this.openAmt;
+    this.openT = 1;
+    this.moveT = 1;
+    this.lastGoalKey = `${this.isOpen ? 1 : 0}:${this.pendingChapter}`;
     this.flipping = false;
     this.flipGroup.visible = false;
     this.settleFade = 1;
@@ -1245,17 +1282,31 @@ export class Book3D {
     this.peekAmt += (pTgt - this.peekAmt) * (1 - Math.exp(-7.2 * dt));
     this.idleSpin = (this.idleSpin + dt * 0.72 * (1 - this.openAmt) * (1 - this.peekAmt)) % (Math.PI * 2);
 
-    const kOpen = 1 - Math.exp(-9.5 * dt);
-    const kMove = 1 - Math.exp(-7.8 * dt);
+    const easeInOutCubic = (x: number) =>
+      x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 
     const tgtOpen = this.isOpen ? 1 : 0;
-    this.openAmt += (tgtOpen - this.openAmt) * kOpen;
+    if (tgtOpen !== this.openTarget) {
+      this.openStart = this.openAmt;
+      this.openTarget = tgtOpen;
+      this.openT = 0;
+      this.openDur = tgtOpen === 1 ? 0.94 : 0.72;
+    }
+    if (this.openT < 1) {
+      this.openT = Math.min(1, this.openT + dt / this.openDur);
+      this.openAmt = THREE.MathUtils.lerp(this.openStart, this.openTarget, easeInOutCubic(this.openT));
+    } else {
+      this.openAmt = this.openTarget;
+    }
 
-    // Show clean blank parchment during hover peek-open; reveal live UI pages ONLY once clicked open!
+    const kMove = 1 - Math.exp(-5.0 * dt);
+
+    // Show clean blank parchment during hover peek-open & early fly-in; reveal live UI once unfolded!
     const lMat = this.leftPage.material as THREE.MeshStandardMaterial;
     const rMat = this.rightPage.material as THREE.MeshStandardMaterial;
-    const wantLeftTex = this.isOpen || this.openAmt > 0.35 ? this.leftLiveTex : this.blankLeftTex;
-    const wantRightTex = this.isOpen || this.openAmt > 0.35 ? this.rightLiveTex : this.blankRightTex;
+    const showLive = this.isOpen && this.openAmt > 0.42;
+    const wantLeftTex = showLive ? this.leftLiveTex : this.blankLeftTex;
+    const wantRightTex = showLive ? this.rightLiveTex : this.blankRightTex;
     if (lMat.map !== wantLeftTex) {
       lMat.map = lMat.emissiveMap = wantLeftTex;
       lMat.needsUpdate = true;
@@ -1274,9 +1325,30 @@ export class Book3D {
       focalPx = goal.focalPx;
       activeRotYDeg = goal.rotYDeg;
       activeRotXDeg = goal.rotXDeg;
-      this.curWorldPos.lerp(this.tmpGoalPos, kMove);
-      this.curWorldQuat.slerp(this.tmpGoalQuat, kMove);
-      this.curScale += (goal.tgtScale - this.curScale) * kMove;
+      const gKey = `${this.isOpen ? 1 : 0}:${goal.isWard ? 'w' : 'c'}`;
+      if (gKey !== this.lastGoalKey) {
+        this.lastGoalKey = gKey;
+        this.moveStartPos.copy(this.curWorldPos);
+        this.moveStartQuat.copy(this.curWorldQuat);
+        this.moveStartScale = this.curScale;
+        this.moveT = 0;
+        this.moveDur = this.isOpen ? 0.98 : 0.78;
+      }
+      if (this.moveT < 1) {
+        this.moveT = Math.min(1, this.moveT + dt / this.moveDur);
+        const me = easeInOutCubic(this.moveT);
+        this.curWorldPos.lerpVectors(this.moveStartPos, this.tmpGoalPos, me);
+        this.curWorldQuat.slerpQuaternions(this.moveStartQuat, this.tmpGoalQuat, me);
+        this.curScale = THREE.MathUtils.lerp(this.moveStartScale, goal.tgtScale, me);
+      } else if (!this.isOpen) {
+        this.curWorldPos.lerp(this.tmpGoalPos, Math.min(1, 7.5 * dt));
+        this.curWorldQuat.slerp(this.tmpGoalQuat, Math.min(1, 7.5 * dt));
+        this.curScale += (goal.tgtScale - this.curScale) * Math.min(1, 7.5 * dt);
+      } else {
+        this.curWorldPos.lerp(this.tmpGoalPos, kMove);
+        this.curWorldQuat.slerp(this.tmpGoalQuat, kMove);
+        this.curScale += (goal.tgtScale - this.curScale) * kMove;
+      }
 
       this.group.visible = true;
       this.group.position.copy(this.curWorldPos);

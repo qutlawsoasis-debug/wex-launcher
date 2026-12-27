@@ -28,6 +28,7 @@
   import { Book3D, type BookChapter } from './Book3D';
   import { BookDiegeticUI } from './BookDiegeticUI';
   import { EnchantingTable3D } from './EnchantingTable3D';
+  import { WexSign3D } from './WexSign3D';
   import { getBookSink, registerBookFlip, emitClosedBookHotspot } from './bookBridge';
   import { bookPrefs } from './bookPrefs.svelte';
   import { playBookOpen, playBookClose, playPageFlip } from './bookAudio';
@@ -941,6 +942,12 @@
     enchantTable.group.position.set(50.8, 15.5, 3.9);
     scene.add(enchantTable.group);
 
+    // Medieval illuminated 3D "WEX" voxel monument grounded on the left side of the village grounds.
+    const wexSign = new WexSign3D(glowTex);
+    wexSign.group.position.set(50.8, 15.5, 21.5);
+    wexSign.group.rotation.y = Math.atan2(76 - 50.8, 12 - 21.5);
+    scene.add(wexSign.group);
+
     const tableTopPos = new THREE.Vector3();
     enchantTable.getTableTop(tableTopPos);
     book.setTableAnchor(tableTopPos);
@@ -1063,6 +1070,12 @@
     let tgtPos = curPos.clone();
     let tgtQuat = curQuat.clone();
     let tgtFov = curFov;
+    const flyFromPos = curPos.clone();
+    const flyFromQuat = curQuat.clone();
+    let flyFromFov = curFov;
+    let flyT = 1;
+    let flyDur = 1.08;
+    let lastCamKey = '';
 
     const applyTarget = (snap = false) => {
       const p =
@@ -1070,10 +1083,14 @@
           ? enchantWardrobeCam
           : presets.get(targetCamName) ?? presets.get('Cam_Home');
       if (!p) return;
+      const wasHome = lastCamKey === 'Cam_Home';
+      const isHomeNext = targetCamName === 'Cam_Home';
+      lastCamKey = targetCamName;
       tgtPos = p.pos.clone();
       tgtQuat = p.quat.clone();
       tgtFov = p.fov;
       if (snap) {
+        flyT = 1;
         curPos.copy(tgtPos);
         curQuat.copy(tgtQuat);
         curFov = tgtFov;
@@ -1081,6 +1098,12 @@
         camera.quaternion.copy(curQuat);
         camera.fov = curFov;
         camera.updateProjectionMatrix();
+      } else {
+        flyFromPos.copy(curPos);
+        flyFromQuat.copy(curQuat);
+        flyFromFov = curFov;
+        flyT = 0;
+        flyDur = wasHome || isHomeNext ? 1.08 : 0.78;
       }
     };
 
@@ -1229,6 +1252,9 @@
         loaded = true;
         renderer.shadowMap.needsUpdate = true;
         renderSingleFrame();
+        window.setTimeout(() => {
+          if (alive) diegeticUI.prewarm(activeBuildId());
+        }, 450);
       },
       undefined,
       () => {}
@@ -1262,11 +1288,18 @@
         return;
       }
 
-      // Snappy-yet-smooth camera glide (brisk start, silky settle).
-      const alpha = 1 - Math.exp(-6.8 * dt);
-      curPos.lerp(tgtPos, alpha);
-      curQuat.slerp(tgtQuat, alpha);
-      curFov += (tgtFov - curFov) * alpha;
+      // Silky eased cinematic camera glide (gentle start, smooth cruise, soft settle).
+      if (flyT < 1) {
+        flyT = Math.min(1, flyT + dt / flyDur);
+        const e = flyT < 0.5 ? 4 * flyT * flyT * flyT : 1 - Math.pow(-2 * flyT + 2, 3) / 2;
+        curPos.lerpVectors(flyFromPos, tgtPos, e);
+        curQuat.slerpQuaternions(flyFromQuat, tgtQuat, e);
+        curFov = flyFromFov + (tgtFov - flyFromFov) * e;
+      } else {
+        curPos.copy(tgtPos);
+        curQuat.copy(tgtQuat);
+        curFov = tgtFov;
+      }
 
       // Camera stays 100% locked and steady — zero mouse-move wobble or drift.
       camera.position.copy(curPos);
@@ -1349,6 +1382,7 @@
       enchantTable.setOpen(enchantOpen);
       enchantTable.setHover(enchantPeek);
       enchantTable.update(dt);
+      wexSign.update(t, curLanternFactor);
       book.setHoverPeek(enchantPeek);
 
       const bf = book.update(dt, camera, window.innerWidth, window.innerHeight);
@@ -1371,6 +1405,7 @@
       diegeticUI.dispose();
       book.dispose();
       enchantTable.dispose();
+      wexSign.dispose();
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
       glowTex.dispose();

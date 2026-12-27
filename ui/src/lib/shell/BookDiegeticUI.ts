@@ -246,6 +246,7 @@ export class BookDiegeticUI {
   private hoverId: string | null = null;
   private hoverSide: Side | null = null;
   private focusedInput: InputId | null = null;
+  private focusedSide: Side = 'right';
   private activeSlider: { side: Side; id: string } | null = null;
   private cursorBlink = true;
   private blinkTimer = 0;
@@ -285,7 +286,7 @@ export class BookDiegeticUI {
       if (!this.focusedInput) return;
       this.setInputValue(this.focusedInput, this.hiddenInput.value);
       playQuillType();
-      this.markDirty();
+      this.markSideDirty(this.focusedSide);
     };
     const onKey = (e: KeyboardEvent) => {
       if (!this.focusedInput) return;
@@ -300,7 +301,7 @@ export class BookDiegeticUI {
       }
       this.cursorBlink = true;
       this.blinkTimer = 0;
-      this.markDirty();
+      this.markSideDirty(this.focusedSide);
     };
     const onBlur = () => {
       if (performance.now() - this.lastFocusAt < 120) {
@@ -311,7 +312,7 @@ export class BookDiegeticUI {
       }
       if (this.focusedInput) {
         this.focusedInput = null;
-        this.markDirty();
+        this.markSideDirty(this.focusedSide);
       }
     };
     this.hiddenInput.addEventListener('input', onIn);
@@ -426,6 +427,7 @@ export class BookDiegeticUI {
         this.blurInput();
       } else {
         // Prevent browser's default mousedown focus shift onto <canvas>, keeping hiddenInput focused!
+        this.focusedSide = hit.side;
         e.preventDefault();
       }
       if (box.onDrag) {
@@ -881,8 +883,26 @@ export class BookDiegeticUI {
     this.dirtyR = false;
   }
 
+  /** Pre-renders parchment bases & initial builds spread during idle so first click never hitches. */
+  prewarm(versionId: string) {
+    if (this.disposed) return;
+    for (const ch of CHAPTER_ORDER) {
+      this.getBase('left', ch);
+      this.getBase('right', ch);
+    }
+    this.ensureChapterData(this.activeChapter, versionId);
+    if (this.book.getOpenAmount() < 0.08) {
+      this.renderSideToCanvas('left', this.activeChapter, this.book.leftCanvas, true);
+      this.renderSideToCanvas('right', this.activeChapter, this.book.rightCanvas, true);
+      this.book.markDirty('left');
+      this.book.markDirty('right');
+      this.dirtyL = false;
+      this.dirtyR = false;
+    }
+  }
+
   update(dt: number, versionId: string) {
-    if (!this.book.group.visible) return;
+    if (!this.book.group.visible || this.book.getOpenAmount() < 0.08) return;
     if (i18n.locale !== this.lastLang) {
       this.lastLang = i18n.locale;
       this.markDirty();
@@ -892,11 +912,12 @@ export class BookDiegeticUI {
       if (this.blinkTimer >= 0.53) {
         this.blinkTimer = 0;
         this.cursorBlink = !this.cursorBlink;
-        this.markDirty();
+        this.markSideDirty(this.focusedSide);
       }
     }
+    // Single crisp sub-tab reveal (avoid per-frame 5MB texture upload storm!)
     if (this.subTabReveal < 1) {
-      this.subTabReveal = Math.min(1, this.subTabReveal + dt / 0.18);
+      this.subTabReveal = 1;
       this.dirtyR = true;
     }
     // Track reactive store updates cleanly with zero polling overhead
@@ -928,7 +949,6 @@ export class BookDiegeticUI {
       rooms.openError ?? '',
       rooms.error,
       rooms.active?.code ?? '',
-      worldCharacter.turnDeg.toFixed(0),
     ].join('|');
     if (sig !== this.lastSignature) {
       this.lastSignature = sig;
