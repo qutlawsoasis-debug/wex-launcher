@@ -108,8 +108,8 @@
     z-index: 15;
   }
   .dock.sub {
-    background: rgba(9, 11, 16, 0.78);
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    background: transparent;
+    border-top: 0;
   }
 
   button {

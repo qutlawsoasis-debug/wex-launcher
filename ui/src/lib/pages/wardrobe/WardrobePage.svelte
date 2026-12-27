@@ -1089,7 +1089,7 @@
     min-height: 0;
     height: 100%;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, 1fr) 320px;
     gap: 24px;
     align-items: stretch;
   }
@@ -1113,11 +1113,43 @@
     display: inline-flex;
     align-items: center;
     gap: 14px;
-    padding: 6px 8px 6px 14px;
+    padding: 7px 10px 7px 16px;
     border-radius: 999px;
-    background: linear-gradient(155deg, rgba(14, 17, 24, 0.90), rgba(9, 11, 16, 0.94));
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+    background: rgba(11, 13, 19, 0.84);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.44);
+  }
+  .live-hud :global(.stage-tools) {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .live-hud :global(.icon-b) {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    border: 0;
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.82);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  .live-hud :global(.icon-b:hover) {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+  }
+  .live-hud :global(.icon-b[aria-pressed='true']) {
+    background: #fafafa;
+    color: #09090b;
+  }
+  .live-hud :global(.icon-b svg) {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
   }
   .live-meta {
     display: flex;
@@ -1125,30 +1157,67 @@
     gap: 8px;
   }
   .live-meta b {
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
-    color: #fff;
+    color: #fafafa;
   }
   .live-meta span {
-    font-size: 11.5px;
-    color: rgba(255, 255, 255, 0.56);
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.52);
   }
   .wd-panel.wd-float {
     align-self: center;
     max-height: 100%;
     overflow-y: auto;
-    padding: 14px 16px 18px;
-    background: linear-gradient(160deg, rgba(14, 17, 24, 0.90), rgba(9, 11, 16, 0.94));
-    border: 1px solid rgba(255, 255, 255, 0.13);
-    border-radius: 16px;
+    padding: 16px 18px 20px;
+    background: rgba(11, 13, 19, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    border-radius: 20px;
     box-shadow:
-      0 24px 54px rgba(0, 0, 0, 0.50),
-      inset 0 1px 0 rgba(255, 255, 255, 0.10);
-    transform-origin: right center;
-    transform: rotateY(-4deg);
+      0 26px 64px rgba(0, 0, 0, 0.52),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
   }
-  :global([data-reduce-motion="true"]) .wd-panel.wd-float {
-    transform: none !important;
+  .wd-panel.wd-float :global(.drop) {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px dashed rgba(255, 255, 255, 0.18);
+    border-radius: 14px;
+    padding: 16px 14px;
+    text-align: center;
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+  .wd-panel.wd-float :global(.drop:hover:not(:disabled)) {
+    border-color: rgba(255, 255, 255, 0.42);
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .wd-panel.wd-float :global(.skin-card),
+  .wd-panel.wd-float :global(.cape-card) {
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 14px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+    padding: 12px 10px;
+  }
+  .wd-panel.wd-float :global(.skin-card[aria-pressed='true']),
+  .wd-panel.wd-float :global(.cape-card[aria-pressed='true']) {
+    background: rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 0 0 1.5px #fafafa;
+  }
+  .wd-panel.wd-float :global(.tabs) {
+    margin-top: 0;
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  }
+  .wd-panel.wd-float :global(.wd-body) {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .wd-panel.wd-float :global(.wrow) {
+    padding: 12px 0 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    background: transparent;
+    box-shadow: none;
   }
   @media (max-width: 820px) {
     .wd2-live {
@@ -1156,9 +1225,6 @@
     }
     .live-stage {
       height: 220px;
-    }
-    .wd-panel.wd-float {
-      transform: none;
     }
   }
 </style>

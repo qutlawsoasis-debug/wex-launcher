@@ -61,11 +61,8 @@
     align-items: center;
     justify-content: space-between;
     padding: 0 14px 0 24px;
-    background: rgba(9, 11, 16, 0.72);
-    z-index: 20;
-  }
-  .chrome.home {
     background: transparent;
+    z-index: 20;
   }
 
   .mark {

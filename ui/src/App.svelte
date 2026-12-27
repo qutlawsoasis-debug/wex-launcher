@@ -346,7 +346,7 @@
     {#if router.route === 'home'}
       <HomePage />
     {:else if router.route === 'wardrobe'}
-      <div class="wardrobe-shell">
+      <div class="wardrobe-shell wx">
         <WardrobePage />
       </div>
     {:else}
@@ -438,35 +438,58 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    padding: 12px 28px 16px;
+    padding: 16px 28px 18px;
     overflow: hidden;
-    perspective: 1300px;
   }
   .container.sub-3d {
     max-width: none;
     margin: 0;
-    padding: 18px 28px 24px;
+    padding: 18px 28px 28px;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
   }
-  /* Crisp floating side panel — zero backdrop-filter GPU readback lag, zero broken position:fixed modals! */
+  /* Unified calm floating glass-free sheet over the live 3D Minecraft world. */
   .panel-3d {
-    width: min(580px, calc(100vw - 56px));
-    padding: 20px 22px 22px;
-    border-radius: 16px;
-    background: linear-gradient(160deg, rgba(14, 17, 24, 0.90), rgba(9, 11, 16, 0.94));
-    border: 1px solid rgba(255, 255, 255, 0.11);
+    width: min(600px, calc(100vw - 56px));
+    padding: 22px 24px 24px;
+    border-radius: 20px;
+    background: rgba(11, 13, 19, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.10);
     box-shadow:
-      0 22px 54px rgba(0, 0, 0, 0.50),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      0 26px 64px rgba(0, 0, 0, 0.50),
+      inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    gap: 16px;
   }
-  /* Flatten redundant nested dark card borders inside the floating panel so content feels seamless. */
+  /* Single clean surface — remove nested box-in-box clutter across every subpage. */
   .panel-3d :global(.panel),
   .panel-3d :global(.form),
   .panel-3d :global(.tile) {
-    background: rgba(255, 255, 255, 0.03);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  }
+  .panel-3d :global(.btn.blue),
+  .panel-3d :global(.mini.blue),
+  .wardrobe-shell :global(.btn.blue),
+  .wardrobe-shell :global(.mini.blue) {
+    background: #fafafa;
+    color: #09090b;
+  }
+  .panel-3d :global(.btn.blue:hover),
+  .panel-3d :global(.mini.blue:hover),
+  .wardrobe-shell :global(.btn.blue:hover),
+  .wardrobe-shell :global(.mini.blue:hover) {
+    background: #e4e4e7;
+  }
+  .panel-3d :global(.page-title h1) {
+    font-size: 24px;
+    letter-spacing: -0.025em;
+    color: #fafafa;
+  }
+  .panel-3d :global(.page-title p) {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.56);
   }
   .panel-3d.panel-compact {
     width: min(640px, calc(100vw - 56px));
@@ -475,14 +498,8 @@
     border: 0;
     box-shadow: none;
   }
-  .panel-3d.panel-compact :global(.panel),
-  .panel-3d.panel-compact :global(.form),
-  .panel-3d.panel-compact :global(.tile) {
-    background: rgba(255, 255, 255, 0.03);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
-  }
   .panel-3d[data-route="options"] {
-    width: min(760px, calc(100vw - 56px));
+    width: min(740px, calc(100vw - 56px));
   }
   .container {
     max-width: var(--container-max, 1320px);

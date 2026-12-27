@@ -154,16 +154,16 @@
 <style>
   .build-shell {
     max-width: 640px;
-    padding: 20px 22px 22px;
-    border-radius: 16px;
-    background: linear-gradient(160deg, rgba(14, 17, 24, 0.90), rgba(9, 11, 16, 0.94));
-    border: 1px solid rgba(255, 255, 255, 0.11);
+    padding: 22px 24px 24px;
+    border-radius: 20px;
+    background: rgba(11, 13, 19, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.10);
     box-shadow:
-      0 22px 54px rgba(0, 0, 0, 0.50),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      0 26px 64px rgba(0, 0, 0, 0.50),
+      inset 0 1px 0 rgba(255, 255, 255, 0.07);
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
   }
   .build-bar {
     display: flex;

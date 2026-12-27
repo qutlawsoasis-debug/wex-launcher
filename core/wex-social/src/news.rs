@@ -91,12 +91,12 @@ pub fn get_bundled_release_notes() -> Vec<ReleaseNoteVersion> {
             version: format!("v{}", env!("CARGO_PKG_VERSION")),
             internal_version: env!("CARGO_PKG_VERSION").to_string(),
             date_text: "27 декабря 2026".to_string(),
-            short_title: "Фикс лагов FPS и ровные плавающие меню".to_string(),
+            short_title: "Исправлены все меню и полноэкранная сцена".to_string(),
             is_current: true,
             items: vec![
-                ReleaseNoteItem::parse("[Исправлено] Убрано тяжёлое размытие backdrop-filter поверх WebGL2 и ре-рендер UI на каждое движение мыши"),
-                ReleaseNoteItem::parse("[Улучшено] Оптимизация 3D-рендера: 4 умных источника света вместо 9, bloom в 1/2 разрешения, 2× MSAA и пауза при свёрнутом окне"),
-                ReleaseNoteItem::parse("[Исправлено] Плавающие меню выровнены слева без перекосов, размытых шрифтов и двойных рамок; починены модалки в настройках"),
+                ReleaseNoteItem::parse("[Исправлено] Возвращён класс .wx в «Гардеробе» — пропали сырые браузерные кнопки, возвращены плавные вкладки и карточки"),
+                ReleaseNoteItem::parse("[Улучшено] Единый стиль всех подстраниц: чистые скруглённые панели без двойных рамок и белые акцентные кнопки"),
+                ReleaseNoteItem::parse("[Улучшено] Прозрачные шапка и док на всех вкладках — 3D-мир занимает 100% высоты окна"),
             ],
         },
         ReleaseNoteVersion {
