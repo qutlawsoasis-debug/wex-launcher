@@ -507,7 +507,7 @@ export class Book3D {
   private flipping = false;
   private flipT = 0;
   private flipDir: 1 | -1 = 1;
-  private flipDuration = 0.36;
+  private flipDuration = 0.32;
   private pendingChapter: BookChapter = 'builds';
   private settleFade = 1;
 
@@ -573,13 +573,13 @@ export class Book3D {
       const img = raw.image as HTMLImageElement;
       raw.dispose();
 
-      // Right cover front crop from Mojang 64x32 entity book UV: (1, 1, 6, 10)
+      // Pure leather interior crop (rows 1..8 only — excludes #ffd800 gold corner pixels at y=9 and #c0b79a page edge at y=10!)
       const covCv = document.createElement('canvas');
       covCv.width = 64;
       covCv.height = 96;
       const cc = covCv.getContext('2d')!;
       cc.imageSmoothingEnabled = false;
-      cc.drawImage(img, 1, 1, 6, 10, 0, 0, 64, 96);
+      cc.drawImage(img, 1, 1, 6, 8, 0, 0, 64, 96);
       const covTex = new THREE.CanvasTexture(covCv);
       covTex.colorSpace = THREE.SRGBColorSpace;
       covTex.magFilter = THREE.NearestFilter;
@@ -589,13 +589,13 @@ export class Book3D {
       this.leatherMat.map = covTex;
       this.leatherMat.needsUpdate = true;
 
-      // Spine strip crop from Mojang 64x32 UV: (13, 1, 2, 10)
+      // Pure leather spine strip crop (rows 1..8 only — excludes beige page edge at y=10!)
       const spCv = document.createElement('canvas');
       spCv.width = 24;
       spCv.height = 96;
       const sc = spCv.getContext('2d')!;
       sc.imageSmoothingEnabled = false;
-      sc.drawImage(img, 13, 1, 2, 10, 0, 0, 24, 96);
+      sc.drawImage(img, 13, 1, 2, 8, 0, 0, 24, 96);
       const spTex = new THREE.CanvasTexture(spCv);
       spTex.colorSpace = THREE.SRGBColorSpace;
       spTex.magFilter = THREE.NearestFilter;
@@ -1002,15 +1002,16 @@ export class Book3D {
 
     // Open: hover directly above the table (or slide gently forward-left on Wardrobe beside Steve)
     if (isWard) {
-      // Keep book right above table's forward side so full-body Steve stays unobstructed on right!
-      this.tmpGoalPos.set(this.tableAnchor.x + 1.52, this.tableAnchor.y + 0.46 + bob, this.tableAnchor.z - 0.25);
+      // Hover cleanly right over the enchanting table so the entire cover & clasps stay unclipped on screen,
+      // leaving ~215px open breathing room before Steve on the right!
+      this.tmpGoalPos.set(this.tableAnchor.x + 0.40, this.tableAnchor.y + 0.46 + bob, this.tableAnchor.z - 0.15);
       this.tmpGoalQuat.copy(camera.quaternion);
       const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.12);
       this.tmpGoalQuat.multiply(tilt);
       const dist = Math.max(0.8, this.tmpGoalPos.distanceTo(camera.position));
       const baseW = (SPREAD_W / dist) * focalPx;
       const baseH = (SPREAD_H / dist) * focalPx;
-      const fit = Math.min(0.92, Math.max(0.56, Math.min((vw * 0.46) / Math.max(1, baseW), (vh * 0.64) / Math.max(1, baseH))));
+      const fit = Math.min(1.42, Math.max(0.60, Math.min((vw * 0.44) / Math.max(1, baseW), (vh * 0.58) / Math.max(1, baseH))));
       return { focalPx, tgtScale: fit, isWard: true, rotYDeg: 6.8 };
     }
 
@@ -1053,8 +1054,8 @@ export class Book3D {
     this.clockT += dt;
     this.idleSpin = (this.idleSpin + dt * 0.72 * (1 - this.openAmt)) % (Math.PI * 2);
 
-    const kOpen = 1 - Math.exp(-6.8 * dt);
-    const kMove = 1 - Math.exp(-5.4 * dt);
+    const kOpen = 1 - Math.exp(-9.5 * dt);
+    const kMove = 1 - Math.exp(-7.8 * dt);
 
     const tgtOpen = this.isOpen ? 1 : 0;
     this.openAmt += (tgtOpen - this.openAmt) * kOpen;
@@ -1187,7 +1188,7 @@ export class Book3D {
       flipDir: this.flipDir,
       flipProgress: this.flipping ? this.flipT : 0,
       opacity: settledOpacity,
-      interactive: !this.flipping && settledOpacity > 0.65,
+      interactive: !this.flipping && settledOpacity > 0.55,
       perspPx: focalPx,
       closedLeftPx: cx,
       closedTopPx: cy,

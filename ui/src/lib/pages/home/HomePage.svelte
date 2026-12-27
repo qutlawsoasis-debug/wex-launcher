@@ -134,6 +134,7 @@
     justify-content: center;
     padding: 0 32px;
     background: transparent;
+    pointer-events: none;
   }
 
   .center {
@@ -148,12 +149,14 @@
     gap: 18px;
     width: 100%;
     max-width: 480px;
+    pointer-events: none;
   }
 
   .versions {
     display: inline-flex;
     align-items: center;
     gap: 20px;
+    pointer-events: auto;
   }
 
   .versions button {
@@ -235,6 +238,7 @@
     justify-content: center;
     gap: 9px;
     cursor: pointer;
+    pointer-events: auto;
     transition: background-color 140ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
   }
   .play:hover:not(:disabled) {

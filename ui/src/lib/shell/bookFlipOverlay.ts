@@ -60,6 +60,8 @@ function cloneColContent(src: HTMLElement): HTMLElement {
   }
 
   clone.dataset.scrollTop = String(src.scrollTop || 0);
+  clone.style.visibility = '';
+  clone.style.opacity = '';
   clone.classList.add('book-flip-inner');
   return clone;
 }
@@ -214,8 +216,16 @@ export function updateBookFlipVisual(
 
   // Wait until Svelte has flushed the incoming route/tab (>= 0.04), well before the 0.50 midpoint!
   if ((!snapshot.newLeftSheet || !snapshot.newRightSheet) && flipProgress >= 0.04) {
+    // Temporarily clear visibility on live columns so we never clone style="visibility: hidden"
+    // onto the incoming page sheet (which produced a blank turning/resting leaf!).
+    const prevVisL = liveL.style.visibility;
+    const prevVisR = liveR.style.visibility;
+    liveL.style.visibility = '';
+    liveR.style.visibility = '';
     snapshot.newLeftSheet = makePageSheet('left', liveL);
     snapshot.newRightSheet = makePageSheet('right', liveR);
+    liveL.style.visibility = prevVisL;
+    liveR.style.visibility = prevVisR;
     snapshot.newLeftSheet.style.display = 'none';
     snapshot.newRightSheet.style.display = 'none';
     layerEl.appendChild(snapshot.newLeftSheet);
@@ -231,8 +241,9 @@ export function updateBookFlipVisual(
 
   host.setAttribute('data-flipping', 'true');
 
-  // Generous 4400px perspective keeps outer edges crisp & strictly inside the leather cover rim!
-  const P = 4400;
+  // Generous 11000px perspective keeps outer edges crisp & strictly inside the 42px leather cover rim
+  // (at 90deg max flare is ~16px instead of 44px, so turning sheets NEVER overlap the top bookmark ribbons!).
+  const P = 11000;
   const eased = easeCubicInOut(flipProgress);
   const w = wingDeg.toFixed(2);
 

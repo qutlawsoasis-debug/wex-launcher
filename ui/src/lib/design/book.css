@@ -69,7 +69,7 @@
 .book-spread {
   width: 100%;
   height: 100%;
-  padding: 50px 56px 54px;
+  padding: 50px 56px 60px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   column-gap: 72px;
@@ -611,11 +611,11 @@
 }
 
 .book-overlay .empty {
-  margin: 10px 0;
-  padding: 24px 20px;
+  margin: 6px 0;
+  padding: 16px 16px;
   text-align: center;
   color: #5c4026;
-  font-size: 15.5px;
+  font-size: 15px;
   font-style: italic;
   border: 1px dashed rgba(92, 58, 26, 0.26);
   background: rgba(112, 74, 34, 0.035);
@@ -690,10 +690,12 @@
   transition: none !important;
 }
 
-.book-overlay[data-flipping='true'] .btab-anim,
-.book-overlay[data-flipping='true'] .ftab-anim,
-.book-overlay[data-flipping='true'] .tab-anim,
-.book-overlay[data-flipping='true'] .sgroup {
+/* The 3D turning leaf itself is the transition; disable inner fade-from-0 animations
+   inside the book so right-page content never blinks blank right as the leaf lands! */
+.book-overlay .btab-anim,
+.book-overlay .ftab-anim,
+.book-overlay .tab-anim,
+.book-overlay .sgroup {
   animation: none !important;
 }
 
@@ -767,16 +769,18 @@
   right: 22px;
 }
 
-/* Exact inner .book-col coordinates matching .book-spread (padding 50/56/54, col-gap 72) */
+/* Exact inner .book-col coordinates matching .book-spread (padding 50/56/60, col-gap 72) */
 .book-flip-inner {
   position: absolute !important;
   top: 50px !important;
-  height: 550px !important;
+  height: 544px !important;
   width: 428px !important;
   overflow: hidden !important;
   transform: none !important;
   background: none !important;
   margin: 0 !important;
+  visibility: visible !important;
+  opacity: 1 !important;
 }
 
 .book-flip-sheet.sheet-left .book-flip-inner {

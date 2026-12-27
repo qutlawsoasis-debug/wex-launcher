@@ -27,7 +27,12 @@ export type JoinStep = 'idle' | 'checking_mods' | 'downloading_mods' | 'connecti
 
 function message(e: unknown, fallback: string): string {
   if (typeof e === 'string') return e;
-  if (e instanceof Error && e.message) return e.message;
+  if (e instanceof Error && e.message) {
+    if (e instanceof TypeError || /cannot read properties|__tauri|reading 'invoke'/i.test(e.message)) {
+      return fallback;
+    }
+    return e.message;
+  }
   return fallback;
 }
 

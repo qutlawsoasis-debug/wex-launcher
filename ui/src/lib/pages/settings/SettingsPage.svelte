@@ -67,7 +67,7 @@
   let usedMb = $state<number | null>(null);
   const totalMb = $derived(s && Number(s.total_memory_mb) > 0 ? Number(s.total_memory_mb) : 0);
   const totalGb = $derived(Math.round(totalMb / 1024));
-  const maxGb = $derived(Math.max(2, Math.min(totalGb - 2, 32)));
+  const maxGb = $derived(totalGb > 4 ? Math.min(totalGb - 2, 32) : 16);
   /** Windows and apps use what core measures now; nothing is assumed when it is unknown. */
   const usedGb = $derived(usedMb !== null ? Math.round((usedMb / 1024) * 10) / 10 : null);
   const freeGb = $derived(usedGb !== null ? Math.max(0, Math.round((totalMb / 1024 - usedGb - memGb) * 10) / 10) : null);

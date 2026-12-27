@@ -216,6 +216,13 @@
   section + div {
     margin-top: 28px;
   }
+  :global(.book-overlay) section + section,
+  :global(.book-overlay) section + div {
+    margin-top: 14px;
+  }
+  :global(.book-overlay) .join {
+    padding: 4px 0 2px;
+  }
   .notice {
     display: flex;
     align-items: center;

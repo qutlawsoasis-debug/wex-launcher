@@ -1241,7 +1241,7 @@
       }
 
       // Snappy-yet-smooth camera glide (brisk start, silky settle).
-      const alpha = 1 - Math.exp(-4.6 * dt);
+      const alpha = 1 - Math.exp(-6.8 * dt);
       curPos.lerp(tgtPos, alpha);
       curQuat.slerp(tgtQuat, alpha);
       curFov += (tgtFov - curFov) * alpha;

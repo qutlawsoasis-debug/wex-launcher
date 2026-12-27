@@ -36,8 +36,8 @@
   let instant = $state(false);
   /** Explicit auto-turn from its button (normal speed). */
   let auto = $state(false);
-  /** Until the user touches the model it turns slowly by itself. */
-  let touched = $state(false);
+  /** Keep the character in a flattering front 3/4 view until the user drags, turns, or enables Auto-turn. */
+  let touched = $state(true);
   let rigEl: HTMLElement | undefined = $state();
   let glCanvas: HTMLCanvasElement | undefined = $state();
   /** The WebGL model once it is ready; null means the CSS model is shown. */
