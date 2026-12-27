@@ -1,18 +1,20 @@
 /**
- * Real-content 3D book page-flip overlay engine.
+ * Real-content single-leaf 3D book page-flip engine.
  *
- * Instead of hiding text (`opacity: 0`) during a Three.js page turn, this
- * module snapshots the outgoing left/right `.book-col` DOM nodes (including
- * live input values & canvas bitmaps) right before a tab or chapter change,
- * and drives BOTH the outgoing clone AND the incoming live page in 3D lockstep
- * with Book3D's exact easing curve — so real text, stamps, search fields, and
- * skin previews physically stay printed ON the turning parchment page.
+ * Renders the turning parchment leaf as a SINGLE spine-hinged 520x654 sheet
+ * aligned pixel-for-pixel with the real 3D book's resting pages (Book3D's
+ * redundant WebGL flipGroup is hidden while this sheet sweeps across).
+ *
+ * Uses generous perspective(3600px) so the outer edge lifts gracefully with
+ * authentic 3D depth instead of ballooning past the book cover edges.
  */
 
 interface FlipSnapshot {
   dir: 1 | -1;
-  leftClone: HTMLElement;
-  rightClone: HTMLElement;
+  oldLeftSheet: HTMLElement;
+  oldRightSheet: HTMLElement;
+  newLeftSheet: HTMLElement | null;
+  newRightSheet: HTMLElement | null;
   createdAt: number;
 }
 
@@ -23,9 +25,8 @@ let shadeLeftEl: HTMLElement | null = null;
 let shadeRightEl: HTMLElement | null = null;
 let wasFlipping = false;
 
-function cloneColumn(src: HTMLElement): HTMLElement {
+function cloneColContent(src: HTMLElement): HTMLElement {
   const clone = src.cloneNode(true) as HTMLElement;
-  // Strip IDs & interactive semantics so duplicate clones never break a11y/focus
   clone.removeAttribute('id');
   clone.removeAttribute('role');
   clone.setAttribute('aria-hidden', 'true');
@@ -35,13 +36,17 @@ function cloneColumn(src: HTMLElement): HTMLElement {
   });
 
   // Preserve live form values
-  const srcInputs = src.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select');
-  const dstInputs = clone.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select');
+  const srcInputs = src.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+    'input, textarea, select'
+  );
+  const dstInputs = clone.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+    'input, textarea, select'
+  );
   for (let i = 0; i < Math.min(srcInputs.length, dstInputs.length); i++) {
     dstInputs[i].value = srcInputs[i].value;
   }
 
-  // Preserve canvas pixels (e.g. Wardrobe skin/cape pixel thumbnails)
+  // Preserve canvas pixels (e.g. Wardrobe skin/cape thumbnails)
   const srcCvs = src.querySelectorAll('canvas');
   const dstCvs = clone.querySelectorAll('canvas');
   for (let i = 0; i < Math.min(srcCvs.length, dstCvs.length); i++) {
@@ -54,15 +59,31 @@ function cloneColumn(src: HTMLElement): HTMLElement {
     }
   }
 
-  // Preserve scroll offset visually & keep original Svelte scope classes so gaps match 1:1
   clone.dataset.scrollTop = String(src.scrollTop || 0);
-  clone.classList.add('book-flip-col');
+  clone.classList.add('book-flip-inner');
   return clone;
+}
+
+/** Wraps a cloned `.book-col` inside an exact 520x654 spine-hinged parchment sheet. */
+function makePageSheet(side: 'left' | 'right', colSrc: HTMLElement): HTMLElement {
+  const sheet = document.createElement('div');
+  sheet.className = `book-flip-sheet sheet-${side}`;
+  sheet.setAttribute('aria-hidden', 'true');
+
+  const inner = cloneColContent(colSrc);
+  sheet.appendChild(inner);
+  sheet.dataset.innerScrollTop = inner.dataset.scrollTop || '0';
+  return sheet;
+}
+
+function restoreInnerScroll(sheet: HTMLElement | null) {
+  if (!sheet) return;
+  const inner = sheet.querySelector<HTMLElement>('.book-flip-inner');
+  if (inner) inner.scrollTop = Number(sheet.dataset.innerScrollTop || 0);
 }
 
 export function setActiveBookOverlay(el: HTMLElement | null): void {
   activeOverlay = el;
-  // If a cross-route flip just mounted a new .book-overlay (e.g. Builds -> Wardrobe), attach immediately!
   if (el && snapshot) {
     mountLayer(el, snapshot);
   }
@@ -78,15 +99,33 @@ export function captureBookFlip(dir: 1 | -1 = 1): void {
   if (document.documentElement.dataset.reduceMotion === 'true') return;
   const host = activeOverlay ?? document.querySelector<HTMLElement>('.book-overlay');
   if (!host) return;
-  const cols = host.querySelectorAll<HTMLElement>('.book-col');
+  const cols = host.querySelectorAll<HTMLElement>('.book-spread .book-col');
   if (cols.length < 2) return;
 
-  const leftClone = cloneColumn(cols[0]);
-  const rightClone = cloneColumn(cols[1]);
-  leftClone.classList.add('flip-left');
-  rightClone.classList.add('flip-right');
+  // Clean up any previous in-flight flip layer before snapshotting fresh live columns
+  if (layerEl) {
+    layerEl.remove();
+    layerEl = null;
+    shadeLeftEl = null;
+    shadeRightEl = null;
+  }
+  host.removeAttribute('data-flipping');
+  cols.forEach((col) => {
+    col.style.visibility = '';
+  });
 
-  snapshot = { dir, leftClone, rightClone, createdAt: performance.now() };
+  const oldLeftSheet = makePageSheet('left', cols[0]);
+  const oldRightSheet = makePageSheet('right', cols[1]);
+
+  snapshot = {
+    dir,
+    oldLeftSheet,
+    oldRightSheet,
+    newLeftSheet: null,
+    newRightSheet: null,
+    createdAt: performance.now(),
+  };
+  wasFlipping = false;
   mountLayer(host, snapshot);
 }
 
@@ -104,13 +143,16 @@ function mountLayer(host: HTMLElement, snap: FlipSnapshot): void {
 
   layer.appendChild(sL);
   layer.appendChild(sR);
-  layer.appendChild(snap.leftClone);
-  layer.appendChild(snap.rightClone);
+  layer.appendChild(snap.oldLeftSheet);
+  layer.appendChild(snap.oldRightSheet);
+  if (snap.newLeftSheet) layer.appendChild(snap.newLeftSheet);
+  if (snap.newRightSheet) layer.appendChild(snap.newRightSheet);
   host.appendChild(layer);
 
-  // Restore scroll positions after nodes are inserted into DOM
-  snap.leftClone.scrollTop = Number(snap.leftClone.dataset.scrollTop || 0);
-  snap.rightClone.scrollTop = Number(snap.rightClone.dataset.scrollTop || 0);
+  restoreInnerScroll(snap.oldLeftSheet);
+  restoreInnerScroll(snap.oldRightSheet);
+  restoreInnerScroll(snap.newLeftSheet);
+  restoreInnerScroll(snap.newRightSheet);
 
   layerEl = layer;
   shadeLeftEl = sL;
@@ -127,15 +169,9 @@ function clearFlipStyles(host: HTMLElement | null): void {
   snapshot = null;
   if (!host) return;
   host.removeAttribute('data-flipping');
-  const cols = host.querySelectorAll<HTMLElement>('.book-col');
+  const cols = host.querySelectorAll<HTMLElement>('.book-spread .book-col');
   cols.forEach((col) => {
-    col.style.transform = '';
-    col.style.zIndex = '';
     col.style.visibility = '';
-    col.style.background = '';
-    col.style.borderRadius = '';
-    col.style.boxShadow = '';
-    col.style.filter = '';
   });
 }
 
@@ -144,22 +180,18 @@ function easeCubicInOut(t: number): number {
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 }
 
-const LEAF_BG_LEFT = 'linear-gradient(to left, #caa974 0%, #eadab4 10%, #f4e8ca 72%, #e0cb9e 100%)';
-const LEAF_BG_RIGHT = 'linear-gradient(to right, #caa974 0%, #eadab4 10%, #f4e8ca 72%, #e0cb9e 100%)';
-
-/** Called every animation frame from bindBookOverlay in exact lockstep with Book3D.ts. */
+/** Called every animation frame from bindBookOverlay in lockstep with Book3D.ts. */
 export function updateBookFlipVisual(
   host: HTMLElement,
   flipping: boolean,
   flipDir: 1 | -1,
   flipProgress: number,
   wingDeg: number,
-  perspPx: number
+  _perspPx: number
 ): void {
   if (!flipping) {
     if (wasFlipping || layerEl || snapshot) {
-      // Allow a brief grace window if snapshot was just captured right before Book3D starts flipping
-      if (snapshot && performance.now() - snapshot.createdAt < 90 && !wasFlipping) {
+      if (snapshot && performance.now() - snapshot.createdAt < 100 && !wasFlipping) {
         return;
       }
       wasFlipping = false;
@@ -175,143 +207,143 @@ export function updateBookFlipVisual(
   }
   if (!layerEl || !shadeLeftEl || !shadeRightEl) return;
 
-  const cols = host.querySelectorAll<HTMLElement>('.book-col');
+  const cols = host.querySelectorAll<HTMLElement>('.book-spread .book-col');
   if (cols.length < 2) return;
   const liveL = cols[0];
   const liveR = cols[1];
-  const oldL = snapshot.leftClone;
-  const oldR = snapshot.rightClone;
+
+  // Wait until Svelte has flushed the incoming route/tab (>= 0.04), well before the 0.50 midpoint!
+  if ((!snapshot.newLeftSheet || !snapshot.newRightSheet) && flipProgress >= 0.04) {
+    snapshot.newLeftSheet = makePageSheet('left', liveL);
+    snapshot.newRightSheet = makePageSheet('right', liveR);
+    snapshot.newLeftSheet.style.display = 'none';
+    snapshot.newRightSheet.style.display = 'none';
+    layerEl.appendChild(snapshot.newLeftSheet);
+    layerEl.appendChild(snapshot.newRightSheet);
+    restoreInnerScroll(snapshot.newLeftSheet);
+    restoreInnerScroll(snapshot.newRightSheet);
+  }
+
+  const oldL = snapshot.oldLeftSheet;
+  const oldR = snapshot.oldRightSheet;
+  const newL = snapshot.newLeftSheet;
+  const newR = snapshot.newRightSheet;
 
   host.setAttribute('data-flipping', 'true');
-  const p = Math.max(900, Math.round(perspPx));
+
+  // Generous 4400px perspective keeps outer edges crisp & strictly inside the leather cover rim!
+  const P = 4400;
   const eased = easeCubicInOut(flipProgress);
   const w = wingDeg.toFixed(2);
 
-  // Reset per-frame defaults
-  oldL.style.display = 'flex';
-  oldR.style.display = 'flex';
-  liveL.style.visibility = 'visible';
-  liveR.style.visibility = 'visible';
+  // Reset per-frame visibility & shading
+  oldL.style.display = 'none';
+  oldR.style.display = 'none';
+  if (newL) newL.style.display = 'none';
+  if (newR) newR.style.display = 'none';
   oldL.style.filter = '';
   oldR.style.filter = '';
-  liveL.style.filter = '';
-  liveR.style.filter = '';
+  if (newL) newL.style.filter = '';
+  if (newR) newR.style.filter = '';
   oldL.style.boxShadow = '';
   oldR.style.boxShadow = '';
-  liveL.style.boxShadow = '';
-  liveR.style.boxShadow = '';
+  if (newL) newL.style.boxShadow = '';
+  if (newR) newR.style.boxShadow = '';
+  liveL.style.visibility = 'hidden';
+  liveR.style.visibility = 'hidden';
 
   if (flipDir === 1) {
-    // FORWARD: right page lifts from right side, arcs over the spine, lands on the left side!
-    if (eased <= 0.5) {
-      const k = eased * 2; // 0 -> 1
-      const deg = k * 90;
-      const shade = 1 - k * 0.16;
-
-      // Left resting side still shows OLD left page cleanly
-      liveL.style.visibility = 'hidden';
-      oldL.style.zIndex = '3';
-      oldL.style.transformOrigin = 'right center';
-      oldL.style.transform = `perspective(${p}px) rotateY(${w}deg)`;
-      oldL.style.background = LEAF_BG_LEFT;
-
-      // Right resting side ALREADY reveals NEW right page underneath a receding shadow
-      liveR.style.zIndex = '1';
-      liveR.style.transformOrigin = 'left center';
-      liveR.style.transform = `perspective(${p}px) rotateY(-${w}deg)`;
-      liveR.style.background = '';
-
-      shadeLeftEl.style.opacity = '0';
-      shadeRightEl.style.opacity = ((1 - k) * 0.34).toFixed(3);
-
-      // Turning leaf: OLD right page physically lifting toward the camera!
-      oldR.style.zIndex = '6';
-      oldR.style.transformOrigin = 'left center';
-      oldR.style.transform = `perspective(${p}px) rotateY(-${deg.toFixed(2)}deg)`;
-      oldR.style.background = LEAF_BG_RIGHT;
-      oldR.style.filter = `brightness(${shade.toFixed(3)})`;
-      oldR.style.boxShadow = '10px 0 24px rgba(24, 12, 4, 0.28)';
-    } else {
-      const k = (eased - 0.5) * 2; // 0 -> 1
-      const deg = (1 - k) * 90;
-      const shade = 0.84 + k * 0.16;
-
-      // Right side is now fully revealed & flat
-      oldR.style.display = 'none';
-      liveR.style.zIndex = '1';
-      liveR.style.transformOrigin = 'left center';
-      liveR.style.transform = `perspective(${p}px) rotateY(-${w}deg)`;
-      liveR.style.background = '';
-
-      // Left side still shows OLD left page until the turning leaf settles over it
-      oldL.style.zIndex = '2';
-      oldL.style.transformOrigin = 'right center';
-      oldL.style.transform = `perspective(${p}px) rotateY(${w}deg)`;
-      oldL.style.background = LEAF_BG_LEFT;
-
-      shadeRightEl.style.opacity = '0';
-      shadeLeftEl.style.opacity = (k * 0.22 * (1 - k * 0.85)).toFixed(3);
-
-      // Turning leaf back: LIVE NEW left page swinging smoothly down onto the left stack!
-      liveL.style.zIndex = '6';
-      liveL.style.transformOrigin = 'right center';
-      liveL.style.transform = `perspective(${p}px) rotateY(${deg.toFixed(2)}deg)`;
-      liveL.style.background = LEAF_BG_LEFT;
-      liveL.style.filter = `brightness(${shade.toFixed(3)})`;
-      liveL.style.boxShadow = '-10px 0 24px rgba(24, 12, 4, 0.26)';
-    }
-  } else {
-    // BACKWARD: left page lifts from left side, arcs over the spine, lands on the right side!
+    // FORWARD: right page lifts from right, crosses spine, settles on left
     if (eased <= 0.5) {
       const k = eased * 2;
       const deg = k * 90;
-      const shade = 1 - k * 0.16;
+      const shade = 1 - k * 0.14;
 
-      liveR.style.visibility = 'hidden';
-      oldR.style.zIndex = '3';
-      oldR.style.transformOrigin = 'left center';
-      oldR.style.transform = `perspective(${p}px) rotateY(-${w}deg)`;
-      oldR.style.background = LEAF_BG_RIGHT;
+      // Left resting page = OLD left
+      oldL.style.display = 'block';
+      oldL.style.zIndex = '2';
+      oldL.style.transform = `perspective(${P}px) rotateY(${w}deg)`;
 
-      liveL.style.zIndex = '1';
-      liveL.style.transformOrigin = 'right center';
-      liveL.style.transform = `perspective(${p}px) rotateY(${w}deg)`;
-      liveL.style.background = '';
+      // Right resting page = NEW right revealed underneath receding shadow
+      liveR.style.visibility = 'visible';
+      shadeLeftEl.style.opacity = '0';
+      shadeRightEl.style.opacity = ((1 - k) * 0.30).toFixed(3);
 
-      shadeRightEl.style.opacity = '0';
-      shadeLeftEl.style.opacity = ((1 - k) * 0.34).toFixed(3);
-
-      oldL.style.zIndex = '6';
-      oldL.style.transformOrigin = 'right center';
-      oldL.style.transform = `perspective(${p}px) rotateY(${deg.toFixed(2)}deg)`;
-      oldL.style.background = LEAF_BG_LEFT;
-      oldL.style.filter = `brightness(${shade.toFixed(3)})`;
-      oldL.style.boxShadow = '-10px 0 24px rgba(24, 12, 4, 0.28)';
+      // Turning leaf = OLD right lifting up from spine
+      oldR.style.display = 'block';
+      oldR.style.zIndex = '6';
+      oldR.style.transform = `perspective(${P}px) rotateY(-${deg.toFixed(2)}deg)`;
+      oldR.style.filter = `brightness(${shade.toFixed(3)})`;
+      oldR.style.boxShadow = '8px 0 20px rgba(32, 16, 6, 0.24)';
     } else {
       const k = (eased - 0.5) * 2;
       const deg = (1 - k) * 90;
-      const shade = 0.84 + k * 0.16;
+      const shade = 0.86 + k * 0.14;
 
-      oldL.style.display = 'none';
-      liveL.style.zIndex = '1';
-      liveL.style.transformOrigin = 'right center';
-      liveL.style.transform = `perspective(${p}px) rotateY(${w}deg)`;
-      liveL.style.background = '';
+      // Right resting page = NEW right cleanly revealed
+      liveR.style.visibility = 'visible';
 
+      // Left resting page = OLD left waiting under soft closing shadow
+      oldL.style.display = 'block';
+      oldL.style.zIndex = '2';
+      oldL.style.transform = `perspective(${P}px) rotateY(${w}deg)`;
+
+      shadeRightEl.style.opacity = '0';
+      shadeLeftEl.style.opacity = ((1 - k) * 0.26).toFixed(3);
+
+      // Turning leaf back = NEW left swinging down cleanly to cover OLD left
+      if (newL) {
+        newL.style.display = 'block';
+        newL.style.zIndex = '6';
+        newL.style.transform = `perspective(${P}px) rotateY(${deg.toFixed(2)}deg)`;
+        newL.style.filter = `brightness(${shade.toFixed(3)})`;
+        newL.style.boxShadow = '-8px 0 20px rgba(32, 16, 6, 0.22)';
+      }
+    }
+  } else {
+    // BACKWARD: left page lifts from left, crosses spine, settles on right
+    if (eased <= 0.5) {
+      const k = eased * 2;
+      const deg = k * 90;
+      const shade = 1 - k * 0.14;
+
+      // Right resting page = OLD right
+      oldR.style.display = 'block';
       oldR.style.zIndex = '2';
-      oldR.style.transformOrigin = 'left center';
-      oldR.style.transform = `perspective(${p}px) rotateY(-${w}deg)`;
-      oldR.style.background = LEAF_BG_RIGHT;
+      oldR.style.transform = `perspective(${P}px) rotateY(-${w}deg)`;
+
+      // Left resting page = NEW left revealed underneath receding shadow
+      liveL.style.visibility = 'visible';
+      shadeRightEl.style.opacity = '0';
+      shadeLeftEl.style.opacity = ((1 - k) * 0.30).toFixed(3);
+
+      // Turning leaf = OLD left lifting up from spine
+      oldL.style.display = 'block';
+      oldL.style.zIndex = '6';
+      oldL.style.transform = `perspective(${P}px) rotateY(${deg.toFixed(2)}deg)`;
+      oldL.style.filter = `brightness(${shade.toFixed(3)})`;
+      oldL.style.boxShadow = '-8px 0 20px rgba(32, 16, 6, 0.24)';
+    } else {
+      const k = (eased - 0.5) * 2;
+      const deg = (1 - k) * 90;
+      const shade = 0.86 + k * 0.14;
+
+      liveL.style.visibility = 'visible';
+
+      oldR.style.display = 'block';
+      oldR.style.zIndex = '2';
+      oldR.style.transform = `perspective(${P}px) rotateY(-${w}deg)`;
 
       shadeLeftEl.style.opacity = '0';
-      shadeRightEl.style.opacity = (k * 0.22 * (1 - k * 0.85)).toFixed(3);
+      shadeRightEl.style.opacity = ((1 - k) * 0.26).toFixed(3);
 
-      liveR.style.zIndex = '6';
-      liveR.style.transformOrigin = 'left center';
-      liveR.style.transform = `perspective(${p}px) rotateY(-${deg.toFixed(2)}deg)`;
-      liveR.style.background = LEAF_BG_RIGHT;
-      liveR.style.filter = `brightness(${shade.toFixed(3)})`;
-      liveR.style.boxShadow = '10px 0 24px rgba(24, 12, 4, 0.26)';
+      if (newR) {
+        newR.style.display = 'block';
+        newR.style.zIndex = '6';
+        newR.style.transform = `perspective(${P}px) rotateY(-${deg.toFixed(2)}deg)`;
+        newR.style.filter = `brightness(${shade.toFixed(3)})`;
+        newR.style.boxShadow = '8px 0 20px rgba(32, 16, 6, 0.22)';
+      }
     }
   }
 }

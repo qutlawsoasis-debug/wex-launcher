@@ -507,7 +507,7 @@ export class Book3D {
   private flipping = false;
   private flipT = 0;
   private flipDir: 1 | -1 = 1;
-  private flipDuration = 0.48;
+  private flipDuration = 0.36;
   private pendingChapter: BookChapter = 'builds';
   private settleFade = 1;
 
@@ -912,9 +912,8 @@ export class Book3D {
       lMat.map = lMat.emissiveMap = this.getRestTex('left', toCh);
       lMat.needsUpdate = true;
     }
-    fMat.needsUpdate = true;
-    bMat.needsUpdate = true;
-    this.flipGroup.visible = true;
+    // Keep WebGL turning mesh hidden — the real-content spine-hinged DOM parchment sheet handles the single clean flip!
+    this.flipGroup.visible = false;
   }
 
   triggerMiniFlip(dir: 1 | -1) {
@@ -1140,7 +1139,7 @@ export class Book3D {
       this.ribbonMeshes[i].position.y += (targetRibY - this.ribbonMeshes[i].position.y) * Math.min(1, 10 * dt);
     }
 
-    // Update curved 3D page flip
+    // Advance flip timer (real-content single parchment sheet animates in lockstep on the DOM layer!)
     if (this.flipping) {
       this.flipT += dt / this.flipDuration;
       if (this.flipT >= 1) {
@@ -1149,8 +1148,7 @@ export class Book3D {
         this.activeChapter = this.pendingChapter;
         this.applyRestChapter(this.activeChapter);
       } else {
-        const progress = this.flipDir === 1 ? this.flipT : 1 - this.flipT;
-        this.deformFlipLeaf(progress, Math.max(lThick, rThick) + 0.006);
+        this.flipGroup.visible = false;
       }
     } else {
       this.settleFade += (1 - this.settleFade) * Math.min(1, 10 * dt);
