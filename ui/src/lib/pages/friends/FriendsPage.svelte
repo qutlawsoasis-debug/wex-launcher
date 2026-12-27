@@ -16,6 +16,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { indicator } from '../../shell/indicator';
+  import { triggerPageFlip } from '../../shell/bookBridge';
   import { toasts } from '../../shell/toast.svelte';
   import { call } from '../../shell/ipc';
   import { formatError } from '../../design/errors';
@@ -131,6 +132,14 @@
     }
   }
 
+  const FR_TABS: Array<'friends' | 'rooms' | 'server' | 'cloud'> = ['friends', 'rooms', 'server', 'cloud'];
+  function selectTab(next: 'friends' | 'rooms' | 'server' | 'cloud') {
+    if (next === tab) return;
+    const dir: 1 | -1 = FR_TABS.indexOf(next) >= FR_TABS.indexOf(tab) ? 1 : -1;
+    tab = next;
+    triggerPageFlip(dir);
+  }
+
   async function join(f: FriendItem) {
     if (!f.lobby_code) return;
     try {
@@ -142,295 +151,261 @@
   }
 </script>
 
-<div class="fr-head">
-  <div class="page-title">
+<div class="book-col fr-left">
+  <span class="book-eyebrow">Глава III</span>
+  <div>
     <h1>{t('shell.nav_friends')}</h1>
-    <p>{t('friends2.subtitle')}</p>
+    <p class="book-sub">{t('friends2.subtitle')}</p>
   </div>
-  <div class="fr-tabs" role="tablist" aria-label={t('shell.nav_friends')}>
-    <button type="button" role="tab" aria-selected={tab === 'friends'} onclick={() => (tab = 'friends')}>{t('friends2.tab_friends')}</button>
-    <button type="button" role="tab" aria-selected={tab === 'rooms'} onclick={() => (tab = 'rooms')}>{t('friends2.tab_rooms')}</button>
-    <button type="button" role="tab" aria-selected={tab === 'server'} onclick={() => (tab = 'server')}>{t('friends2.tab_server')}</button>
-    <button type="button" role="tab" aria-selected={tab === 'cloud'} onclick={() => (tab = 'cloud')}>{t('friends2.tab_cloud')}</button>
+
+  <div class="book-chips" role="tablist" aria-label={t('shell.nav_friends')}>
+    <button type="button" role="tab" aria-selected={tab === 'friends'} onclick={() => selectTab('friends')}>{t('friends2.tab_friends')}</button>
+    <button type="button" role="tab" aria-selected={tab === 'rooms'} onclick={() => selectTab('rooms')}>{t('friends2.tab_rooms')}</button>
+    <button type="button" role="tab" aria-selected={tab === 'server'} onclick={() => selectTab('server')}>{t('friends2.tab_server')}</button>
+    <button type="button" role="tab" aria-selected={tab === 'cloud'} onclick={() => selectTab('cloud')}>{t('friends2.tab_cloud')}</button>
   </div>
+
+  {#if tab === 'friends'}
+    <hr class="book-rule" />
+    {#if signedIn}
+      <div class="form me-form">
+        {#if conn.friend_code}
+          <div class="frow full">
+            <div><div class="l">{t('friends2.your_code')}</div><div class="d">{t('friends2.your_code_d', { nick: conn.nick ?? '' })}</div></div>
+            <div class="code-row">
+              <span class="code" aria-label={t('friends2.your_code')}>{conn.friend_code}</span>
+              <button type="button" class="mini" onclick={copyCode}>{t('friends2.copy_code')}</button>
+            </div>
+          </div>
+        {/if}
+        <form class="frow full" onsubmit={addFriend}>
+          <div><label class="l" for="friend-code">{t('friends2.add_label')}</label><div class="d">{t('friends2.add_d')}</div></div>
+          <div class="code-row">
+            <input id="friend-code" class="field" bind:value={addCode} maxlength="32" autocomplete="off" spellcheck="false" placeholder={t('friends2.add_placeholder')} />
+            <button type="submit" class="mini blue" disabled={!addCode.trim() || adding}>{adding ? t('friends2.adding') : t('friends2.add')}</button>
+          </div>
+        </form>
+      </div>
+    {:else if notice}
+      <div class="fr-notice" role="status" aria-busy={notice.busy}>
+        <span class="notice-ic" aria-hidden="true">
+          <svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path d="M3 2h5v5H3V2zm-1 7h7v5H2V9zm8-5h4v4h-4V4zm-1 6h5v4H9v-4z" fill="currentColor" /></svg>
+        </span>
+        <div class="notice-text">
+          <b>{notice.title}</b>
+          <span>{notice.text} {t('friends2.rooms_hint')}</span>
+        </div>
+        {#if notice.retry}
+          <button type="button" class="btn blue" disabled={retrying} onclick={retry}>{retrying ? t('friends2.retrying') : t('friends2.retry')}</button>
+        {/if}
+      </div>
+    {/if}
+  {/if}
 </div>
 
-<div>
-  <div class="body" role="tabpanel">
-    {#key tab}
-    <div class="ftab-anim">
-    {#if tab === 'rooms'}
-      <RoomsTab />
-    {:else if tab === 'server'}
-      <ServerTab />
-    {:else if tab === 'cloud'}
-      <CloudTab />
-    {:else}
-      {#snippet retryButton()}
-        {#if notice?.retry}
+<div class="book-col fr-right" role="tabpanel">
+  <h2 class="fr-sec-title">
+    {#if tab === 'rooms'}{t('friends2.tab_rooms')}
+    {:else if tab === 'server'}{t('friends2.tab_server')}
+    {:else if tab === 'cloud'}{t('friends2.tab_cloud')}
+    {:else}{t('friends2.tab_friends')}{/if}
+  </h2>
+  {#key tab}
+  <div class="ftab-anim">
+  {#if tab === 'rooms'}
+    <RoomsTab />
+  {:else if tab === 'server'}
+    <ServerTab />
+  {:else if tab === 'cloud'}
+    <CloudTab />
+  {:else}
+    {#if notice && (friends.length || requests.length || invites.length)}
+      <div class="state-line" role="status" aria-busy={notice.busy}>
+        <span><b>{notice.title}</b> {notice.text}</span>
+        {#if notice.retry}
           <button type="button" class="mini" disabled={retrying} onclick={retry}>{retrying ? t('friends2.retrying') : t('friends2.retry')}</button>
         {/if}
-      {/snippet}
-      {#if notice && (friends.length || requests.length || invites.length)}
-        <div class="state-line" role="status" aria-busy={notice.busy}>
-          <span><b>{notice.title}</b> {notice.text}</span>
-          {@render retryButton()}
-        </div>
-      {/if}
-      {#if signedIn}
-        <div class="form me-form">
-          {#if conn.friend_code}
-            <div class="frow">
-              <div><div class="l">{t('friends2.your_code')}</div><div class="d">{t('friends2.your_code_d', { nick: conn.nick ?? '' })}</div></div>
-              <div class="code-row">
-                <span class="code" aria-label={t('friends2.your_code')}>{conn.friend_code}</span>
-                <button type="button" class="mini" onclick={copyCode}>{t('friends2.copy_code')}</button>
-              </div>
-            </div>
-          {/if}
-          <form class="frow" onsubmit={addFriend}>
-            <div><label class="l" for="friend-code">{t('friends2.add_label')}</label><div class="d">{t('friends2.add_d')}</div></div>
-            <div class="code-row">
-              <input id="friend-code" class="field" bind:value={addCode} maxlength="32" autocomplete="off" spellcheck="false" placeholder={t('friends2.add_placeholder')} />
-              <button type="submit" class="mini blue" disabled={!addCode.trim() || adding}>{adding ? t('friends2.adding') : t('friends2.add')}</button>
-            </div>
-          </form>
-        </div>
-      {/if}
-      {#if invites.length}
-        <section class="requests invites">
-          <div class="h-row"><h2>{t('friends2.invites', { count: invites.length })}</h2></div>
-          <div class="panel">
-            {#each invites as inv (inv.id)}
-              <div class="prow" data-invite={inv.id}>
-                <Monogram name={inv.from_nick} />
-                <div><b>{inv.from_nick}</b><span>{inv.lobby_code ? t('friends2.invite_d', { code: inv.lobby_code }) : t('friends2.invite_d_nocode')}</span></div>
-                <div class="acts">
-                  <button type="button" class="mini" disabled={answering !== null} onclick={() => answerInvite(inv, true)}>{t('friends2.invite_join')}</button>
-                  <button type="button" class="mini" disabled={answering !== null} onclick={() => answerInvite(inv, false)}>{t('friends2.invite_decline')}</button>
-                </div>
-              </div>
-            {/each}
-          </div>
-        </section>
-      {/if}
-      {#if requests.length}
-        <section class="requests">
-          <div class="h-row"><h2>{t('friends2.requests', { count: requests.length })}</h2></div>
-          <div class="panel">
-            {#each requests as r (r.id)}
-              <div class="prow">
-                <Monogram name={r.from_nick} />
-                <div><b>{r.from_nick}</b><span>{t('friends2.request_d')}</span></div>
-                <div class="acts">
-                  <button type="button" class="mini" onclick={() => answer(r, true)}>{t('friends2.accept')}</button>
-                  <button type="button" class="mini" onclick={() => answer(r, false)}>{t('friends2.decline')}</button>
-                </div>
-              </div>
-            {/each}
-          </div>
-        </section>
-      {/if}
-      {#if friends.length}
-        <div class="tools">
-          <div class="seg" role="group" aria-label={t('friends2.filter')} use:indicator={{ selector: '[aria-pressed="true"]', key: filter }}>
-            <button type="button" aria-pressed={filter === 'all'} onclick={() => (filter = 'all')}>{t('build.filter_all')}</button>
-            <button type="button" aria-pressed={filter === 'game'} onclick={() => (filter = 'game')}>{t('friends2.in_game')}</button>
-            <button type="button" aria-pressed={filter === 'online'} onclick={() => (filter = 'online')}>{t('shell.online')}</button>
-          </div>
-        </div>
+      </div>
+    {/if}
+    {#if invites.length}
+      <section class="requests invites">
+        <div class="h-row"><h2>{t('friends2.invites', { count: invites.length })}</h2></div>
         <div class="panel">
-          {#each shown as f (f.id)}
-            <div class="prow" class:off={f.status === 'offline'}>
-              <Monogram name={f.nick} />
-              <div>
-                <b>{f.nick}{#if f.game_version}<span class="vtag" style:--c="var(--cover-{f.game_version.replace(/\D/g, '')}, var(--fill))">{f.game_version}</span>{/if}</b>
-                <span>{#if f.status === 'playing'}<span class="dot" aria-hidden="true"></span>{/if}{status(f)}</span>
+          {#each invites as inv (inv.id)}
+            <div class="prow" data-invite={inv.id}>
+              <Monogram name={inv.from_nick} />
+              <div><b>{inv.from_nick}</b><span>{inv.lobby_code ? t('friends2.invite_d', { code: inv.lobby_code }) : t('friends2.invite_d_nocode')}</span></div>
+              <div class="acts">
+                <button type="button" class="mini" disabled={answering !== null} onclick={() => answerInvite(inv, true)}>{t('friends2.invite_join')}</button>
+                <button type="button" class="mini" disabled={answering !== null} onclick={() => answerInvite(inv, false)}>{t('friends2.invite_decline')}</button>
               </div>
-              {#if f.lobby_code}
-                <button type="button" class="mini" onclick={() => join(f)}>{t('home.join')}</button>
-              {:else}
-                <span></span>
-              {/if}
             </div>
-          {:else}
-            <p class="empty">{t('friends2.none_filtered')}</p>
           {/each}
         </div>
-      {:else if notice}
-        <div class="fr-notice" role="status" aria-busy={notice.busy}>
-          <span class="notice-ic" aria-hidden="true">
-            <svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path d="M3 2h5v5H3V2zm-1 7h7v5H2V9zm8-5h4v4h-4V4zm-1 6h5v4H9v-4z" fill="currentColor" /></svg>
-          </span>
-          <div class="notice-text">
-            <b>{notice.title}</b>
-            <span>{notice.text} {t('friends2.rooms_hint')}</span>
-          </div>
-          {#if notice.retry}
-            <button type="button" class="btn blue" disabled={retrying} onclick={retry}>{retrying ? t('friends2.retrying') : t('friends2.retry')}</button>
-          {/if}
-        </div>
-      {:else if !requests.length && !invites.length}
-        <div class="fr-notice">
-          <div class="notice-text">
-            <b>{t('friends2.none_yet')}</b>
-            <span>{t('friends2.none_yet_d')}</span>
-          </div>
-        </div>
-      {/if}
+      </section>
     {/if}
-    </div>
-    {/key}
+    {#if requests.length}
+      <section class="requests">
+        <div class="h-row"><h2>{t('friends2.requests', { count: requests.length })}</h2></div>
+        <div class="panel">
+          {#each requests as r (r.id)}
+            <div class="prow">
+              <Monogram name={r.from_nick} />
+              <div><b>{r.from_nick}</b><span>{t('friends2.request_d')}</span></div>
+              <div class="acts">
+                <button type="button" class="mini" onclick={() => answer(r, true)}>{t('friends2.accept')}</button>
+                <button type="button" class="mini" onclick={() => answer(r, false)}>{t('friends2.decline')}</button>
+              </div>
+            </div>
+          {/each}
+        </div>
+      </section>
+    {/if}
+    {#if friends.length}
+      <div class="tools">
+        <div class="seg" role="group" aria-label={t('friends2.filter')} use:indicator={{ selector: '[aria-pressed="true"]', key: filter }}>
+          <button type="button" aria-pressed={filter === 'all'} onclick={() => (filter = 'all')}>{t('build.filter_all')}</button>
+          <button type="button" aria-pressed={filter === 'game'} onclick={() => (filter = 'game')}>{t('friends2.in_game')}</button>
+          <button type="button" aria-pressed={filter === 'online'} onclick={() => (filter = 'online')}>{t('shell.online')}</button>
+        </div>
+      </div>
+      <div class="panel">
+        {#each shown as f (f.id)}
+          <div class="prow" class:off={f.status === 'offline'}>
+            <Monogram name={f.nick} />
+            <div>
+              <b>{f.nick}{#if f.game_version}<span class="vtag" style:--c="var(--cover-{f.game_version.replace(/\D/g, '')}, var(--fill))">{f.game_version}</span>{/if}</b>
+              <span>{#if f.status === 'playing'}<span class="dot" aria-hidden="true"></span>{/if}{status(f)}</span>
+            </div>
+            {#if f.lobby_code}
+              <button type="button" class="mini" onclick={() => join(f)}>{t('home.join')}</button>
+            {:else}
+              <span></span>
+            {/if}
+          </div>
+        {:else}
+          <p class="empty">{t('friends2.none_filtered')}</p>
+        {/each}
+      </div>
+    {:else if !requests.length && !invites.length}
+      <div class="fr-notice">
+        <div class="notice-text">
+          <b>{notice ? t('friends2.tab_rooms') : t('friends2.none_yet')}</b>
+          <span>{notice ? t('friends2.rooms_hint') : t('friends2.none_yet_d')}</span>
+        </div>
+        {#if notice}
+          <button type="button" class="btn" onclick={() => selectTab('rooms')}>{t('friends2.tab_rooms')}</button>
+        {/if}
+      </div>
+    {/if}
+  {/if}
   </div>
+  {/key}
 </div>
 
 <style>
   @keyframes fTabSlide {
-    0% { opacity: 0; transform: translateY(6px); }
+    0% { opacity: 0; transform: translateY(5px); }
     100% { opacity: 1; transform: translateY(0); }
   }
   .ftab-anim {
-    animation: fTabSlide 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: fTabSlide 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
-  .fr-head {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-    border-bottom: 1px solid rgba(244, 218, 176, 0.12);
-    padding-bottom: 12px;
+  .fr-left {
+    gap: 12px;
   }
-  .fr-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .fr-tabs button {
-    flex: none;
-    height: 28px;
-    padding: 0 11px;
-    border-radius: 4px;
-    background: rgba(244, 226, 198, 0.06);
-    border: 1px solid rgba(244, 218, 176, 0.10);
-    color: rgba(244, 230, 206, 0.72);
-    font: inherit;
-    font-size: 12px;
-    font-weight: 500;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
-  }
-  .fr-tabs button:hover {
-    background: rgba(244, 226, 198, 0.13);
-    color: #f7f1e6;
-  }
-  .fr-tabs button[aria-selected='true'] {
-    background: rgba(230, 170, 82, 0.22);
-    border-color: #e6aa52;
-    color: #f7f1e6;
-    font-weight: 600;
+  .fr-sec-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #6c4d2c;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(74, 48, 24, 0.22);
   }
   .fr-notice {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 12px;
-    padding: 8px 0 4px;
+    gap: 10px;
+    padding: 6px 0 2px;
   }
   .notice-ic {
-    width: 36px;
-    height: 36px;
-    border-radius: 5px;
-    background: rgba(244, 226, 198, 0.08);
-    border: 1px solid rgba(244, 218, 176, 0.16);
-    color: #e6aa52;
+    width: 34px;
+    height: 34px;
+    border-radius: 4px;
+    background: rgba(108, 72, 34, 0.10);
+    border: 1px solid rgba(74, 48, 24, 0.24);
+    color: #7c4d14;
     display: grid;
     place-items: center;
     flex: none;
   }
   .notice-ic svg {
-    width: 18px;
-    height: 18px;
+    width: 17px;
+    height: 17px;
     fill: currentColor;
-  }
-  .notice-text {
-    flex: 1;
-    min-width: 200px;
   }
   .notice-text b {
     display: block;
-    font-size: 14px;
-    font-weight: 600;
-    color: #f7f1e6;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #24160b;
   }
   .notice-text span {
-    font-size: 12.5px;
-    color: rgba(244, 230, 206, 0.62);
-  }
-  .page-title h1 {
-    font-size: var(--t-t1);
-    font-weight: var(--w-display);
-    letter-spacing: -0.02em;
-  }
-  .page-title p {
-    margin: 4px 0 0;
-    color: var(--label-2);
-  }
-  .body {
-    margin-top: 16px;
+    font-size: 12px;
+    color: #5c422a;
   }
   .requests {
-    margin-bottom: 28px;
+    margin-bottom: 16px;
   }
   .state-line {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 16px;
-    color: var(--label-2);
+    gap: 10px;
+    margin-bottom: 10px;
+    color: #5c422a;
+    font-size: 12px;
   }
   .state-line b {
-    color: var(--label);
+    color: #24160b;
   }
   .me-form {
-    margin-bottom: 28px;
+    margin-bottom: 0;
   }
   .code-row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 4px;
   }
   .code-row .field {
-    width: min(220px, 100%);
+    flex: 1 1 140px;
+    min-width: 0;
   }
   .code {
     font-family: var(--font-mono);
-    font-weight: var(--w-semibold);
+    font-weight: 700;
     letter-spacing: 0.04em;
     user-select: all;
-  }
-  .panel-acts {
-    padding: 0 16px 16px;
+    color: #24160b;
   }
   .prow {
     display: grid;
-    grid-template-columns: 36px minmax(0, 1fr) auto;
-    gap: 12px;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    gap: 10px;
     align-items: center;
-    padding: 8px;
-    border-radius: var(--r-m);
-    transition: background-color var(--dur-micro);
-  }
-  .prow:hover {
-    background: var(--fill-3);
+    padding: 7px 2px;
   }
   .prow > div {
     min-width: 0;
   }
   .prow b {
     display: block;
-    font-weight: var(--w-semibold);
+    font-weight: 700;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -438,27 +413,27 @@
   .prow > div > span {
     display: flex;
     align-items: center;
-    gap: 8px;
-    font-size: var(--t-foot);
-    color: var(--label-2);
+    gap: 6px;
+    font-size: 11px;
+    color: #5c422a;
   }
   .prow.off {
-    opacity: 0.5;
+    opacity: 0.52;
   }
   .acts {
     display: flex;
-    gap: 8px;
+    gap: 5px;
   }
   .vtag {
     display: inline-block;
     vertical-align: 1px;
     margin-left: 4px;
-    padding: 0 8px;
-    border-radius: var(--r-pill);
-    font-size: 11px;
-    font-weight: var(--w-bold);
-    line-height: 18px;
-    color: var(--cover-ink);
-    background: var(--c);
+    padding: 0 6px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 16px;
+    color: #f7f3ea;
+    background: #5a3c24;
   }
 </style>

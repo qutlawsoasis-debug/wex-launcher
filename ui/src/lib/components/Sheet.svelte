@@ -129,6 +129,17 @@
       close();
     }
   }
+
+  /** Escape transformed ancestors (e.g. the 3D open-book overlay) so fixed scrims span the full window. */
+  function portalToBody(node: HTMLElement) {
+    if (typeof document === 'undefined') return;
+    document.body.appendChild(node);
+    return {
+      destroy() {
+        node.remove();
+      },
+    };
+  }
 </script>
 
 <svelte:window onkeydown={handleWindowKeyDown} />
@@ -136,6 +147,7 @@
 {#if open}
   <div
     class="sheet-scrim"
+    use:portalToBody
     onclick={close}
     role="presentation"
     tabindex="-1"

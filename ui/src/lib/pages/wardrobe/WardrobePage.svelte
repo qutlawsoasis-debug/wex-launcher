@@ -13,6 +13,7 @@
   import { builds } from '../../shell/builds.svelte';
   import { toasts } from '../../shell/toast.svelte';
   import { indicator } from '../../shell/indicator';
+  import { bindBookOverlay, triggerPageFlip } from '../../shell/bookBridge';
   import { pickImageFile } from '../../shell/filePick';
   import { formatError } from '../../design/errors';
   import { theme } from '../../design/theme.svelte';
@@ -401,10 +402,17 @@
     ['capes', 'wardrobe2.tab_capes'],
     ['profile', 'wardrobe2.tab_profile'],
   ];
+  const TAB_ORDER: Tab[] = ['skins', 'capes', 'profile'];
+  function selectTab(next: Tab) {
+    if (next === tab) return;
+    const dir: 1 | -1 = TAB_ORDER.indexOf(next) >= TAB_ORDER.indexOf(tab) ? 1 : -1;
+    tab = next;
+    triggerPageFlip(dir);
+  }
 </script>
 
 <div class="wd2-live">
-  <!-- Full-screen upper drag zone over the real 3D character standing in the open courtyard -->
+  <!-- Full-screen drag zone over the real 3D character standing on the right side of the courtyard -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <section
     class="live-stage"
@@ -417,12 +425,22 @@
     onkeydown={onStageKey}
   ></section>
 
-  <!-- Fixed-size left Crafted Taiga sidebar matching ALL other tabs; right side stays wide open for Steve! -->
-  <section class="wd-side-wrap">
-    <div class="wd-side">
-      <div class="wd-head">
-        <div class="wd-title-row">
-          <h1>{t('shell.nav_wardrobe')}</h1>
+  <!-- Open 3D Minecraft leather book shifted left so Steve stands unobstructed on the right! -->
+  <section class="book-overlay wx" aria-label={t('shell.nav_wardrobe')} use:bindBookOverlay>
+    <div class="book-spread" data-route="wardrobe">
+      <div class="book-col wd-left">
+        <span class="book-eyebrow">Глава IV</span>
+        <h1>{t('shell.nav_wardrobe')}</h1>
+
+        <div class="tabs" role="tablist" aria-label={t('shell.nav_wardrobe')} use:indicator={{ selector: '[aria-selected="true"]', key: tab, kind: 'underline' }}>
+          {#each TABS as [id, label] (id)}
+            <button type="button" role="tab" aria-selected={tab === id} onclick={() => selectTab(id)}>{t(label)}</button>
+          {/each}
+        </div>
+
+        <hr class="book-rule" />
+
+        <div class="wd-tools-row">
           <div class="wd-tools">
             <button type="button" class="icon-b" aria-label={t('wardrobe2.turn_left')} title={t('wardrobe2.turn_left')} onclick={() => turnBy(-90)}>
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4.5H2.5v-3M3 4.8A5.5 5.5 0 1 1 2.5 8" /></svg>
@@ -437,19 +455,27 @@
               <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1" /><path d="M8 5.5v2.7l2 1.2" /></svg>
             </button>
           </div>
+          <span class="wd-worn-name">{skinLabel}</span>
         </div>
-        <div class="tabs" role="tablist" aria-label={t('shell.nav_wardrobe')} use:indicator={{ selector: '[aria-selected="true"]', key: tab, kind: 'underline' }}>
-          {#each TABS as [id, label] (id)}
-            <button type="button" role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{t(label)}</button>
-          {/each}
+
+        <div class="arm-row">
+          <div>
+            <div class="l">{t('wardrobe2.arms')}</div>
+            <div class="d">{t('wardrobe2.arms_d')}</div>
+          </div>
+          <div class="seg" role="group" aria-label={t('wardrobe2.arms')} use:indicator={{ selector: '[aria-pressed="true"]', key: slim }}>
+            <button type="button" aria-pressed={!slim} disabled={busy} onclick={() => slim && put({ model: 'Classic' })}>{t('wardrobe2.model_wide')}</button>
+            <button type="button" aria-pressed={slim} disabled={busy} onclick={() => !slim && put({ model: 'Slim' })}>{t('wardrobe2.model_slim')}</button>
+          </div>
         </div>
       </div>
 
-      <div class="wd-body" role="tabpanel">
+      <div class="book-col wd-right" role="tabpanel">
+        <h2 class="wd-sec-title">{t(TABS.find(([id]) => id === tab)?.[1] ?? 'wardrobe2.tab_skins')}</h2>
         {#key tab}
         <div class="tab-anim">
         {#if tab === 'skins'}
-          <button type="button" class="upload-tile" onclick={uploadSkin} disabled={busy}>
+          <button type="button" class="btn blue upload-tile" onclick={uploadSkin} disabled={busy}>
             <span class="upload-ic" aria-hidden="true">
               <svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path d="M7 11h2V6h2L8 2 5 6h2v5zM3 12h10v2H3v-2z" /></svg>
             </span>
@@ -474,16 +500,6 @@
                 <span class:worn-label={on}>{#if on}<i></i>{/if}{on ? t('wardrobe2.worn') : s.model === 'Slim' ? t('wardrobe2.model_slim') : t('wardrobe2.model_wide')}</span>
               </button>
             {/each}
-          </div>
-          <div class="arm-row">
-            <div>
-              <div class="l">{t('wardrobe2.arms')}</div>
-              <div class="d">{t('wardrobe2.arms_d')}</div>
-            </div>
-            <div class="seg" role="group" aria-label={t('wardrobe2.arms')} use:indicator={{ selector: '[aria-pressed="true"]', key: slim }}>
-              <button type="button" aria-pressed={!slim} disabled={busy} onclick={() => slim && put({ model: 'Classic' })}>{t('wardrobe2.model_wide')}</button>
-              <button type="button" aria-pressed={slim} disabled={busy} onclick={() => !slim && put({ model: 'Slim' })}>{t('wardrobe2.model_slim')}</button>
-            </div>
           </div>
         {:else if tab === 'capes'}
           <div class="cape-stack">
@@ -1182,92 +1198,35 @@
     font-size: 12px;
     color: rgba(255, 255, 255, 0.62);
   }
-  /* Full-screen stage hosting the 3D spatial Wardrobe anchor without TopNav clipping. */
-  @keyframes wdSideSnap {
-    0% { opacity: 0; transform: translateX(-18px) scale(0.99); }
-    100% { opacity: 1; transform: translateX(0) scale(1); }
-  }
+  /* Sepia ink-on-parchment controls inside the left-shifted open 3D book */
   @keyframes tabSlide {
-    0% { opacity: 0; transform: translateY(6px); }
+    0% { opacity: 0; transform: translateY(5px); }
     100% { opacity: 1; transform: translateY(0); }
   }
   .tab-anim {
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    animation: tabSlide 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-  .wd-side-wrap {
-    position: fixed;
-    left: 18px;
-    top: 52px;
-    width: min(410px, calc(100vw - 36px));
-    max-height: calc(100vh - 112px);
-    z-index: 25;
-    pointer-events: auto;
-    display: flex;
-    align-items: flex-start;
-    animation: wdSideSnap 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-  .wd-side {
-    width: 100%;
-    height: auto;
-    max-height: calc(100vh - 112px);
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding: 20px 20px 18px;
-    border-radius: 6px;
-    background:
-      repeating-linear-gradient(
-        90deg,
-        rgba(255, 232, 196, 0.015) 0px,
-        rgba(255, 232, 196, 0.015) 2px,
-        transparent 2px,
-        transparent 5px
-      ),
-      linear-gradient(180deg, rgba(31, 25, 20, 0.92) 0%, rgba(19, 15, 12, 0.96) 100%);
-    border: 1px solid #0c0907;
-    box-shadow:
-      0 22px 54px rgba(0, 0, 0, 0.54),
-      0 3px 0 rgba(10, 8, 6, 0.72),
-      inset 0 1px 0 rgba(244, 214, 168, 0.24),
-      inset 1px 0 0 rgba(244, 214, 168, 0.08),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.45);
-    color: #f4ede1;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(230, 170, 82, 0.30) transparent;
-  }
-  .wd-head {
-    display: flex;
-    flex-direction: column;
     gap: 10px;
-    border-bottom: 1px solid rgba(244, 218, 176, 0.12);
-    padding-bottom: 0;
+    animation: tabSlide 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
-  .wd-title-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+  .wd-left {
     gap: 12px;
   }
-  .wd-title-row h1 {
-    font-size: 24px;
+  .wd-sec-title {
+    margin: 0;
+    font-size: 13px;
     font-weight: 800;
-    letter-spacing: -0.025em;
-    color: #f7f1e6;
-    margin: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #6c4d2c;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(74, 48, 24, 0.22);
   }
-  .wd-head :global(.tabs) {
-    margin: 0;
-    gap: 18px;
-    box-shadow: none;
-  }
-  .wd-head :global(.tabs > .ind) {
-    background: #e6aa52 !important;
-    border-radius: 1px !important;
+  .wd-tools-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
   }
   .wd-tools {
     display: flex;
@@ -1277,26 +1236,22 @@
   .wd-tools .icon-b {
     width: 30px;
     height: 30px;
-    border-radius: 5px;
-    border: 1px solid rgba(10, 8, 6, 0.55);
-    background: rgba(244, 226, 198, 0.09);
-    box-shadow: inset 0 1px 0 rgba(244, 226, 198, 0.14), 0 2px 0 rgba(10, 8, 6, 0.55);
-    color: rgba(244, 237, 225, 0.88);
+    border-radius: 4px;
+    border: 1px solid rgba(74, 48, 24, 0.30);
+    background: rgba(108, 72, 34, 0.10);
+    box-shadow: inset 0 -1px 0 rgba(74, 48, 24, 0.22);
+    color: #2a1b0e;
     display: grid;
     place-items: center;
     cursor: pointer;
     transition: background-color 120ms ease, transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
   }
   .wd-tools .icon-b:hover {
-    background: rgba(244, 226, 198, 0.18);
-    transform: translateY(-1px);
-  }
-  .wd-tools .icon-b:active {
-    transform: translateY(1px);
+    background: rgba(124, 82, 36, 0.20);
   }
   .wd-tools .icon-b[aria-pressed='true'] {
-    background: #3c8527;
-    border-color: #1d4412;
+    background: #3c7a26;
+    border-color: #214714;
     color: #f7f4ec;
   }
   .wd-tools .icon-b svg {
@@ -1307,122 +1262,114 @@
     stroke-width: 1.9;
     stroke-linecap: square;
   }
+  .wd-worn-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: #4a321e;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .upload-tile {
     width: 100%;
+    height: auto !important;
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 12px;
-    padding: 11px 14px;
-    border-radius: 5px;
-    background: #3c8527;
-    border: 1px solid #1d4412;
-    box-shadow:
-      inset 0 1px 0 rgba(168, 236, 134, 0.48),
-      0 3px 0 #1f4b13,
-      0 8px 18px rgba(0, 0, 0, 0.32);
-    color: #f7f4ec;
+    justify-content: flex-start !important;
+    gap: 10px;
+    padding: 9px 12px !important;
     text-align: left;
-    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.42);
-    cursor: pointer;
-    transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 120ms ease;
-  }
-  .upload-tile:hover:not(:disabled) {
-    transform: translateY(-1px);
-    background: #489a30;
-  }
-  .upload-tile:active:not(:disabled) {
-    transform: translateY(2px);
-    box-shadow: inset 0 1px 0 rgba(168, 236, 134, 0.32), 0 1px 0 #1f4b13;
   }
   .upload-tile b {
     display: block;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 700;
   }
   .upload-tile span:last-child {
-    font-size: 11px;
-    opacity: 0.82;
+    font-size: 10.5px;
+    opacity: 0.86;
   }
   .upload-ic {
-    width: 30px;
-    height: 30px;
-    border-radius: 4px;
-    background: rgba(12, 26, 8, 0.28);
+    width: 26px;
+    height: 26px;
+    border-radius: 3px;
+    background: rgba(12, 26, 8, 0.26);
     display: grid;
     place-items: center;
     flex: none;
   }
   .upload-ic svg {
-    width: 16px;
-    height: 16px;
+    width: 15px;
+    height: 15px;
     fill: currentColor;
   }
   .skin-grid-side {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
   }
   .skin-chip {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 3px;
-    padding: 10px 6px 8px;
-    border-radius: 5px;
-    background: rgba(244, 226, 198, 0.05);
-    border: 1px solid rgba(244, 218, 176, 0.12);
-    color: #f4ede1;
+    padding: 8px 6px 7px;
+    border-radius: 4px;
+    background: rgba(108, 72, 34, 0.06);
+    border: 1px solid rgba(74, 48, 24, 0.22);
+    color: #24160b;
     cursor: pointer;
-    transition: background-color 120ms ease, border-color 120ms ease, transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+    transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
   }
   .skin-chip:hover:not(:disabled) {
-    background: rgba(244, 226, 198, 0.11);
-    transform: translateY(-2px);
+    background: rgba(138, 92, 38, 0.14);
+    transform: translateY(-1px);
   }
   .skin-chip[aria-pressed='true'] {
-    background: rgba(230, 170, 82, 0.14);
-    border-color: #e6aa52;
+    background: rgba(176, 114, 34, 0.22);
+    border-color: #7c4d14;
+    box-shadow: inset 0 -2px 0 #7c4d14;
   }
   .skin-chip canvas {
-    width: 36px;
-    height: 72px;
+    width: 34px;
+    height: 68px;
     image-rendering: pixelated;
-    filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45));
+    filter: drop-shadow(0 4px 8px rgba(42, 24, 10, 0.28));
   }
   .skin-chip b {
-    font-size: 11.5px;
-    font-weight: 600;
+    font-size: 11px;
+    font-weight: 700;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .skin-chip span {
-    font-size: 10.5px;
-    color: rgba(244, 230, 206, 0.58);
+    font-size: 10px;
+    color: #5c422a;
   }
   .arm-row {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding-top: 12px;
-    border-top: 1px solid rgba(244, 218, 176, 0.11);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(74, 48, 24, 0.18);
   }
   .arm-row .l {
-    font-size: 13px;
-    font-weight: 600;
-    color: #f7f1e6;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #24160b;
   }
   .arm-row .d {
-    font-size: 11.5px;
-    color: rgba(244, 230, 206, 0.58);
+    font-size: 11px;
+    color: #5c422a;
   }
   .cape-stack {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 7px;
   }
   .cape-replace {
     width: 100%;
@@ -1432,122 +1379,80 @@
     width: 100%;
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 12px 14px;
-    border-radius: 5px;
-    background: rgba(244, 226, 198, 0.05);
-    border: 1px solid rgba(244, 218, 176, 0.12);
-    color: #f4ede1;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: 4px;
+    background: rgba(108, 72, 34, 0.06);
+    border: 1px solid rgba(74, 48, 24, 0.22);
+    color: #24160b;
     text-align: left;
     cursor: pointer;
-    transition: background-color 120ms ease, border-color 120ms ease, transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
+    transition: background-color 120ms ease, border-color 120ms ease;
   }
   .cape-chip:hover {
-    background: rgba(244, 226, 198, 0.11);
-    transform: translateY(-1px);
+    background: rgba(138, 92, 38, 0.14);
   }
   .cape-chip[aria-pressed='true'] {
-    background: rgba(230, 170, 82, 0.14);
-    border-color: #e6aa52;
+    background: rgba(176, 114, 34, 0.22);
+    border-color: #7c4d14;
+    box-shadow: inset 0 -2px 0 #7c4d14;
   }
   .cape-chip b {
     display: block;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 12.5px;
+    font-weight: 700;
   }
   .cape-chip span {
-    font-size: 11.5px;
-    color: rgba(244, 230, 206, 0.60);
+    font-size: 11px;
+    color: #5c422a;
   }
   .profile-stack {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 10px;
   }
   .nick-box {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
   }
   .nick-box .l {
     font-size: 12px;
-    color: rgba(244, 230, 206, 0.68);
-  }
-  .nick-box .field {
-    background: rgba(12, 9, 7, 0.42);
-    border: 1px solid rgba(244, 218, 176, 0.18);
-    border-radius: 4px;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
-    padding: 6px 10px;
-    color: #f4ede1;
+    font-weight: 700;
+    color: #4a321e;
   }
   .nick-box .d {
-    font-size: 11.5px;
-    color: rgba(244, 230, 206, 0.56);
+    font-size: 11px;
+    color: #5c422a;
   }
   .ach-toggle {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 10px 12px;
-    border-radius: 5px;
-    background: rgba(244, 226, 198, 0.08);
-    border: 1px solid rgba(244, 218, 176, 0.14);
-    color: #f4ede1;
-    font-size: 12.5px;
+    padding: 8px 10px;
+    border-radius: 4px;
+    background: rgba(108, 72, 34, 0.10);
+    border: 1px solid rgba(74, 48, 24, 0.24);
+    color: #24160b;
+    font-size: 12px;
     cursor: pointer;
-    transition: background-color 120ms ease;
   }
   .ach-toggle:hover {
-    background: rgba(244, 226, 198, 0.15);
+    background: rgba(138, 92, 38, 0.18);
   }
   .worn-label {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    color: #f7f1e6 !important;
-    font-weight: 600;
+    color: #24160b !important;
+    font-weight: 700;
   }
   .worn-label i {
     width: 6px;
     height: 6px;
     border-radius: 1px;
-    background: #58c242;
-    box-shadow: 0 0 6px rgba(88, 194, 66, 0.7);
+    background: #3c7a26;
     display: inline-block;
-  }
-  .wd-side :global(.wd-body) {
-    padding-top: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .wd-side :global(.seg) {
-    background: rgba(12, 9, 7, 0.50);
-    border: 1px solid rgba(244, 218, 176, 0.14);
-    border-radius: 5px;
-  }
-  .wd-side :global(.seg > .ind) {
-    border-radius: 4px;
-    background: rgba(230, 170, 82, 0.28);
-    box-shadow: inset 0 1px 0 rgba(244, 218, 176, 0.24);
-  }
-  .wd-side :global(.list) {
-    background: transparent;
-    box-shadow: none;
-    border: 0;
-    margin-top: 4px;
-  }
-  .wd-side :global(.lrow) {
-    background: transparent;
-    box-shadow: none;
-    border-bottom: 1px solid rgba(244, 218, 176, 0.11);
-    border-radius: 0;
-    padding-left: 0;
-    padding-right: 0;
-  }
-  .wd-side :global(.lrow:last-child) {
-    border-bottom: 0;
   }
 </style>

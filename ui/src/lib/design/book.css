@@ -1,0 +1,488 @@
+/*
+ * Ink-on-parchment overlay mapped corner-to-corner onto the physical 3D Minecraft
+ * leather tome rendered by Three.js (Book3D.ts).
+ *
+ * Design resolution: 760 x 478 (aspect 1.5899, exact match to SPREAD_W / SPREAD_H = 1.24 / 0.78).
+ * Spine crease sits cleanly at x = 380px. Both page columns clear the painted
+ * ink frame margins and spine shadow completely:
+ *   padding: 28px 34px 30px; grid-template-columns: 1fr 1fr; column-gap: 48px;
+ *   -> left page: 34..356 (322px wide), crease gutter: 356..404, right page: 404..726 (322px wide)
+ *
+ * Zero opaque dark panels, zero backdrop-filter blur. Every shared Wex token is
+ * remapped to dark sepia-iron ink so every subtab (Mods, Worlds, Rooms, Servers,
+ * Settings, Wardrobe, etc.) reads natively as ink written on aged parchment.
+ */
+
+.book-overlay {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 760px;
+  height: 478px;
+  z-index: 25;
+  transform-origin: center center;
+  opacity: 0;
+  pointer-events: none;
+  background: transparent;
+  overflow: hidden;
+  transition: opacity 140ms ease;
+  will-change: transform, opacity;
+
+  /* Remap Wex design tokens to crisp dark sepia-iron ink on warm parchment! */
+  --label: #26180d;
+  --label-2: #594029;
+  --label-3: #7d6044;
+  --fill: rgba(74, 48, 24, 0.14);
+  --fill-2: rgba(74, 48, 24, 0.085);
+  --fill-3: rgba(74, 48, 24, 0.05);
+  --separator: rgba(74, 48, 24, 0.22);
+  --card: transparent;
+  --card-hover: rgba(74, 48, 24, 0.05);
+  --edge: rgba(74, 48, 24, 0.24);
+  --edge-hi: rgba(74, 48, 24, 0.42);
+  --blue: #3c7a26;
+  --blue-hi: #4a9230;
+  --blue-text: #2e5f1c;
+  --blue-ink: #f7f3ea;
+  --blue-tint: rgba(143, 98, 36, 0.16);
+  --green: #3c7a26;
+  --red: #9c2b23;
+  --orange: #b06e1c;
+  --cover-ink: #f7f3ea;
+
+  --av-1: #5a3c24;
+  --av-2: #3c6b2d;
+  --av-3: #2e5878;
+  --av-4: #8b332c;
+  --av-5: #7d5928;
+
+  color: var(--label);
+  font-size: 13px;
+  line-height: 1.38;
+}
+
+.book-spread {
+  width: 100%;
+  height: 100%;
+  padding: 26px 34px 30px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 48px;
+  align-items: stretch;
+  overflow: hidden;
+}
+
+.book-col {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(92, 62, 34, 0.34) transparent;
+}
+
+.book-col::-webkit-scrollbar {
+  width: 6px;
+}
+.book-col::-webkit-scrollbar-thumb {
+  background-color: rgba(92, 62, 34, 0.30);
+  border-radius: 3px;
+  border: 0;
+}
+
+/* Chapter eyebrow & inked serif-feel title */
+.book-eyebrow {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #7c5b3b;
+  line-height: 1;
+}
+
+.book-overlay h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.06;
+  color: #24160b;
+}
+
+.book-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #5c422a;
+  line-height: 1.35;
+}
+
+.book-rule {
+  height: 1px;
+  background: rgba(74, 48, 24, 0.22);
+  border: 0;
+  margin: 2px 0;
+  flex: none;
+}
+
+/* Strip nested card/box chrome inside the open pages — crisp ink hairline lists! */
+.book-overlay .panel,
+.book-overlay .form,
+.book-overlay .tile,
+.book-overlay .editor,
+.book-overlay .list,
+.book-overlay .group,
+.book-overlay .state-line {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+.book-overlay .panel-acts {
+  padding: 0 !important;
+}
+
+.book-overlay .lrow,
+.book-overlay .prow,
+.book-overlay .frow,
+.book-overlay .srow {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-bottom: 1px solid rgba(74, 48, 24, 0.18);
+  border-radius: 0 !important;
+  min-height: 46px;
+  padding: 7px 2px;
+  gap: 6px 10px;
+  transition: background-color 140ms ease;
+}
+
+.book-overlay .lrow:hover,
+.book-overlay .prow:hover,
+.book-overlay .frow:hover,
+.book-overlay .srow:hover {
+  background: rgba(112, 76, 36, 0.08) !important;
+}
+
+.book-overlay .lrow:last-child,
+.book-overlay .prow:last-child,
+.book-overlay .frow:last-child,
+.book-overlay .srow:last-child {
+  border-bottom: 0;
+}
+
+.book-overlay .lrow b,
+.book-overlay .prow b,
+.book-overlay .frow .l,
+.book-overlay .srow .l {
+  color: #24160b;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.book-overlay .lrow > div > span,
+.book-overlay .prow > div > span,
+.book-overlay .frow .d,
+.book-overlay .srow .d {
+  color: #5c422a;
+  font-size: 11px;
+}
+
+.book-overlay .h-row {
+  margin-bottom: 6px;
+}
+.book-overlay .h-row h2,
+.book-overlay .sgroup h2 {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #5e4226;
+  margin: 0 0 6px;
+}
+
+/* Inked chip tabs (wrapped cleanly, zero horizontal clipping!) */
+.book-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.book-chips button,
+.book-chips a {
+  flex: none;
+  height: 26px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 3px;
+  background: rgba(108, 72, 34, 0.07);
+  border: 1px solid rgba(74, 48, 24, 0.22);
+  color: #4b341e;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.book-chips button:hover,
+.book-chips a:hover {
+  background: rgba(138, 92, 38, 0.16);
+  border-color: rgba(74, 48, 24, 0.42);
+  color: #24160b;
+}
+
+.book-chips button[aria-selected='true'],
+.book-chips a[aria-current='true'] {
+  background: rgba(176, 114, 34, 0.24);
+  border-color: #7c4d14;
+  color: #24160b;
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 #7c4d14;
+}
+
+/* Inked secondary buttons */
+.book-overlay .btn,
+.book-overlay .mini {
+  background: rgba(108, 72, 34, 0.10);
+  box-shadow: inset 0 -1px 0 rgba(74, 48, 24, 0.25);
+  border: 1px solid rgba(74, 48, 24, 0.30);
+  color: #2a1b0e;
+  border-radius: 4px;
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12px;
+  font-weight: 600;
+  transition: transform 110ms ease, background-color 110ms ease;
+}
+
+.book-overlay .btn.big {
+  height: 36px;
+  padding: 0 18px;
+  font-size: 13px;
+}
+
+.book-overlay .mini {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+.book-overlay .btn:hover:not(:disabled),
+.book-overlay .mini:hover:not(:disabled) {
+  background: rgba(124, 82, 36, 0.20);
+}
+
+.book-overlay .btn:active:not(:disabled),
+.book-overlay .mini:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.book-overlay .btn.danger,
+.book-overlay .mini.danger {
+  color: #96261e;
+  border-color: rgba(150, 38, 30, 0.38);
+}
+
+/* Iconic emerald wax-seal primary CTA */
+.book-overlay .btn.blue,
+.book-overlay .mini.blue {
+  background: #3c7a26;
+  border: 1px solid #214714;
+  color: #f7f4ec;
+  font-weight: 700;
+  box-shadow:
+    inset 0 1px 0 rgba(168, 236, 134, 0.42),
+    0 2px 0 #1f4b13;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+}
+
+.book-overlay .btn.blue:hover:not(:disabled),
+.book-overlay .mini.blue:hover:not(:disabled) {
+  background: #48922f;
+}
+
+.book-overlay .btn.blue:active:not(:disabled),
+.book-overlay .mini.blue:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 0 rgba(168, 236, 134, 0.28);
+}
+
+/* Ink-ruled text inputs & search */
+.book-overlay .search,
+.book-overlay .field {
+  background: rgba(255, 248, 232, 0.36) !important;
+  box-shadow: inset 0 -1px 0 rgba(74, 48, 24, 0.35) !important;
+  border: 1px solid rgba(74, 48, 24, 0.24) !important;
+  border-radius: 3px !important;
+  color: #24160b !important;
+  height: 32px !important;
+  padding: 0 9px !important;
+  font-size: 12px !important;
+}
+
+.book-overlay .search {
+  flex: 1 1 100%;
+  min-height: 32px;
+}
+
+.book-overlay .search input::placeholder,
+.book-overlay .field::placeholder {
+  color: rgba(92, 62, 34, 0.56);
+}
+
+.book-overlay .search:focus-within,
+.book-overlay .field:focus {
+  border-color: #3c7a26 !important;
+  box-shadow: inset 0 -2px 0 #3c7a26 !important;
+}
+
+.book-overlay select {
+  background: rgba(255, 248, 232, 0.42);
+  border: 1px solid rgba(74, 48, 24, 0.30);
+  color: #24160b;
+  height: 30px;
+  font-size: 12px;
+}
+
+.book-overlay .tools {
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+/* Segmented controls & toggles in sepia/emerald ink */
+.book-overlay .seg {
+  background: rgba(92, 62, 34, 0.10);
+  border: 1px solid rgba(74, 48, 24, 0.22);
+  border-radius: 4px;
+}
+
+.book-overlay .seg button {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  color: #5c422a;
+}
+
+.book-overlay .seg button[aria-pressed='true'] {
+  color: #24160b;
+  font-weight: 700;
+}
+
+.book-overlay .seg > .ind {
+  background: rgba(176, 114, 34, 0.26);
+  box-shadow: inset 0 0 0 1px rgba(124, 77, 20, 0.38);
+  border-radius: 3px;
+}
+
+.book-overlay .switch {
+  background: rgba(92, 62, 34, 0.20);
+  box-shadow: inset 0 0 0 1px rgba(74, 48, 24, 0.28);
+}
+
+.book-overlay .switch::after {
+  background: #f8f1e2;
+  box-shadow: 0 1px 2px rgba(42, 26, 14, 0.45);
+}
+
+.book-overlay .switch[aria-checked='true'] {
+  background: #3c7a26;
+  box-shadow: inset 0 0 0 1px #214714;
+}
+
+.book-overlay .switch[aria-checked='true']::after {
+  background: #f7f4ec;
+}
+
+/* Tabs underline on Wardrobe */
+.book-overlay .tabs {
+  margin-top: 0;
+  gap: 14px;
+  box-shadow: inset 0 -1px 0 rgba(74, 48, 24, 0.22);
+}
+
+.book-overlay .tabs button {
+  height: 32px;
+  padding: 0 2px;
+  font-size: 12.5px;
+  color: #6b4e32;
+}
+
+.book-overlay .tabs button:hover,
+.book-overlay .tabs button[aria-selected='true'] {
+  color: #24160b;
+}
+
+.book-overlay .tabs > .ind {
+  background: #8f4e16 !important;
+  height: 2px;
+  border-radius: 1px;
+}
+
+.book-overlay .preset,
+.book-overlay .theme-card {
+  background: rgba(108, 72, 34, 0.07) !important;
+  box-shadow: inset 0 0 0 1px rgba(74, 48, 24, 0.22) !important;
+  border-radius: 4px !important;
+  padding: 10px !important;
+  color: #24160b;
+}
+
+.book-overlay .preset[aria-checked='true'],
+.book-overlay .theme-card[aria-checked='true'] {
+  background: rgba(176, 114, 34, 0.22) !important;
+  box-shadow: inset 0 0 0 1.5px #7c4d14 !important;
+}
+
+.book-overlay .empty {
+  padding: 8px 0;
+  color: #5c422a;
+  font-size: 12px;
+}
+
+.book-overlay .empty b {
+  color: #24160b;
+}
+
+.book-overlay .hint {
+  color: #6b4e32;
+  font-size: 11px;
+}
+
+.book-overlay .tag {
+  background: rgba(108, 72, 34, 0.14);
+  color: #4a311a;
+  border: 1px solid rgba(74, 48, 24, 0.18);
+  padding: 2px 6px;
+  font-size: 10.5px;
+}
+
+.book-overlay .keys kbd {
+  background: rgba(255, 248, 232, 0.55);
+  border: 1px solid rgba(74, 48, 24, 0.30);
+  box-shadow: inset 0 -1px 0 rgba(74, 48, 24, 0.25);
+  color: #24160b;
+  min-width: 24px;
+  height: 24px;
+  font-size: 11px;
+}
+
+.book-overlay .drop {
+  border-color: rgba(74, 48, 24, 0.35);
+  background: rgba(255, 248, 232, 0.24);
+  color: #24160b;
+  padding: 12px;
+}
+
+.book-overlay .drop.over {
+  border-color: #3c7a26;
+  background: rgba(60, 122, 38, 0.10);
+}

@@ -25,6 +25,21 @@
   import { createDefaultSkinCanvas } from '../pages/wardrobe/defaultSkin';
   import { toSkinCanvas } from '../pages/wardrobe/skinRig';
   import { wardrobe } from '../pages/wardrobe/wardrobe.svelte';
+  import { Book3D, type BookChapter } from './Book3D';
+  import { getBookSink, registerBookFlip } from './bookBridge';
+
+  function chapterOf(routeKey: string): BookChapter | null {
+    if (
+      routeKey === 'builds' ||
+      routeKey === 'servers' ||
+      routeKey === 'friends' ||
+      routeKey === 'wardrobe' ||
+      routeKey === 'options'
+    ) {
+      return routeKey;
+    }
+    return null;
+  }
 
   const CAMERA_FOR_ROUTE: Record<string, string> = {
     home: 'Cam_Home',
@@ -334,6 +349,12 @@
   let onTargetChanged: (() => void) | null = null;
   let onSkinChanged: ((b64: string | null, slim: boolean) => void) | null = null;
   let onCapeChanged: ((b64: string | null) => void) | null = null;
+  let onRouteChapterChanged: ((ch: BookChapter | null) => void) | null = null;
+
+  $effect(() => {
+    const ch = chapterOf(activeRouteKey);
+    onRouteChapterChanged?.(ch);
+  });
 
   $effect(() => {
     const next = activeCamName;
@@ -597,7 +618,45 @@
       0.92
     );
     composer.addPass(bloomPass);
+
+    // Separate depth-cleared pass for the 3D leather book: zero tree/wall clipping, zero bloom halo over ink!
+    const bookScene = new THREE.Scene();
+    const book = new Book3D();
+    bookScene.add(book.group);
+    const bookPass = new RenderPass(bookScene, camera);
+    bookPass.clear = false;
+    bookPass.clearDepth = true;
+    bookPass.enabled = false;
+    composer.addPass(bookPass);
+
     composer.addPass(new OutputPass());
+
+    const pushBookFrame = (bf: ReturnType<Book3D['update']>) => {
+      bookPass.enabled = book.group.visible;
+      getBookSink()?.(
+        bf.leftPx,
+        bf.topPx,
+        bf.widthPx,
+        bf.heightPx,
+        bf.rotYDeg,
+        bf.opacity,
+        bf.interactive,
+        bf.perspPx
+      );
+    };
+
+    book.setChapter(chapterOf(activeRouteKey));
+    onRouteChapterChanged = (ch) => {
+      book.setChapter(ch);
+      if (document.documentElement.dataset.reduceMotion === 'true') {
+        const bf = book.snapToTarget(camera, window.innerWidth, window.innerHeight);
+        pushBookFrame(bf);
+        needsSingleFrame = true;
+      } else {
+        pushBookFrame(book.update(0, camera, window.innerWidth, window.innerHeight));
+      }
+    };
+    const unregFlip = registerBookFlip((dir) => book.triggerMiniFlip(dir));
 
     // Custom sky dome gradient shader with crisp sun/moon halo.
     const skyUniforms = {
@@ -960,6 +1019,8 @@
 
     const renderSingleFrame = () => {
       if (!alive) return;
+      const bf = book.snapToTarget(camera, window.innerWidth, window.innerHeight);
+      pushBookFrame(bf);
       composer.render();
     };
 
@@ -1103,7 +1164,7 @@
       if (reduced) {
         if (needsSingleFrame) {
           needsSingleFrame = false;
-          composer.render();
+          renderSingleFrame();
         }
         return;
       }
@@ -1188,6 +1249,9 @@
         }
       }
 
+      const bf = book.update(dt, camera, window.innerWidth, window.innerHeight);
+      pushBookFrame(bf);
+
       composer.render();
     };
 
@@ -1199,6 +1263,9 @@
       onTargetChanged = null;
       onSkinChanged = null;
       onCapeChanged = null;
+      onRouteChapterChanged = null;
+      unregFlip();
+      book.dispose();
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
       glowTex.dispose();

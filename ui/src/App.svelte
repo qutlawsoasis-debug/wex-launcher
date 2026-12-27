@@ -41,7 +41,7 @@
   import { launch } from './lib/shell/launch.svelte';
   import { toasts } from './lib/shell/toast.svelte';
   import { call, on, inTauri } from './lib/shell/ipc';
-  import { stagger } from './lib/shell/stagger';
+  import { bindBookOverlay } from './lib/shell/bookBridge';
 
   type ToastKind = 'info' | 'success' | 'warning' | 'error';
   /** Bridge for sheets that report (type, title, message). */
@@ -354,21 +354,19 @@
 
   {#if router.route !== 'home' && router.route !== 'wardrobe'}
     <div class="update-slot-float"><UpdateCard /></div>
-    {#key router.version}
-      <section class="ribbon-wrap" aria-label={router.route}>
-        <div class="page wx ribbon-card" class:ribbon-flush={routeBuild !== null} data-route={router.route} use:stagger>
-          {#if routeBuild}
-            <BuildPage version={routeBuild} />
-          {:else if router.route === 'servers'}
-            <ServersPage />
-          {:else if router.route === 'friends'}
-            <FriendsPage />
-          {:else if router.route === 'options'}
-            <SettingsPage onopenonboarding={() => (showOnboarding = true)} />
-          {/if}
-        </div>
-      </section>
-    {/key}
+    <section class="book-overlay wx" aria-label={router.route} use:bindBookOverlay>
+      <div class="book-spread" data-route={router.route}>
+        {#if routeBuild}
+          <BuildPage version={routeBuild} />
+        {:else if router.route === 'servers'}
+          <ServersPage />
+        {:else if router.route === 'friends'}
+          <FriendsPage />
+        {:else if router.route === 'options'}
+          <SettingsPage onopenonboarding={() => (showOnboarding = true)} />
+        {/if}
+      </div>
+    </section>
   {/if}
 
   <Dock />
@@ -451,238 +449,6 @@
     right: 24px;
     z-index: 35;
     pointer-events: auto;
-  }
-  /* Fixed-size Crafted Taiga left sidebar — identical geometry on EVERY subpage, zero jumping! */
-  @keyframes sideSnapIn {
-    0% {
-      opacity: 0;
-      transform: translateX(-18px) scale(0.99);
-    }
-    100% {
-      opacity: 1;
-      transform: translateX(0) scale(1);
-    }
-  }
-  .ribbon-wrap {
-    position: fixed;
-    left: 18px;
-    top: 52px;
-    width: min(410px, calc(100vw - 36px));
-    max-height: calc(100vh - 112px);
-    z-index: 25;
-    pointer-events: auto;
-    display: flex;
-    align-items: flex-start;
-    animation: sideSnapIn 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-  .ribbon-card {
-    width: 100%;
-    height: auto;
-    max-height: calc(100vh - 112px);
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding: 20px 20px 18px;
-    border-radius: 6px;
-    background:
-      repeating-linear-gradient(
-        90deg,
-        rgba(255, 232, 196, 0.015) 0px,
-        rgba(255, 232, 196, 0.015) 2px,
-        transparent 2px,
-        transparent 5px
-      ),
-      linear-gradient(180deg, rgba(31, 25, 20, 0.92) 0%, rgba(19, 15, 12, 0.96) 100%);
-    border: 1px solid #0c0907;
-    box-shadow:
-      0 22px 54px rgba(0, 0, 0, 0.54),
-      0 3px 0 rgba(10, 8, 6, 0.72),
-      inset 0 1px 0 rgba(244, 214, 168, 0.24),
-      inset 1px 0 0 rgba(244, 214, 168, 0.08),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.45);
-    color: #f4ede1;
-    gap: 14px;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(230, 170, 82, 0.30) transparent;
-  }
-  .ribbon-card.ribbon-flush {
-    padding: 0;
-  }
-  /* Strip nested boxes — single crafted spruce-stone surface with warm hairline dividers! */
-  .ribbon-card :global(.panel),
-  .ribbon-card :global(.form),
-  .ribbon-card :global(.tile),
-  .ribbon-card :global(.editor),
-  .ribbon-card :global(.list),
-  .ribbon-card :global(.group),
-  .ribbon-card :global(.state-line) {
-    background: transparent !important;
-    box-shadow: none !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    padding-left: 0 !important;
-    padding-right: 0 !important;
-  }
-  .ribbon-card :global(.panel-acts) {
-    padding: 0 !important;
-  }
-  .ribbon-card :global(.lrow),
-  .ribbon-card :global(.prow),
-  .ribbon-card :global(.frow),
-  .ribbon-card :global(.srow) {
-    background: transparent !important;
-    box-shadow: none !important;
-    border-bottom: 1px solid rgba(244, 218, 176, 0.11);
-    border-radius: 0 !important;
-    padding-left: 4px;
-    padding-right: 4px;
-    transition: background-color 160ms ease;
-  }
-  .ribbon-card :global(.lrow:hover),
-  .ribbon-card :global(.prow:hover),
-  .ribbon-card :global(.frow:hover),
-  .ribbon-card :global(.srow:hover) {
-    background: rgba(244, 218, 176, 0.05) !important;
-  }
-  .ribbon-card :global(.lrow:last-child),
-  .ribbon-card :global(.prow:last-child),
-  .ribbon-card :global(.frow:last-child),
-  .ribbon-card :global(.srow:last-child) {
-    border-bottom: 0;
-  }
-  .ribbon-card :global(.empty) {
-    padding: 6px 0;
-    color: rgba(244, 237, 225, 0.72);
-    font-size: 13px;
-  }
-  .ribbon-card :global(.empty b) {
-    color: #f7f1e6;
-    font-weight: 600;
-  }
-  /* Tactile voxel-beveled stone secondary buttons */
-  .ribbon-card :global(.btn),
-  .ribbon-card :global(.mini),
-  .wardrobe-shell :global(.btn),
-  .wardrobe-shell :global(.mini) {
-    background: rgba(244, 226, 198, 0.10);
-    box-shadow:
-      inset 0 1px 0 rgba(244, 226, 198, 0.18),
-      0 2px 0 rgba(10, 8, 6, 0.65);
-    border: 1px solid rgba(10, 8, 6, 0.55);
-    color: #f4ede1;
-    border-radius: 5px;
-    transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 120ms ease, box-shadow 120ms ease;
-  }
-  .ribbon-card :global(.btn:hover),
-  .ribbon-card :global(.mini:hover),
-  .wardrobe-shell :global(.btn:hover),
-  .wardrobe-shell :global(.mini:hover) {
-    background: rgba(244, 226, 198, 0.18);
-    transform: translateY(-1px);
-  }
-  .ribbon-card :global(.btn:active),
-  .ribbon-card :global(.mini:active),
-  .wardrobe-shell :global(.btn:active),
-  .wardrobe-shell :global(.mini:active) {
-    transform: translateY(1px);
-    box-shadow: inset 0 1px 0 rgba(244, 226, 198, 0.12);
-  }
-  /* Iconic crafted Minecraft emerald primary CTA */
-  .ribbon-card :global(.btn.blue),
-  .ribbon-card :global(.mini.blue),
-  .wardrobe-shell :global(.btn.blue),
-  .wardrobe-shell :global(.mini.blue) {
-    background: #3c8527;
-    border: 1px solid #1d4412;
-    color: #f7f4ec;
-    font-weight: 700;
-    box-shadow:
-      inset 0 1px 0 rgba(168, 236, 134, 0.48),
-      0 3px 0 #1f4b13,
-      0 8px 20px rgba(0, 0, 0, 0.36);
-    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
-  }
-  .ribbon-card :global(.btn.blue:hover),
-  .ribbon-card :global(.mini.blue:hover),
-  .wardrobe-shell :global(.btn.blue:hover),
-  .wardrobe-shell :global(.mini.blue:hover) {
-    background: #489a30;
-    transform: translateY(-1px);
-  }
-  .ribbon-card :global(.btn.blue:active),
-  .ribbon-card :global(.mini.blue:active),
-  .wardrobe-shell :global(.btn.blue:active),
-  .wardrobe-shell :global(.mini.blue:active) {
-    transform: translateY(2px);
-    box-shadow:
-      inset 0 1px 0 rgba(168, 236, 134, 0.32),
-      0 1px 0 #1f4b13;
-  }
-  .ribbon-card :global(.tabs) {
-    margin-top: 0;
-    gap: 18px;
-    box-shadow: inset 0 -1px 0 rgba(244, 218, 176, 0.14);
-  }
-  .ribbon-card :global(.tabs > .ind) {
-    background: #e6aa52 !important;
-    border-radius: 1px !important;
-  }
-  .ribbon-card :global(.page-title h1) {
-    font-size: 24px;
-    font-weight: 800;
-    letter-spacing: -0.025em;
-    line-height: 1.05;
-    color: #f7f1e6;
-  }
-  .ribbon-card :global(.page-title p) {
-    margin-top: 3px;
-    font-size: 12.5px;
-    color: rgba(244, 230, 206, 0.60);
-  }
-  .ribbon-card :global(.search),
-  .ribbon-card :global(.field) {
-    background: rgba(12, 9, 7, 0.42) !important;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35) !important;
-    border: 1px solid rgba(244, 218, 176, 0.18) !important;
-    border-radius: 4px !important;
-    padding: 5px 10px !important;
-    color: #f4ede1 !important;
-  }
-  .ribbon-card :global(.search:focus-within),
-  .ribbon-card :global(.field:focus) {
-    border-color: #e6aa52 !important;
-  }
-  .ribbon-card :global(.seg) {
-    background: rgba(12, 9, 7, 0.50);
-    border: 1px solid rgba(244, 218, 176, 0.14);
-    border-radius: 5px;
-  }
-  .ribbon-card :global(.seg > .ind) {
-    border-radius: 4px;
-    background: rgba(230, 170, 82, 0.28);
-    box-shadow: inset 0 1px 0 rgba(244, 218, 176, 0.24);
-  }
-  .ribbon-card :global(.preset),
-  .ribbon-card :global(.theme-card) {
-    background: rgba(244, 226, 198, 0.05);
-    box-shadow: inset 0 0 0 1px rgba(244, 218, 176, 0.12);
-    border-radius: 5px;
-  }
-  .ribbon-card :global(.preset[aria-checked='true']),
-  .ribbon-card :global(.theme-card[aria-checked='true']) {
-    background: rgba(230, 170, 82, 0.18);
-    box-shadow: inset 0 0 0 1px #e6aa52;
-  }
-  .ribbon-card :global(.tabs button) {
-    color: rgba(244, 230, 206, 0.58);
-  }
-  .ribbon-card :global(.tabs button[aria-selected='true']) {
-    color: #f7f1e6;
-  }
-  .wardrobe-shell :global(.tabs button) {
-    color: rgba(244, 230, 206, 0.58);
-  }
-  .wardrobe-shell :global(.tabs button[aria-selected='true']) {
-    color: #f7f1e6;
   }
   .container {
     max-width: var(--container-max, 1320px);

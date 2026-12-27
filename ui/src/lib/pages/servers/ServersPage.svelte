@@ -133,98 +133,114 @@
   }
 </script>
 
-<div class="srv-head">
-  <div class="page-title">
+<div class="book-col srv-left">
+  <span class="book-eyebrow">Глава II</span>
+  <div>
     <h1>{t('shell.nav_servers')}</h1>
-    <p>{t('servers2.subtitle', { ver: version })}</p>
+    <p class="book-sub">{t('servers2.subtitle', { ver: version })}</p>
   </div>
+
   {#if !editing}
-    <button type="button" class="btn blue" onclick={() => edit('new')}>{t('servers2.add')}</button>
+    <div class="srv-cta">
+      <button type="button" class="btn blue big" onclick={() => edit('new')}>{t('servers2.add')}</button>
+    </div>
+  {:else}
+    <hr class="book-rule" />
+    <form class="editor" onsubmit={(e) => { e.preventDefault(); void save(); }}>
+      <b class="ed-title">{editing === 'new' ? t('servers2.add') : t('servers2.edit_title')}</b>
+      <div class="edit-grid">
+        <label>
+          <span>{t('servers2.name')}</span>
+          <input class="field" bind:value={name} maxlength="64" autocomplete="off" />
+        </label>
+        <label>
+          <span>{t('servers2.address')}</span>
+          <input class="field" bind:value={address} placeholder={t('servers2.address_placeholder')} autocomplete="off" spellcheck="false" aria-invalid={address.length > 0 && !valid} />
+        </label>
+      </div>
+      <div class="row">
+        <button type="submit" class="btn blue" disabled={!valid || saving}>{editing === 'new' ? t('servers2.add_btn') : t('servers2.save_btn')}</button>
+        <button type="button" class="btn" onclick={() => (editing = null)}>{t('servers2.cancel')}</button>
+        {#if editing !== 'new'}
+          <span class="grow"></span>
+          <button type="button" class="btn danger" onclick={remove}>{removeArmed ? t('build.press_again') : t('servers2.remove')}</button>
+        {/if}
+      </div>
+    </form>
   {/if}
 </div>
 
-<div class="list">
-  {#if list === null}
-    <p class="empty" aria-busy="true">{t('build.loading')}</p>
-  {:else if list.length}
-    {#each list as s, i (s.address)}
-      {@const p = pings[s.address]}
-      <div class="lrow lrow-srv">
-        <Monogram name={s.name} shape="square" tone={((i + 3) % 5) + 1} />
+<div class="book-col srv-right">
+  <h2 class="srv-sec-title">{t('shell.nav_servers')}</h2>
+  <div class="list">
+    {#if list === null}
+      <p class="empty" aria-busy="true">{t('build.loading')}</p>
+    {:else if list.length}
+      {#each list as s, i (s.address)}
+        {@const p = pings[s.address]}
+        <div class="lrow lrow-srv">
+          <Monogram name={s.name} shape="square" tone={((i + 3) % 5) + 1} />
+          <div>
+            <b>{s.name}</b>
+            <span>{[pings[s.address]?.motd, s.address].filter(Boolean).join(', ')}</span>
+          </div>
+          <div class="acts">
+            <button type="button" class="mini" aria-label={t('servers2.edit_label', { name: s.name })} onclick={() => edit(s)}>{t('servers2.edit')}</button>
+            <button type="button" class="btn" class:blue={i === 0} disabled={launch.busy} onclick={() => launch.start(s.address)}>{t('home.join')}</button>
+          </div>
+          <div class="meter">
+            <span>{meter(p)}</span>
+            {#if p?.ok && p.online !== undefined && p.max}
+              <i style:--w={Math.min(1, p.online / p.max).toFixed(3)}></i>
+            {/if}
+          </div>
+        </div>
+      {/each}
+    {:else}
+      <div class="srv-empty">
+        <span class="empty-ic" aria-hidden="true">
+          <svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path d="M2 2h12v5H2V2zm2 2v1h2V4H4zm4 0v1h4V4H8zM2 9h12v5H2V9zm2 2v1h2v-1H4zm4 0v1h4v-1H8z" fill="currentColor" /></svg>
+        </span>
         <div>
-          <b>{s.name}</b>
-          <span>{[pings[s.address]?.motd, s.address].filter(Boolean).join(', ')}</span>
-        </div>
-        <div class="meter">
-          <span>{meter(p)}</span>
-          {#if p?.ok && p.online !== undefined && p.max}
-            <i style:--w={Math.min(1, p.online / p.max).toFixed(3)}></i>
-          {/if}
-        </div>
-        <div class="acts">
-          <button type="button" class="mini" aria-label={t('servers2.edit_label', { name: s.name })} onclick={() => edit(s)}>{t('servers2.edit')}</button>
-          <button type="button" class="btn" class:blue={i === 0} disabled={launch.busy} onclick={() => launch.start(s.address)}>{t('home.join')}</button>
+          <b>{t('servers2.empty')}</b>
+          <span>{t('servers2.empty_hint')}</span>
         </div>
       </div>
-    {/each}
-  {:else if !editing}
-    <div class="srv-empty">
-      <span class="empty-ic" aria-hidden="true">
-        <svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path d="M2 2h12v5H2V2zm2 2v1h2V4H4zm4 0v1h4V4H8zM2 9h12v5H2V9zm2 2v1h2v-1H4zm4 0v1h4v-1H8z" fill="currentColor" /></svg>
-      </span>
-      <div>
-        <b>{t('servers2.empty')}</b>
-        <span>{t('servers2.empty_hint')}</span>
-      </div>
-    </div>
-  {/if}
+    {/if}
+  </div>
 </div>
-
-{#if editing}
-  <form class="tile editor" onsubmit={(e) => { e.preventDefault(); void save(); }}>
-    <b>{editing === 'new' ? t('servers2.add') : t('servers2.edit_title')}</b>
-    <div class="edit-grid">
-      <label>
-        <span>{t('servers2.name')}</span>
-        <input class="field" bind:value={name} maxlength="64" autocomplete="off" />
-      </label>
-      <label>
-        <span>{t('servers2.address')}</span>
-        <input class="field" bind:value={address} placeholder={t('servers2.address_placeholder')} autocomplete="off" spellcheck="false" aria-invalid={address.length > 0 && !valid} />
-      </label>
-    </div>
-    <div class="row">
-      <button type="submit" class="btn blue" disabled={!valid || saving}>{editing === 'new' ? t('servers2.add_btn') : t('servers2.save_btn')}</button>
-      <button type="button" class="btn" onclick={() => (editing = null)}>{t('servers2.cancel')}</button>
-      {#if editing !== 'new'}
-        <span class="grow"></span>
-        <button type="button" class="btn danger" onclick={remove}>{removeArmed ? t('build.press_again') : t('servers2.remove')}</button>
-      {/if}
-    </div>
-  </form>
-{/if}
 
 <style>
-  .srv-head {
+  .srv-left {
+    gap: 12px;
+  }
+  .srv-cta {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .srv-sec-title {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #6c4d2c;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(74, 48, 24, 0.22);
   }
   .srv-empty {
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 12px 0 4px;
+    gap: 12px;
+    padding: 14px 0 4px;
   }
   .empty-ic {
-    width: 40px;
-    height: 40px;
-    border-radius: 5px;
-    background: rgba(244, 226, 198, 0.08);
-    border: 1px solid rgba(244, 218, 176, 0.16);
-    color: #e6aa52;
+    width: 38px;
+    height: 38px;
+    border-radius: 4px;
+    background: rgba(108, 72, 34, 0.10);
+    border: 1px solid rgba(74, 48, 24, 0.24);
+    color: #7c4d14;
     display: grid;
     place-items: center;
     flex: none;
@@ -236,43 +252,38 @@
   }
   .srv-empty b {
     display: block;
-    font-size: 14px;
-    font-weight: 600;
-    color: #f7f1e6;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #24160b;
   }
   .srv-empty span {
-    font-size: 12.5px;
-    color: rgba(244, 230, 206, 0.62);
+    font-size: 12px;
+    color: #5c422a;
   }
   .edit-grid {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 12px;
+    gap: 10px;
   }
-  .page-title h1 {
-    font-size: var(--t-t1);
-    font-weight: var(--w-display);
-    letter-spacing: -0.02em;
-  }
-  .page-title p {
-    margin: 4px 0 0;
-    color: var(--label-2);
+  .ed-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #24160b;
   }
   .lrow-srv {
-    grid-template-columns: 36px minmax(0, 1fr) auto;
-    gap: 6px 10px;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    gap: 5px 10px;
   }
   .lrow-srv .meter {
     grid-column: 2 / 4;
-    font-size: 11.5px;
+    font-size: 11px;
     gap: 4px;
   }
-  /* Reference: .meter */
   .meter {
     display: grid;
-    gap: 8px;
-    font-size: var(--t-foot);
-    color: var(--label-2);
+    gap: 5px;
+    font-size: 11px;
+    color: #5c422a;
     min-width: 0;
   }
   .meter span {
@@ -284,43 +295,40 @@
     display: block;
     height: 4px;
     border-radius: 2px;
-    background: var(--fill-2);
+    background: rgba(74, 48, 24, 0.16);
     overflow: hidden;
   }
   .meter i::after {
     content: '';
     display: block;
     height: 100%;
-    background: var(--green);
+    background: #3c7a26;
     transform: scaleX(var(--w));
     transform-origin: left;
   }
   .acts {
     display: flex;
-    gap: 8px;
+    gap: 6px;
     align-items: center;
   }
   .editor {
-    padding: 16px;
+    padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    max-width: 560px;
-  }
-  .editor:hover {
-    transform: none;
-    box-shadow: inset 0 0 0 1px var(--edge);
+    gap: 10px;
   }
   .editor label {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    font-size: var(--t-foot);
-    color: var(--label-2);
+    gap: 4px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #5c422a;
   }
   .editor .row {
     display: flex;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 6px;
   }
   .grow {
     flex: 1;
