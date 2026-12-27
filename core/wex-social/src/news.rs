@@ -91,13 +91,13 @@ pub fn get_bundled_release_notes() -> Vec<ReleaseNoteVersion> {
             version: format!("v{}", env!("CARGO_PKG_VERSION")),
             internal_version: env!("CARGO_PKG_VERSION").to_string(),
             date_text: "27 декабря 2026".to_string(),
-            short_title: "3D-меню в пространстве сцены и чистый дизайн".to_string(),
+            short_title: "Открытые 3D-меню в мире и спокойная камера".to_string(),
             is_current: true,
             items: vec![
-                ReleaseNoteItem::parse("[Новое] Настоящие 3D-меню, закреплённые в мире сцены: камера подлетает прямо к нужной панели с живой перспективой и параллаксом"),
-                ReleaseNoteItem::parse("[Улучшено] Воздушные полупрозрачные панели без вложенных тёмных рамок и без backdrop-filter — высокий FPS в WebView2"),
-                ReleaseNoteItem::parse("[Улучшено] Обновлённый «Гардероб» со свободными превью скинов и чистой кнопкой загрузки"),
-                ReleaseNoteItem::parse("[Исправлено] Обновлён подзаголовок на странице «Серверы»"),
+                ReleaseNoteItem::parse("[Новое] Все 5 меню постоянно парят на своих местах в 3D-мире и видны издалека — клик по любому меню подлетает камерой прямо к нему"),
+                ReleaseNoteItem::parse("[Улучшено] Полный редизайн подстраниц без тёмных коробок и рамок — открытая типографика, вкладки с подчёркиванием и компактные «Настройки» без боковой панели"),
+                ReleaseNoteItem::parse("[Исправлено] Убрана невидимая обрезка наклонённых меню под верхней шапкой окна"),
+                ReleaseNoteItem::parse("[Исправлено] Камера больше не двигается при движении мыши"),
             ],
         },
         ReleaseNoteVersion {

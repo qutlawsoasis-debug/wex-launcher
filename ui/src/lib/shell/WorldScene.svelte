@@ -28,13 +28,13 @@
   import { wardrobe } from '../pages/wardrobe/wardrobe.svelte';
 
   // World-space floating menu anchor specs relative to each destination Cam_*.
-  // When a tab is clicked, the camera literally flies THROUGH 3D space up to that menu!
+  // ALL 5 menus stay permanently suspended in the 3D world simultaneously!
   const SPATIAL_SPECS: Record<string, { cam: string; dist: number; side: number; up: number; yawDeg: number; pitchDeg?: number }> = {
-    builds:   { cam: 'Cam_Builds',   dist: 5.2, side: -1.25, up: 0.05, yawDeg: 14,  pitchDeg: 2 },
-    servers:  { cam: 'Cam_Servers',  dist: 5.5, side: -1.55, up: 0.12, yawDeg: 14,  pitchDeg: 2 },
-    friends:  { cam: 'Cam_Friends',  dist: 4.8, side: -1.20, up: 0.22, yawDeg: 15,  pitchDeg: 1.5 },
-    wardrobe: { cam: 'Cam_Wardrobe', dist: 5.0, side: 1.48,  up: 0.02, yawDeg: -16, pitchDeg: 1 },
-    options:  { cam: 'Cam_Settings', dist: 5.6, side: -0.95, up: 0.0,  yawDeg: 10,  pitchDeg: 2 },
+    builds:   { cam: 'Cam_Builds',   dist: 5.4, side: -1.10, up: -0.08, yawDeg: 13,  pitchDeg: 1.5 },
+    servers:  { cam: 'Cam_Servers',  dist: 5.6, side: -1.35, up: -0.06, yawDeg: 13,  pitchDeg: 1.5 },
+    friends:  { cam: 'Cam_Friends',  dist: 5.0, side: -1.10, up: -0.02, yawDeg: 14,  pitchDeg: 1 },
+    wardrobe: { cam: 'Cam_Wardrobe', dist: 4.9, side: 1.38,  up: 0.16,  yawDeg: -15, pitchDeg: 1 },
+    options:  { cam: 'Cam_Settings', dist: 5.8, side: -0.82, up: -0.10, yawDeg: 10,  pitchDeg: 1.5 },
   };
 
   interface SpatialAnchor {
@@ -829,53 +829,76 @@
     const RAD2DEG = 180 / Math.PI;
 
     const projectSpatialUI = () => {
-      const key = activeRouteKey;
-      const sink = getSpatialSink(key);
-      const anchor = spatialAnchors.get(key);
-      if (!sink) return;
+      const activeKey = activeRouteKey;
+      const vw = Math.max(1, window.innerWidth);
       const vh = Math.max(1, window.innerHeight);
       const focalPx = (vh / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
 
-      if (!anchor) {
-        // While GLB is still streaming in, place cleanly on the destination side with subtle tilt.
-        const spec = SPATIAL_SPECS[key];
-        const yaw = spec ? spec.yawDeg : 0;
-        const vw = Math.max(1, window.innerWidth);
-        const tx = key === 'wardrobe' ? vw * 0.22 : -vw * 0.14;
-        sink(
-          `translate3d(${tx.toFixed(0)}px, 0px, 0) perspective(${focalPx.toFixed(0)}px) rotateY(${yaw}deg)`,
-          1,
-          true
-        );
-        return;
-      }
-
       tmpInvCam.copy(camera.quaternion).invert();
-      tmpRelPos.copy(anchor.pos).sub(camera.position).applyQuaternion(tmpInvCam);
-      const z = -tmpRelPos.z;
-      if (z <= 0.6) {
-        sink('translate3d(0,0,0) scale(0.55)', 0, false);
-        return;
+
+      for (const key of Object.keys(SPATIAL_SPECS)) {
+        const sink = getSpatialSink(key);
+        if (!sink) continue;
+        const anchor = spatialAnchors.get(key);
+        const isActive = key === activeKey;
+
+        if (!anchor) {
+          // Before GLB finishes streaming, keep only the active menu cleanly positioned.
+          if (isActive) {
+            const yaw = SPATIAL_SPECS[key].yawDeg;
+            const tx = key === 'wardrobe' ? vw * 0.20 : -vw * 0.12;
+            sink(
+              `translate3d(calc(-50% + ${tx.toFixed(0)}px), -50%, 0) perspective(${focalPx.toFixed(0)}px) rotateY(${yaw}deg)`,
+              1,
+              900,
+              true,
+              true
+            );
+          } else {
+            sink('translate3d(-50%, -50%, 0) scale(0.4)', 0, 1, false, false);
+          }
+          continue;
+        }
+
+        tmpRelPos.copy(anchor.pos).sub(camera.position).applyQuaternion(tmpInvCam);
+        const z = -tmpRelPos.z;
+        if (z <= 0.65) {
+          sink('translate3d(-50%, -50%, 0) scale(0.4)', 0, 1, false, false);
+          continue;
+        }
+        const sx = (tmpRelPos.x / z) * focalPx;
+        const sy = (-tmpRelPos.y / z) * focalPx;
+
+        // Cull menus completely outside viewport margins so WebView2 skips painting them.
+        if (!isActive && (Math.abs(sx) > vw * 0.85 || Math.abs(sy) > vh * 0.85)) {
+          sink('translate3d(-50%, -50%, 0) scale(0.4)', 0, 1, false, false);
+          continue;
+        }
+
+        const sc = Math.min(1.06, Math.max(isActive ? 0.36 : 0.26, anchor.dist / z));
+        tmpRelQuat.copy(tmpInvCam).multiply(anchor.quat);
+        tmpEuler.setFromQuaternion(tmpRelQuat, 'YXZ');
+
+        const rx = -tmpEuler.x * RAD2DEG;
+        const ry = tmpEuler.y * RAD2DEG;
+        const rz = -tmpEuler.z * RAD2DEG;
+
+        // Distance fade: active menu shines crisply; distant menus float naturally in the world.
+        const distRatio = z / anchor.dist;
+        const opacity = isActive
+          ? distRatio > 2.6 ? Math.max(0.25, 1 - (distRatio - 2.6) / 1.5) : 1
+          : Math.max(0.32, Math.min(0.86, 1 - (z - anchor.dist) / 68));
+        const zIndex = isActive ? 980 : Math.max(10, Math.round(900 - z * 10));
+        const interactive = isActive ? opacity > 0.35 : opacity > 0.25;
+
+        sink(
+          `translate3d(calc(-50% + ${sx.toFixed(1)}px), calc(-50% + ${sy.toFixed(1)}px), 0) scale(${sc.toFixed(3)}) perspective(${focalPx.toFixed(0)}px) rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg)`,
+          Math.min(1, Math.max(0, opacity)),
+          zIndex,
+          true,
+          interactive
+        );
       }
-      const sx = (tmpRelPos.x / z) * focalPx;
-      const sy = (-tmpRelPos.y / z) * focalPx;
-      const sc = Math.min(1.08, Math.max(0.32, anchor.dist / z));
-
-      tmpRelQuat.copy(tmpInvCam).multiply(anchor.quat);
-      tmpEuler.setFromQuaternion(tmpRelQuat, 'YXZ');
-
-      // Fade smoothly as the panel sweeps in from far away during a camera fly-through.
-      const distRatio = z / anchor.dist;
-      const opacity = distRatio > 2.4 ? Math.max(0, 1 - (distRatio - 2.4) / 1.3) : 1;
-      const rx = -tmpEuler.x * RAD2DEG;
-      const ry = tmpEuler.y * RAD2DEG;
-      const rz = -tmpEuler.z * RAD2DEG;
-
-      sink(
-        `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) scale(${sc.toFixed(3)}) perspective(${focalPx.toFixed(0)}px) rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg)`,
-        Math.min(1, Math.max(0, opacity)),
-        opacity > 0.45
-      );
     };
 
     let playerRoot: THREE.Object3D | null = null;
@@ -1010,15 +1033,6 @@
     };
     resize();
 
-    let mx = 0;
-    let my = 0;
-    let smx = 0;
-    let smy = 0;
-    const onMove = (e: MouseEvent) => {
-      mx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
-      my = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
-    };
-    window.addEventListener('mousemove', onMove, { passive: true });
     window.addEventListener('resize', resize, { passive: true });
 
     let alive = true;
@@ -1170,9 +1184,7 @@
       })
     );
 
-    const parallaxOffset = new THREE.Vector3();
-    const rightVec = new THREE.Vector3();
-    const upVec = new THREE.Vector3();
+
     const startTime = performance.now();
 
     const animate = (now: number) => {
@@ -1204,21 +1216,8 @@
       curQuat.slerp(tgtQuat, alpha);
       curFov += (tgtFov - curFov) * alpha;
 
-      smx += (mx - smx) * 0.04;
-      smy += (my - smy) * 0.04;
-      const strength = router.route === 'home' ? 0.52 : 0.14;
-
-      const driftX = router.route === 'home' ? Math.sin(t * 0.22) * 0.42 : 0;
-      const driftY = router.route === 'home' ? Math.sin(t * 0.31) * 0.16 : 0;
-
-      rightVec.set(1, 0, 0).applyQuaternion(curQuat);
-      upVec.set(0, 1, 0).applyQuaternion(curQuat);
-      parallaxOffset
-        .copy(rightVec)
-        .multiplyScalar(smx * strength + driftX)
-        .addScaledVector(upVec, -smy * strength * 0.45 + driftY);
-
-      camera.position.copy(curPos).add(parallaxOffset);
+      // Camera stays 100% locked and steady — zero mouse-move wobble or drift.
+      camera.position.copy(curPos);
       camera.quaternion.copy(curQuat);
       if (Math.abs(camera.fov - curFov) > 0.01) {
         camera.fov = curFov;
@@ -1304,7 +1303,6 @@
       onSkinChanged = null;
       onCapeChanged = null;
       cancelAnimationFrame(raf);
-      window.removeEventListener('mousemove', onMove);
       window.removeEventListener('resize', resize);
       glowTex.dispose();
       haloMat.dispose();

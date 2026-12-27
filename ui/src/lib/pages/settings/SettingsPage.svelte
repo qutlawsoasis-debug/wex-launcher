@@ -216,48 +216,36 @@
     }
   }
 
-  // Search: hide rows that do not match; a section with no rows hides too.
+  // Search & tabbed view: show only the active section unless searching across all sections.
   $effect(() => {
     const needle = q.trim().toLowerCase();
+    const active = current;
     void s;
     void tick().then(() => {
       if (!root) return;
       let any = 0;
       root.querySelectorAll<HTMLElement>('.sgroup').forEach((g) => {
-        const title = g.querySelector('h2')?.textContent?.toLowerCase() ?? '';
+        const heading = g.querySelector('h2');
+        if (heading) heading.hidden = !needle;
+        const title = heading?.textContent?.toLowerCase() ?? '';
+        const secId = g.id.replace('sec-', '');
         let n = 0;
         g.querySelectorAll<HTMLElement>('[data-k]').forEach((r) => {
           const hit = !needle || (r.dataset.k ?? '').toLowerCase().includes(needle) || (r.textContent ?? '').toLowerCase().includes(needle) || title.includes(needle);
           r.hidden = !hit;
           if (hit) n++;
         });
-        g.hidden = n === 0;
+        g.hidden = needle ? n === 0 : secId !== active;
         any += n;
       });
       visibleCount = any;
     });
   });
 
-  // Contents follow the scroll (reference: spy).
-  onMount(() => {
-    const main = root?.closest('.main');
-    if (!main) return;
-    const spy = () => {
-      let cur: Sec = SECTIONS[0][0];
-      for (const [id] of SECTIONS) {
-        const el = root?.querySelector<HTMLElement>(`#sec-${id}`);
-        if (el && !el.hidden && el.getBoundingClientRect().top < 220) cur = id;
-      }
-      current = cur;
-    };
-    main.addEventListener('scroll', spy, { passive: true });
-    return () => main.removeEventListener('scroll', spy);
-  });
-
   function jump(e: MouseEvent, id: Sec) {
     e.preventDefault();
+    q = '';
     current = id;
-    root?.querySelector(`#sec-${id}`)?.scrollIntoView({ behavior: motionReduced() ? 'auto' : 'smooth', block: 'start' });
   }
 
   const on = (k: string) => !!s?.[k];
@@ -314,23 +302,25 @@
   }
 </script>
 
-<div class="page-title">
-  <h1>{t('shell.nav_options')}</h1>
-  <p>{t('settings2.subtitle')}</p>
+<div class="set-head">
+  <div class="page-title">
+    <h1>{t('shell.nav_options')}</h1>
+    <p>{t('settings2.subtitle')}</p>
+  </div>
+  <label class="search set-search">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg>
+    <input type="search" placeholder={t('settings2.search')} aria-label={t('settings2.search')} bind:value={q} />
+  </label>
 </div>
 
 <div class="set2" bind:this={root}>
-  <nav class="subnav" aria-label={t('settings2.contents')} use:indicator={{ selector: '[aria-current="true"]', key: current }}>
+  <nav class="subnav" aria-label={t('settings2.contents')} use:indicator={{ selector: '[aria-current="true"]', key: current, kind: 'underline' }}>
     {#each SECTIONS as [id, label] (id)}
       <a href="#options" aria-current={current === id ? 'true' : 'false'} onclick={(e) => jump(e, id)}>{t(label)}</a>
     {/each}
   </nav>
 
   <div class="set-main">
-    <label class="search set-search">
-      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg>
-      <input type="search" placeholder={t('settings2.search')} aria-label={t('settings2.search')} bind:value={q} />
-    </label>
     {#if !visibleCount}
       <p class="empty"><b>{t('settings2.nothing')}</b> {t('settings2.nothing_hint')}</p>
     {/if}
@@ -581,44 +571,61 @@
     margin: 4px 0 0;
     color: var(--label-2);
   }
-  .set2 {
-    display: grid;
-    grid-template-columns: 180px minmax(0, 1fr);
-    gap: 24px;
-    align-items: start;
+  .set-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
   }
-  .subnav {
-    position: sticky;
-    top: 64px;
+  .set2 {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 16px;
+  }
+  .subnav {
+    position: relative;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 18px;
+    padding-bottom: 1px;
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.16);
+    scrollbar-width: none;
+  }
+  .subnav::-webkit-scrollbar {
+    display: none;
   }
   .subnav a {
     position: relative;
     z-index: 1;
-    height: 36px;
+    flex: none;
+    height: 34px;
     display: flex;
     align-items: center;
-    padding: 0 12px;
-    border-radius: var(--r-s);
-    color: var(--label-2);
-    font-weight: var(--w-medium);
-    font-size: var(--t-sub);
+    padding: 0 2px;
+    border-radius: 0;
+    color: rgba(255, 255, 255, 0.58);
+    font-weight: 500;
+    font-size: 13px;
+    white-space: nowrap;
     transition: color var(--dur-micro);
   }
   .subnav a:hover,
   .subnav a[aria-current='true'] {
-    color: var(--label);
+    color: #fff;
   }
   .subnav :global(> .ind) {
     position: absolute;
     left: 0;
-    top: 0;
-    z-index: 0;
+    bottom: 0;
+    top: auto;
+    height: 2px;
+    z-index: 2;
     pointer-events: none;
-    border-radius: var(--r-s);
-    background: var(--fill);
+    border-radius: 2px;
+    background: #fff;
     transition:
       transform var(--dur-ind) var(--spring),
       opacity var(--dur-short);
@@ -626,21 +633,20 @@
   .set-main {
     display: flex;
     flex-direction: column;
-    gap: 28px;
+    gap: 18px;
     min-width: 0;
   }
   .set-search {
     flex: none;
-    position: sticky;
-    top: 64px;
-    z-index: 2;
-    background: var(--card);
-    box-shadow:
-      inset 0 0 0 1px var(--edge),
-      0 8px 24px var(--shade);
+    position: relative;
+    width: min(210px, 100%);
+    min-height: 32px;
+    margin-bottom: 4px;
+    background: transparent;
+    box-shadow: none;
   }
   .sgroup {
-    scroll-margin-top: 120px;
+    scroll-margin-top: 24px;
   }
   .sgroup h2 {
     font-size: var(--t-t3);
@@ -652,9 +658,9 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 8px 24px;
     align-items: center;
-    min-height: 64px;
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--separator);
+    min-height: 56px;
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.13);
   }
   .srow:last-child {
     border-bottom: 0;

@@ -1,10 +1,10 @@
 /**
- * Tiny zero-allocation bridge letting WorldScene.svelte project the active tab's
- * 3D world-space panel anchor directly onto the mounted DOM element each rAF tick
- * (no Svelte state churn, zero backdrop-filter lag).
+ * Zero-allocation bridge letting WorldScene.svelte project ALL 5 world-space 3D
+ * menus directly onto their permanent DOM nodes each rAF tick
+ * (zero Svelte state churn, zero backdrop-filter lag).
  */
 export interface SpatialSink {
-  (transformCss: string, opacity: number, interactive: boolean): void;
+  (transformCss: string, opacity: number, zIndex: number, visible: boolean, interactive: boolean): void;
 }
 
 const sinks = new Map<string, SpatialSink>();

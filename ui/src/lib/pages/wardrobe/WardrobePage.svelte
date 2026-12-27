@@ -29,19 +29,18 @@
 
   /** Wire the floating Wardrobe menu directly to its 3D world-space anchor beside Steve. */
   function spatialPanel(node: HTMLElement, key: string) {
-    let unregister = registerSpatialPanel(key, (tf, opacity, interactive) => {
+    const apply = (tf: string, opacity: number, zIndex: number, visible: boolean, interactive: boolean) => {
       node.style.transform = tf;
       node.style.opacity = opacity.toFixed(3);
-      node.style.pointerEvents = interactive ? 'auto' : 'none';
-    });
+      node.style.zIndex = String(zIndex);
+      node.style.visibility = visible ? 'visible' : 'hidden';
+      node.style.pointerEvents = interactive && visible ? 'auto' : 'none';
+    };
+    let unregister = registerSpatialPanel(key, apply);
     return {
       update(nextKey: string) {
         unregister();
-        unregister = registerSpatialPanel(nextKey, (tf, opacity, interactive) => {
-          node.style.transform = tf;
-          node.style.opacity = opacity.toFixed(3);
-          node.style.pointerEvents = interactive ? 'auto' : 'none';
-        });
+        unregister = registerSpatialPanel(nextKey, apply);
       },
       destroy() {
         unregister();
@@ -464,6 +463,9 @@
   <div class="wd-spatial-stage">
     <div class="wd-spatial-center" use:spatialPanel={'wardrobe'}>
       <section class="wd-panel wd-float">
+        <div class="wd-title">
+          <h1>{t('shell.nav_wardrobe')}</h1>
+        </div>
         <div class="tabs" role="tablist" aria-label={t('shell.nav_wardrobe')} use:indicator={{ selector: '[aria-selected="true"]', key: tab, kind: 'underline' }}>
           {#each TABS as [id, label] (id)}
             <button type="button" role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{t(label)}</button>
@@ -1145,11 +1147,9 @@
     gap: 14px;
     padding: 6px 8px 6px 16px;
     border-radius: 999px;
-    background: linear-gradient(155deg, rgba(16, 20, 30, 0.48), rgba(9, 12, 18, 0.58));
-    border: 1px solid rgba(255, 255, 255, 0.20);
-    box-shadow:
-      0 14px 36px rgba(0, 0, 0, 0.34),
-      inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    background: rgba(6, 8, 14, 0.36);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
   }
   .live-hud :global(.stage-tools) {
     display: flex;
@@ -1200,47 +1200,83 @@
     font-size: 12px;
     color: rgba(255, 255, 255, 0.62);
   }
-  /* Full-screen stage centering the 3D spatial Wardrobe anchor relative to viewport center. */
+  /* Full-screen stage hosting the 3D spatial Wardrobe anchor without TopNav clipping. */
   .wd-spatial-stage {
     position: fixed;
     inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
     pointer-events: none;
-    z-index: 6;
+    z-index: 7;
+    overflow: hidden;
   }
   .wd-spatial-center {
-    position: relative;
-    width: min(326px, calc(100vw - 48px));
-    max-height: calc(100vh - 136px);
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: min(336px, calc(100vw - 48px));
+    max-height: calc(100vh - 148px);
     will-change: transform, opacity;
     transform-origin: center center;
+    visibility: hidden;
     opacity: 0;
     pointer-events: none;
   }
-  /* Airy, luminous spatial Wardrobe pane — ZERO dark box-inside-box AI slop. */
+  /* Invisible feathered atmospheric scrim + delicate right-edge spatial spine (zero box!) */
+  .wd-spatial-center::before {
+    content: '';
+    position: absolute;
+    inset: -72px -88px;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(5, 7, 12, 0.58) 0%,
+      rgba(5, 7, 12, 0.28) 48%,
+      transparent 78%
+    );
+    pointer-events: none;
+    z-index: -1;
+  }
+  .wd-spatial-center::after {
+    content: '';
+    position: absolute;
+    right: -16px;
+    top: 8%;
+    bottom: 8%;
+    width: 1px;
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      rgba(255, 255, 255, 0.48) 22%,
+      rgba(255, 255, 255, 0.48) 78%,
+      transparent
+    );
+    pointer-events: none;
+  }
+  /* Pure open-air floating Wardrobe menu — zero card box, zero dashed borders. */
   .wd-panel.wd-float {
     min-height: 0;
-    max-height: calc(100vh - 136px);
+    max-height: calc(100vh - 148px);
     overflow-y: auto;
-    padding: 16px 20px 20px;
-    background:
-      radial-gradient(120% 80% at 88% 0%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%),
-      linear-gradient(160deg, rgba(16, 20, 30, 0.50) 0%, rgba(9, 12, 18, 0.62) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    border-radius: 24px;
-    box-shadow:
-      18px 34px 72px rgba(0, 0, 0, 0.34),
-      0 0 0 1px rgba(255, 255, 255, 0.04),
-      inset 0 1px 0 rgba(255, 255, 255, 0.34),
-      inset -1px 0 0 rgba(255, 255, 255, 0.12);
+    padding: 8px 4px 14px;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     gap: 14px;
-    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.52);
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+    text-shadow:
+      0 3px 20px rgba(0, 0, 0, 0.72),
+      0 1px 4px rgba(0, 0, 0, 0.85);
+    scrollbar-width: none;
+  }
+  .wd-panel.wd-float::-webkit-scrollbar {
+    display: none;
+  }
+  .wd-title h1 {
+    font-size: 38px;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    color: #fff;
   }
   .upload-bar {
     display: flex;

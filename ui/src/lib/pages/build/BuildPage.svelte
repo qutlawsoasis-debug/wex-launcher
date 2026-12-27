@@ -154,25 +154,23 @@
 <style>
   .build-shell {
     width: 100%;
-    max-height: calc(100vh - 136px);
+    max-height: calc(100vh - 148px);
     overflow-y: auto;
-    padding: 24px 28px 26px;
-    border-radius: 24px;
-    background:
-      radial-gradient(120% 80% at 12% 0%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 46%, transparent 72%),
-      linear-gradient(160deg, rgba(16, 20, 30, 0.50) 0%, rgba(9, 12, 18, 0.62) 100%);
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    box-shadow:
-      -18px 34px 72px rgba(0, 0, 0, 0.34),
-      0 0 0 1px rgba(255, 255, 255, 0.04),
-      inset 0 1px 0 rgba(255, 255, 255, 0.34),
-      inset 1px 0 0 rgba(255, 255, 255, 0.12);
+    padding: 8px 12px 14px 4px;
+    border-radius: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
     display: flex;
     flex-direction: column;
     gap: 16px;
-    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.52);
-    scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+    text-shadow:
+      0 3px 20px rgba(0, 0, 0, 0.72),
+      0 1px 4px rgba(0, 0, 0, 0.85);
+    scrollbar-width: none;
+  }
+  .build-shell::-webkit-scrollbar {
+    display: none;
   }
   .build-bar {
     display: flex;
@@ -182,16 +180,16 @@
     flex-wrap: wrap;
   }
   .build-id h1 {
-    font-size: 26px;
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    line-height: 1.1;
+    font-size: 40px;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
     color: #fff;
   }
   .build-meta {
-    margin: 4px 0 0;
-    font-size: 12.5px;
-    color: rgba(255, 255, 255, 0.68);
+    margin: 8px 0 0;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.74);
     display: flex;
     flex-wrap: wrap;
     gap: 6px;

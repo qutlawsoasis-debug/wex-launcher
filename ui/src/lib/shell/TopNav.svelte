@@ -55,14 +55,17 @@
 
 <style>
   .chrome {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
     height: 44px;
-    flex: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 0 14px 0 24px;
     background: transparent;
-    z-index: 20;
+    z-index: 40;
   }
 
   .mark {

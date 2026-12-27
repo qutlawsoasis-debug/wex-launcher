@@ -1,6 +1,6 @@
 {
   "name": "wex-launcher",
-  "version": "0.10.21",
+  "version": "0.10.22",
   "private": true,
   "scripts": {
     "test": "npm --prefix ui test",

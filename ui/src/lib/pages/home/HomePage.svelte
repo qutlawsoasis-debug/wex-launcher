@@ -138,7 +138,7 @@
 
   .center {
     position: relative;
-    z-index: 1;
+    z-index: 12;
     flex: 1;
     display: flex;
     flex-direction: column;
