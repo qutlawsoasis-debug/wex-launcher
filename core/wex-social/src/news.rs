@@ -91,12 +91,12 @@ pub fn get_bundled_release_notes() -> Vec<ReleaseNoteVersion> {
             version: format!("v{}", env!("CARGO_PKG_VERSION")),
             internal_version: env!("CARGO_PKG_VERSION").to_string(),
             date_text: "27 декабря 2026".to_string(),
-            short_title: "Таёжный коттедж и живое время суток по часам ПК".to_string(),
+            short_title: "Объём, Minecraft Smooth AO, bloom и тёплый свет".to_string(),
             is_current: true,
             items: vec![
-                ReleaseNoteItem::parse("[Новое] Настоящая Minecraft-карта (Big wooden cottage in taiga, автор Danchik1949) с реальными крышами, крыльцом, балконом, фонарями и лесом"),
-                ReleaseNoteItem::parse("[Новое] Динамический цикл суток по реальному времени компьютера: рассвет, день, золотой закат, читаемая ночь со звёздами, облаками, тенями и светлячками"),
-                ReleaseNoteItem::parse("[Исправлено] Дефолтный Стив на дорожке полностью совпадает с гардеробом, голова не обрезается, улучшена читаемость UI на дневном фоне"),
+                ReleaseNoteItem::parse("[Новое] Запечено настоящее воксельное AO Minecraft (COLOR_0) во все углы стен, лестниц, крыльца и крон деревьев"),
+                ReleaseNoteItem::parse("[Новое] Подключены UnrealBloomPass, объёмные ореолы на 22 фонаря и тёплый мерцающий свет по всему крыльцу и балкону"),
+                ReleaseNoteItem::parse("[Улучшено] Убран пересвет, глубже контраст теней; персонаж больше не обрезается нижним доком на главной"),
             ],
         },
         ReleaseNoteVersion {

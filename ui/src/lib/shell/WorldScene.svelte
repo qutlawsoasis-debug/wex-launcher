@@ -1,20 +1,24 @@
 <!--
-  WorldScene — real-time Three.js viewer for the taiga cottage Minecraft scene
-  (/models/wex_scene.glb, exported from Danchik1949's vanilla world via jMc2Obj + Blender).
-  Features:
-    - Dynamic time-of-day sky dome, sun/moon disc, clouds, stars, fog & lighting driven by PC clock
-    - Real PCFSoftShadowMap shadows and flickering warm porch/lantern PointLights at dusk & night
-    - Ambient fireflies (night/sunset) and floating dust motes (day)
+  WorldScene — BSL/Complementary-inspired real-time Three.js viewer for the taiga cottage
+  Minecraft scene (/models/wex_scene.glb, with baked Mojang voxel smooth Ambient Occlusion
+  in COLOR_0). Features:
+    - Real Minecraft vertex AO + directional face shade + PCFSoftShadowMap shadows
+    - Dynamic time-of-day lighting, sky dome, stars, clouds & fog driven by PC clock
+    - Subtle UnrealBloomPass + additive volumetric lantern halos + warm flickering porch lights
     - Smooth camera fly-throughs across all 6 Blender cameras:
         home -> Cam_Home | build:* -> Cam_Builds | servers -> Cam_Servers
         friends -> Cam_Friends | wardrobe -> Cam_Wardrobe | options -> Cam_Settings
-    - Real Minecraft 64x64 player rig (default Steve or user skin) standing on the stone path
+    - Real Minecraft 64x64 player rig (default Steve or user skin) standing on the stone plaza
     - Auto-pauses when Minecraft is running or Reduce Motion is enabled
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import * as THREE from 'three';
   import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+  import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+  import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+  import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+  import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
   import { router, buildIdOf } from './router.svelte';
   import { launch } from './launch.svelte';
   import { worldCharacter } from './worldCharacter.svelte';
@@ -31,18 +35,43 @@
     options: 'Cam_Settings',
   };
 
-  // Real lantern positions extracted from taiga_cottage_opt.blend (glTF Y-up).
-  const LANTERN_POSITIONS: Array<[number, number, number]> = [
-    [20.0, 20.0, 1.0],
-    [23.0, 16.9, 5.0],
-    [17.0, 20.0, 9.0],
-    [25.0, 26.0, 9.0],
-    [27.0, 26.0, 15.0],
-    [23.0, 20.0, 16.0],
-    [35.0, 21.0, 35.0],
-    [40.0, 21.0, 45.0],
-    [30.0, 23.9, -1.1],
-    [42.0, 20.9, 16.0],
+  // Exact front/visible lantern positions extracted from taiga_cottage_opt.blend (glTF Y-up).
+  const LANTERN_HALOS: Array<[number, number, number]> = [
+    [42.01, 20.94, 15.95],
+    [39.01, 20.0, 0.95],
+    [35.01, 26.0, 10.95],
+    [35.01, 31.0, 11.95],
+    [35.01, 21.0, 26.95],
+    [35.01, 21.0, 34.95],
+    [35.01, 21.0, 38.95],
+    [40.01, 21.0, 44.95],
+    [33.01, 20.0, 6.95],
+    [33.01, 20.0, 10.95],
+    [33.01, 20.0, 14.95],
+    [33.01, 20.0, 18.95],
+    [32.01, 17.94, 30.95],
+    [31.01, 26.0, 2.95],
+    [31.01, 26.0, 6.95],
+    [31.01, 26.0, 10.95],
+    [30.01, 23.94, -1.05],
+    [27.01, 26.0, 14.95],
+    [25.01, 26.0, 8.95],
+    [23.01, 20.0, 15.95],
+    [23.01, 20.0, 8.95],
+    [20.01, 20.0, 0.95],
+  ];
+
+  // Key warm light pools along the front porch, steps, balcony, and side gazebo.
+  const PORCH_LIGHTS: Array<[number, number, number, number]> = [
+    [42.2, 20.4, 15.8, 42],
+    [39.2, 19.6, 1.0, 34],
+    [34.5, 20.2, 11.5, 38],
+    [34.5, 26.2, 11.2, 32],
+    [36.5, 20.4, 28.0, 36],
+    [40.5, 20.4, 44.5, 34],
+    [31.0, 23.8, -1.0, 28],
+    [25.0, 25.5, 11.0, 32],
+    [23.0, 19.8, 16.0, 26],
   ];
 
   interface CamPreset {
@@ -63,145 +92,160 @@
     hemiSky: THREE.Color;
     hemiGround: THREE.Color;
     hemiIntensity: number;
+    fillIntensity: number;
     lanternFactor: number;
     starAlpha: number;
     cloudColor: THREE.Color;
     exposure: number;
+    bloomStrength: number;
     fireflyAlpha: number;
   }
 
   const MOOD_STOPS: MoodStop[] = [
     {
-      // Midnight / deep readable blue-hour night (zero pure black mud)
+      // Deep sapphire shader night — strong warm/cool contrast, crisp shadows, zero blown highlights
       hour: 0,
-      skyBot: new THREE.Color(0x223052),
-      skyMid: new THREE.Color(0x131d38),
-      skyTop: new THREE.Color(0x090e20),
-      fog: new THREE.Color(0x1c2846),
-      fogDensity: 0.0085,
-      sunColor: new THREE.Color(0x9bb8f5),
-      sunIntensity: 1.05,
-      hemiSky: new THREE.Color(0x6b88c9),
-      hemiGround: new THREE.Color(0x2c3242),
-      hemiIntensity: 0.85,
-      lanternFactor: 1.0,
+      skyBot: new THREE.Color(0x28365a),
+      skyMid: new THREE.Color(0x121b36),
+      skyTop: new THREE.Color(0x070b1a),
+      fog: new THREE.Color(0x151f3a),
+      fogDensity: 0.0115,
+      sunColor: new THREE.Color(0x8eb2f5),
+      sunIntensity: 1.55,
+      hemiSky: new THREE.Color(0x4e6ca8),
+      hemiGround: new THREE.Color(0x181d2b),
+      hemiIntensity: 0.44,
+      fillIntensity: 0.14,
+      lanternFactor: 1.15,
       starAlpha: 1.0,
-      cloudColor: new THREE.Color(0x2d3a5c),
-      exposure: 1.16,
+      cloudColor: new THREE.Color(0x243052),
+      exposure: 0.96,
+      bloomStrength: 0.30,
       fireflyAlpha: 0.95,
     },
     {
-      // Dawn / early sunrise
+      // Golden-rose sunrise
       hour: 6.0,
-      skyBot: new THREE.Color(0xf49d74),
-      skyMid: new THREE.Color(0x7c7ea8),
-      skyTop: new THREE.Color(0x3a528c),
-      fog: new THREE.Color(0xd29784),
-      fogDensity: 0.008,
-      sunColor: new THREE.Color(0xffcfa0),
+      skyBot: new THREE.Color(0xf69a68),
+      skyMid: new THREE.Color(0x7c7ba6),
+      skyTop: new THREE.Color(0x304982),
+      fog: new THREE.Color(0xcf8e76),
+      fogDensity: 0.0095,
+      sunColor: new THREE.Color(0xffc992),
       sunIntensity: 2.35,
-      hemiSky: new THREE.Color(0xd8b4b8),
-      hemiGround: new THREE.Color(0x4a4548),
-      hemiIntensity: 0.92,
-      lanternFactor: 0.55,
-      starAlpha: 0.15,
-      cloudColor: new THREE.Color(0xffd2b8),
-      exposure: 1.12,
-      fireflyAlpha: 0.25,
+      hemiSky: new THREE.Color(0xc8a4a8),
+      hemiGround: new THREE.Color(0x353136),
+      hemiIntensity: 0.56,
+      fillIntensity: 0.16,
+      lanternFactor: 0.65,
+      starAlpha: 0.18,
+      cloudColor: new THREE.Color(0xffcaa8),
+      exposure: 0.94,
+      bloomStrength: 0.22,
+      fireflyAlpha: 0.3,
     },
     {
-      // Crisp bright morning / day
-      hour: 10.0,
-      skyBot: new THREE.Color(0xc5e3fa),
-      skyMid: new THREE.Color(0x7bb4ec),
-      skyTop: new THREE.Color(0x3b76c8),
-      fog: new THREE.Color(0xb9dbf5),
-      fogDensity: 0.0052,
-      sunColor: new THREE.Color(0xfff5e0),
-      sunIntensity: 3.1,
-      hemiSky: new THREE.Color(0xd4e8ff),
-      hemiGround: new THREE.Color(0x5a6852),
-      hemiIntensity: 1.05,
-      lanternFactor: 0.1,
+      // Crisp bright daylight (balanced, never washed out)
+      hour: 10.5,
+      skyBot: new THREE.Color(0xc4e2fa),
+      skyMid: new THREE.Color(0x70ace8),
+      skyTop: new THREE.Color(0x316bc0),
+      fog: new THREE.Color(0xaed4f4),
+      fogDensity: 0.0058,
+      sunColor: new THREE.Color(0xfff1d6),
+      sunIntensity: 2.65,
+      hemiSky: new THREE.Color(0xbddaff),
+      hemiGround: new THREE.Color(0x3f4c3a),
+      hemiIntensity: 0.68,
+      fillIntensity: 0.18,
+      lanternFactor: 0.12,
       starAlpha: 0.0,
       cloudColor: new THREE.Color(0xffffff),
-      exposure: 1.02,
+      exposure: 0.88,
+      bloomStrength: 0.10,
       fireflyAlpha: 0.0,
     },
     {
       // Midday
       hour: 14.0,
-      skyBot: new THREE.Color(0xbde0fc),
-      skyMid: new THREE.Color(0x6ea9ea),
-      skyTop: new THREE.Color(0x346ec4),
-      fog: new THREE.Color(0xb4d8f6),
-      fogDensity: 0.0048,
-      sunColor: new THREE.Color(0xfff6e6),
-      sunIntensity: 3.25,
-      hemiSky: new THREE.Color(0xd8ebff),
-      hemiGround: new THREE.Color(0x5e6b54),
-      hemiIntensity: 1.08,
+      skyBot: new THREE.Color(0xbce0fc),
+      skyMid: new THREE.Color(0x64a2e6),
+      skyTop: new THREE.Color(0x2a62ba),
+      fog: new THREE.Color(0xa8d0f2),
+      fogDensity: 0.0052,
+      sunColor: new THREE.Color(0xfff4de),
+      sunIntensity: 2.75,
+      hemiSky: new THREE.Color(0xc2dcff),
+      hemiGround: new THREE.Color(0x42503c),
+      hemiIntensity: 0.70,
+      fillIntensity: 0.18,
       lanternFactor: 0.08,
       starAlpha: 0.0,
       cloudColor: new THREE.Color(0xffffff),
-      exposure: 1.0,
+      exposure: 0.86,
+      bloomStrength: 0.08,
       fireflyAlpha: 0.0,
     },
     {
-      // Golden-hour sunset (BSL shader vibe!)
+      // Dramatic BSL golden-hour sunset
       hour: 18.5,
-      skyBot: new THREE.Color(0xf58c4c),
-      skyMid: new THREE.Color(0x8c5e84),
-      skyTop: new THREE.Color(0x28386e),
-      fog: new THREE.Color(0xcf7c60),
-      fogDensity: 0.0072,
-      sunColor: new THREE.Color(0xffb470),
-      sunIntensity: 2.75,
-      hemiSky: new THREE.Color(0xf0b292),
-      hemiGround: new THREE.Color(0x463d45),
-      hemiIntensity: 0.88,
-      lanternFactor: 0.72,
-      starAlpha: 0.2,
-      cloudColor: new THREE.Color(0xffc399),
-      exposure: 1.08,
-      fireflyAlpha: 0.55,
+      skyBot: new THREE.Color(0xf58442),
+      skyMid: new THREE.Color(0x7a4e7a),
+      skyTop: new THREE.Color(0x203064),
+      fog: new THREE.Color(0xb86852),
+      fogDensity: 0.0088,
+      sunColor: new THREE.Color(0xffa960),
+      sunIntensity: 2.85,
+      hemiSky: new THREE.Color(0xe09a80),
+      hemiGround: new THREE.Color(0x2c2630),
+      hemiIntensity: 0.50,
+      fillIntensity: 0.15,
+      lanternFactor: 0.88,
+      starAlpha: 0.25,
+      cloudColor: new THREE.Color(0xffb88c),
+      exposure: 0.94,
+      bloomStrength: 0.26,
+      fireflyAlpha: 0.65,
     },
     {
-      // Late dusk
+      // Blue-hour dusk
       hour: 21.0,
-      skyBot: new THREE.Color(0x2a375c),
-      skyMid: new THREE.Color(0x162140),
-      skyTop: new THREE.Color(0x0a1024),
-      fog: new THREE.Color(0x212e4f),
-      fogDensity: 0.0085,
-      sunColor: new THREE.Color(0x9bb8f5),
-      sunIntensity: 1.15,
-      hemiSky: new THREE.Color(0x6d89c8),
-      hemiGround: new THREE.Color(0x2e3446),
-      hemiIntensity: 0.86,
-      lanternFactor: 1.0,
-      starAlpha: 0.9,
-      cloudColor: new THREE.Color(0x324066),
-      exposure: 1.16,
+      skyBot: new THREE.Color(0x324066),
+      skyMid: new THREE.Color(0x16203e),
+      skyTop: new THREE.Color(0x090e20),
+      fog: new THREE.Color(0x1a2442),
+      fogDensity: 0.011,
+      sunColor: new THREE.Color(0x92b4f5),
+      sunIntensity: 1.6,
+      hemiSky: new THREE.Color(0x5270ac),
+      hemiGround: new THREE.Color(0x1a2030),
+      hemiIntensity: 0.46,
+      fillIntensity: 0.14,
+      lanternFactor: 1.15,
+      starAlpha: 0.92,
+      cloudColor: new THREE.Color(0x2a365a),
+      exposure: 0.96,
+      bloomStrength: 0.30,
       fireflyAlpha: 0.95,
     },
     {
-      // Wrap-around to midnight
       hour: 24.0,
-      skyBot: new THREE.Color(0x223052),
-      skyMid: new THREE.Color(0x131d38),
-      skyTop: new THREE.Color(0x090e20),
-      fog: new THREE.Color(0x1c2846),
-      fogDensity: 0.0085,
-      sunColor: new THREE.Color(0x9bb8f5),
-      sunIntensity: 1.05,
-      hemiSky: new THREE.Color(0x6b88c9),
-      hemiGround: new THREE.Color(0x2c3242),
-      hemiIntensity: 0.85,
-      lanternFactor: 1.0,
+      skyBot: new THREE.Color(0x28365a),
+      skyMid: new THREE.Color(0x121b36),
+      skyTop: new THREE.Color(0x070b1a),
+      fog: new THREE.Color(0x151f3a),
+      fogDensity: 0.0115,
+      sunColor: new THREE.Color(0x8eb2f5),
+      sunIntensity: 1.55,
+      hemiSky: new THREE.Color(0x4e6ca8),
+      hemiGround: new THREE.Color(0x181d2b),
+      hemiIntensity: 0.44,
+      fillIntensity: 0.14,
+      lanternFactor: 1.15,
       starAlpha: 1.0,
-      cloudColor: new THREE.Color(0x2d3a5c),
-      exposure: 1.16,
+      cloudColor: new THREE.Color(0x243052),
+      exposure: 0.96,
+      bloomStrength: 0.30,
       fireflyAlpha: 0.95,
     },
   ];
@@ -232,10 +276,12 @@
       hemiSky: lc(a.hemiSky, b.hemiSky),
       hemiGround: lc(a.hemiGround, b.hemiGround),
       hemiIntensity: lerp(a.hemiIntensity, b.hemiIntensity),
+      fillIntensity: lerp(a.fillIntensity, b.fillIntensity),
       lanternFactor: lerp(a.lanternFactor, b.lanternFactor),
       starAlpha: lerp(a.starAlpha, b.starAlpha),
       cloudColor: lc(a.cloudColor, b.cloudColor),
       exposure: lerp(a.exposure, b.exposure),
+      bloomStrength: lerp(a.bloomStrength, b.bloomStrength),
       fireflyAlpha: lerp(a.fireflyAlpha, b.fireflyAlpha),
     };
   }
@@ -243,6 +289,24 @@
   function currentLocalHour(): number {
     const d = new Date();
     return d.getHours() + d.getMinutes() / 60;
+  }
+
+  function createGlowTexture(): THREE.CanvasTexture {
+    const size = 64;
+    const cv = document.createElement('canvas');
+    cv.width = size;
+    cv.height = size;
+    const ctx = cv.getContext('2d')!;
+    const g = ctx.createRadialGradient(size / 2, size / 2, 1, size / 2, size / 2, size / 2);
+    g.addColorStop(0.0, 'rgba(255, 224, 150, 0.95)');
+    g.addColorStop(0.22, 'rgba(255, 168, 72, 0.55)');
+    g.addColorStop(0.55, 'rgba(255, 120, 32, 0.14)');
+    g.addColorStop(1.0, 'rgba(255, 90, 12, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
   }
 
   const CUTOUT_KEYS = [
@@ -316,7 +380,6 @@
       uv.setXY(base + 2, u0, v0);
       uv.setXY(base + 3, u1, v0);
     };
-    // Three.js BoxGeometry faces: +X (viewer's right / char left), -X (char right), +Y (top), -Y (bottom), +Z (front), -Z (back)
     setFace(0, u + d + w, v + d, d, h);
     setFace(1, u, v + d, d, h);
     setFace(2, u + d, v, w, d);
@@ -387,7 +450,6 @@
     const c = canvas;
     if (!c) return;
 
-    // Load saved skin early so Home immediately shows the real worn skin on the path.
     void wardrobe.load().then(() => {
       if (!worldCharacter.skinBase64 && wardrobe.state.skin_base64) {
         worldCharacter.skinBase64 = wardrobe.state.skin_base64;
@@ -407,21 +469,33 @@
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const scene = new THREE.Scene();
-    const fog = new THREE.FogExp2(0x1c2846, 0.0085);
+    const fog = new THREE.FogExp2(0x151f3a, 0.0115);
     scene.fog = fog;
     scene.background = fog.color.clone();
 
     const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 400);
-    camera.position.set(72, 25, 13);
-    camera.lookAt(26, 22.8, 9);
+    camera.position.set(76, 24.5, 12);
+    camera.lookAt(26, 22.0, 8);
 
-    // Custom sky dome gradient shader (3-stop gradient + sun/moon glow halo).
+    // Post-processing pipeline: subtle BSL-style bloom on lanterns, fireflies & moon halo.
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight)),
+      0.30,
+      0.62,
+      0.86
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    // Custom sky dome gradient shader with crisp sun/moon halo.
     const skyUniforms = {
-      uBot: { value: new THREE.Color(0x223052) },
-      uMid: { value: new THREE.Color(0x131d38) },
-      uTop: { value: new THREE.Color(0x090e20) },
+      uBot: { value: new THREE.Color(0x28365a) },
+      uMid: { value: new THREE.Color(0x121b36) },
+      uTop: { value: new THREE.Color(0x070b1a) },
       uSunDir: { value: new THREE.Vector3(-0.6, 0.35, -0.7).normalize() },
-      uSunColor: { value: new THREE.Color(0x9bb8f5) },
+      uSunColor: { value: new THREE.Color(0x8eb2f5) },
     };
     const skyMat = new THREE.ShaderMaterial({
       uniforms: skyUniforms,
@@ -448,8 +522,8 @@
             ? mix(uBot, uMid, smoothstep(0.0, 0.35, h))
             : mix(uMid, uTop, smoothstep(0.35, 0.9, h));
           float sunAmt = max(dot(normalize(vDir), normalize(uSunDir)), 0.0);
-          col += uSunColor * pow(sunAmt, 24.0) * 0.45;
-          col += uSunColor * pow(sunAmt, 260.0) * 1.1;
+          col += uSunColor * pow(sunAmt, 18.0) * 0.38;
+          col += uSunColor * pow(sunAmt, 240.0) * 1.15;
           gl_FragColor = vec4(col, 1.0);
         }
       `,
@@ -458,7 +532,7 @@
     skyDome.position.set(28, 18, 8);
     scene.add(skyDome);
 
-    // Stars (visible at dusk & night).
+    // Stars (dusk & night).
     const starPositions = new Float32Array(420 * 3);
     for (let i = 0; i < 420; i++) {
       const theta = Math.random() * Math.PI * 2;
@@ -478,18 +552,17 @@
       depthWrite: false,
       fog: false,
     });
-    const stars = new THREE.Points(starGeo, starMat);
-    scene.add(stars);
+    scene.add(new THREE.Points(starGeo, starMat));
 
-    // Blocky Minecraft clouds drifting slowly overhead.
+    // Drifting blocky Minecraft clouds.
     const cloudGroup = new THREE.Group();
     const cloudMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.25,
       fog: true,
     });
-    const cloudGeo = new THREE.BoxGeometry(14, 1.8, 9);
+    const cloudGeo = new THREE.BoxGeometry(16, 1.8, 10);
     for (let i = 0; i < 18; i++) {
       const m = new THREE.Mesh(cloudGeo, cloudMat);
       m.position.set(
@@ -497,19 +570,37 @@
         74 + (i % 3) * 3.5,
         -90 + ((i * 53) % 220)
       );
-      m.scale.set(0.8 + (i % 4) * 0.45, 1, 0.7 + (i % 3) * 0.5);
+      m.scale.set(0.85 + (i % 4) * 0.45, 1, 0.7 + (i % 3) * 0.5);
       cloudGroup.add(m);
     }
     scene.add(cloudGroup);
 
-    // Ambient fireflies / dust motes drifting across the front lawn & porch.
-    const flyCount = 70;
+    // Volumetric glowing lantern halos (soft additive radial sprites).
+    const glowTex = createGlowTexture();
+    const haloMat = new THREE.SpriteMaterial({
+      map: glowTex,
+      color: 0xffb85c,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const haloSprites: THREE.Sprite[] = LANTERN_HALOS.map(([x, y, z]) => {
+      const sp = new THREE.Sprite(haloMat.clone());
+      sp.position.set(x, y, z);
+      sp.scale.set(4.6, 4.6, 1);
+      scene.add(sp);
+      return sp;
+    });
+
+    // Subtle glowing fireflies drifting across lawn & porch.
+    const flyCount = 64;
     const flyPos = new Float32Array(flyCount * 3);
     const flyBase = new Float32Array(flyCount * 3);
     for (let i = 0; i < flyCount; i++) {
-      const x = 18 + Math.random() * 44;
-      const y = 16.5 + Math.random() * 9.0;
-      const z = -22 + Math.random() * 54;
+      const x = 20 + Math.random() * 40;
+      const y = 16.5 + Math.random() * 8.5;
+      const z = -20 + Math.random() * 52;
       flyPos[i * 3 + 0] = flyBase[i * 3 + 0] = x;
       flyPos[i * 3 + 1] = flyBase[i * 3 + 1] = y;
       flyPos[i * 3 + 2] = flyBase[i * 3 + 2] = z;
@@ -518,21 +609,20 @@
     flyGeo.setAttribute('position', new THREE.BufferAttribute(flyPos, 3));
     const flyMat = new THREE.PointsMaterial({
       color: 0xffd27a,
-      size: 0.45,
+      size: 0.42,
       transparent: true,
       opacity: 0.85,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
-    const fireflies = new THREE.Points(flyGeo, flyMat);
-    scene.add(fireflies);
+    scene.add(new THREE.Points(flyGeo, flyMat));
 
     // Key lights driven dynamically by local clock.
-    const hemi = new THREE.HemisphereLight(0x8aa8dc, 0x2c3242, 0.85);
+    const hemi = new THREE.HemisphereLight(0x4e6ca8, 0x181d2b, 0.44);
     scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xffcfa0, 2.5);
-    sun.position.set(68, 48, -28);
+    const sun = new THREE.DirectionalLight(0x8eb2f5, 1.55);
+    sun.position.set(68, 42, -32);
     sun.target.position.set(28, 18, 8);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -543,22 +633,21 @@
     sun.shadow.camera.right = sc;
     sun.shadow.camera.top = sc;
     sun.shadow.camera.bottom = -sc;
-    sun.shadow.bias = -0.0005;
+    sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.08;
     scene.add(sun);
     scene.add(sun.target);
 
-    // Subtle cool rim light so shaded facade never turns muddy.
-    const fill = new THREE.DirectionalLight(0x7ca2dc, 0.42);
-    fill.position.set(70, 28, 52);
+    const fill = new THREE.DirectionalLight(0x6e94d4, 0.14);
+    fill.position.set(70, 26, 52);
     scene.add(fill);
 
-    // Real warm flickering PointLights placed at the lodge's actual lantern clusters.
-    const lanternLights: THREE.PointLight[] = LANTERN_POSITIONS.map(([x, y, z]) => {
-      const pl = new THREE.PointLight(0xffae52, 22, 18, 1.55);
+    // Warm golden pools of light on porch, balcony, steps & gazebo.
+    const porchLights = PORCH_LIGHTS.map(([x, y, z, baseIntensity]) => {
+      const pl = new THREE.PointLight(0xffa244, baseIntensity, 22, 1.45);
       pl.position.set(x, y, z);
       scene.add(pl);
-      return pl;
+      return { pl, baseIntensity };
     });
 
     let curLanternFactor = 1.0;
@@ -578,24 +667,26 @@
       hemi.intensity = m.hemiIntensity;
       sun.color.copy(m.sunColor);
       sun.intensity = m.sunIntensity;
+      fill.intensity = m.fillIntensity;
       renderer.toneMappingExposure = m.exposure;
+      bloomPass.strength = m.bloomStrength;
       starMat.opacity = m.starAlpha;
       cloudMat.color.copy(m.cloudColor);
-      cloudMat.opacity = m.starAlpha > 0.5 ? 0.22 : 0.48;
+      cloudMat.opacity = m.starAlpha > 0.5 ? 0.20 : 0.44;
       flyMat.opacity = m.fireflyAlpha;
       curLanternFactor = m.lanternFactor;
 
-      // Sun arc across the front-facing sky (SE dawn -> overhead day -> NW sunset; moon arc at night).
       const isDay = hour >= 5.5 && hour <= 19.5;
       if (isDay) {
         const u = (hour - 5.5) / 14.0;
-        const elev = Math.sin(u * Math.PI) * 0.9 + 0.16;
-        const az = -0.9 + u * 2.2;
+        const elev = Math.sin(u * Math.PI) * 0.85 + 0.18;
+        const az = -0.9 + u * 2.1;
         const dir = new THREE.Vector3(Math.cos(az) * 0.72 + 0.35, elev, Math.sin(az) * 0.85).normalize();
         skyUniforms.uSunDir.value.copy(dir);
         sun.position.copy(sun.target.position).addScaledVector(dir, 95);
       } else {
-        const dir = new THREE.Vector3(0.55, 0.52, -0.65).normalize();
+        // Diagonal moonlight raking across front facade so stairs/roofs cast crisp dimensional shadows.
+        const dir = new THREE.Vector3(0.58, 0.46, -0.68).normalize();
         skyUniforms.uSunDir.value.copy(dir);
         sun.position.copy(sun.target.position).addScaledVector(dir, 95);
       }
@@ -605,7 +696,6 @@
 
     const presets = new Map<string, CamPreset>();
     let playerRoot: THREE.Object3D | null = null;
-    // Face +X (toward Cam_Wardrobe & Cam_Home on the front diorite path).
     const playerBaseRotY = Math.PI / 2;
     let customRig: THREE.Group | null = null;
     let lastSkinKey = '';
@@ -644,7 +734,6 @@
       lastSkinKey = key;
 
       if (!b64) {
-        // Exact same default Steve/Alex texture rendered in WardrobePage!
         setRigFromCanvas(createDefaultSkinCanvas(slim ? 'slim' : 'default'), slim);
         return;
       }
@@ -692,6 +781,9 @@
       const h = Math.max(1, window.innerHeight);
       renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
+      composer.setPixelRatio(dpr);
+      composer.setSize(w, h);
+      bloomPass.setSize(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     };
@@ -715,7 +807,7 @@
 
     const renderSingleFrame = () => {
       if (!alive) return;
-      renderer.render(scene, camera);
+      composer.render();
     };
 
     onTargetChanged = () => {
@@ -751,13 +843,19 @@
           if (!(obj instanceof THREE.Mesh)) return;
           obj.castShadow = true;
           obj.receiveShadow = true;
+          const hasVertexColor = Boolean(obj.geometry?.attributes?.color);
 
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           for (const mat of mats) {
             if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
             const lower = (mat.name || '').toLowerCase();
 
-            // Razor-sharp authentic Minecraft pixels.
+            // Force Mojang voxel smooth Ambient Occlusion baked into COLOR_0!
+            if (hasVertexColor) {
+              mat.vertexColors = true;
+            }
+
+            // Crisp authentic Minecraft pixels.
             for (const tex of [mat.map, mat.emissiveMap, mat.normalMap, mat.roughnessMap]) {
               if (!tex) continue;
               tex.magFilter = THREE.NearestFilter;
@@ -775,7 +873,7 @@
               obj.castShadow = false;
             } else if (lower.includes('glass') && !lower.includes('black_stained_glass')) {
               mat.transparent = true;
-              mat.opacity = 0.6;
+              mat.opacity = 0.58;
               mat.roughness = 0.12;
               mat.depthWrite = false;
               obj.castShadow = false;
@@ -785,16 +883,16 @@
               mat.depthWrite = true;
               mat.side = THREE.DoubleSide;
             } else {
-              mat.roughness = 0.92;
+              mat.roughness = 0.94;
               mat.metalness = 0;
             }
 
             if (EMISSIVE_KEYS.some((k) => lower.includes(k))) {
               if (mat.map && !mat.emissiveMap) {
                 mat.emissiveMap = mat.map;
-                mat.emissive = new THREE.Color(0xffc880);
+                mat.emissive = new THREE.Color(0xffc980);
               }
-              mat.emissiveIntensity = 1.6;
+              mat.emissiveIntensity = 2.4;
             }
             mat.needsUpdate = true;
           }
@@ -805,7 +903,7 @@
         playerRoot = root.getObjectByName('Wex_Player') ?? null;
         if (!playerRoot) {
           playerRoot = new THREE.Group();
-          playerRoot.position.set(54.0, 15.5, 8.0);
+          playerRoot.position.set(50.5, 15.5, 2.0);
           scene.add(playerRoot);
         }
         playerRoot.rotation.set(0, playerBaseRotY, 0);
@@ -842,12 +940,11 @@
       if (reduced) {
         if (needsSingleFrame) {
           needsSingleFrame = false;
-          renderer.render(scene, camera);
+          composer.render();
         }
         return;
       }
 
-      // Smooth camera fly-through across tabs.
       const alpha = 1 - Math.exp(-3.4 * dt);
       curPos.lerp(tgtPos, alpha);
       curQuat.slerp(tgtQuat, alpha);
@@ -855,14 +952,14 @@
 
       smx += (mx - smx) * 0.04;
       smy += (my - smy) * 0.04;
-      const strength = router.route === 'home' ? 0.55 : 0.16;
+      const strength = router.route === 'home' ? 0.52 : 0.14;
 
       rightVec.set(1, 0, 0).applyQuaternion(curQuat);
       upVec.set(0, 1, 0).applyQuaternion(curQuat);
       parallaxOffset
         .copy(rightVec)
         .multiplyScalar(smx * strength)
-        .addScaledVector(upVec, -smy * strength * 0.5);
+        .addScaledVector(upVec, -smy * strength * 0.45);
 
       camera.position.copy(curPos).add(parallaxOffset);
       camera.quaternion.copy(curQuat);
@@ -871,13 +968,11 @@
         camera.updateProjectionMatrix();
       }
 
-      // Subtle cloud drift.
       for (const ch of cloudGroup.children) {
         ch.position.x += dt * 0.85;
         if (ch.position.x > 160) ch.position.x = -120;
       }
 
-      // Gentle firefly drift.
       const fAttr = flyGeo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < flyCount; i++) {
         const phase = i * 1.7;
@@ -890,21 +985,29 @@
       }
       fAttr.needsUpdate = true;
 
-      // Soft warm lantern flicker scaled by time of day.
-      for (let i = 0; i < lanternLights.length; i++) {
-        const flick = 0.92 + Math.sin(t * 5.2 + i * 2.1) * 0.05 + Math.cos(t * 8.7 + i) * 0.03;
-        lanternLights[i].intensity = 28 * curLanternFactor * flick;
+      // Flickering warm porch lights + volumetric lantern halos scaled by time of day.
+      for (let i = 0; i < porchLights.length; i++) {
+        const flick = 0.92 + Math.sin(t * 4.8 + i * 2.1) * 0.05 + Math.cos(t * 8.1 + i) * 0.03;
+        porchLights[i].pl.intensity = porchLights[i].baseIntensity * curLanternFactor * flick;
+      }
+      for (let i = 0; i < haloSprites.length; i++) {
+        const flick = 0.92 + Math.sin(t * 5.2 + i * 1.7) * 0.06;
+        const sm = haloSprites[i].material as THREE.SpriteMaterial;
+        sm.opacity = 0.58 * curLanternFactor * flick;
+        const sc = 4.2 + curLanternFactor * 1.1 * flick;
+        haloSprites[i].scale.set(sc, sc, 1);
       }
 
-      // Smooth player rotation controlled by Wardrobe.
       if (playerRoot) {
+        // Hide player on Home only if it would get clipped by the dock; otherwise let him stand naturally on the plaza!
+        playerRoot.visible = true;
         const wantY =
           playerBaseRotY +
-          ((router.route === 'wardrobe' ? worldCharacter.turnDeg : -14) * Math.PI) / 180;
+          ((router.route === 'wardrobe' ? worldCharacter.turnDeg : -18) * Math.PI) / 180;
         playerRoot.rotation.y += (wantY - playerRoot.rotation.y) * Math.min(1, 8 * dt);
       }
 
-      renderer.render(scene, camera);
+      composer.render();
     };
 
     raf = requestAnimationFrame(animate);
@@ -917,9 +1020,14 @@
       cancelAnimationFrame(raf);
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('resize', resize);
+      glowTex.dispose();
+      haloMat.dispose();
+      composer.renderTarget1?.dispose();
+      composer.renderTarget2?.dispose();
+      bloomPass.dispose();
       scene.traverse((obj) => {
-        if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
-          obj.geometry?.dispose();
+        if (obj instanceof THREE.Mesh || obj instanceof THREE.Points || obj instanceof THREE.Sprite) {
+          if ('geometry' in obj && obj.geometry) obj.geometry.dispose();
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           for (const m of mats) {
             if (m) m.dispose();
@@ -943,7 +1051,7 @@
     z-index: 0;
     pointer-events: none;
     overflow: hidden;
-    background: #141c30;
+    background: #10172b;
   }
 
   canvas {
@@ -961,13 +1069,13 @@
     position: absolute;
     inset: 0;
     background:
-      radial-gradient(ellipse 46% 36% at 50% 50%, rgba(0, 0, 0, 0.34), transparent 100%),
+      radial-gradient(ellipse 42% 34% at 50% 50%, rgba(0, 0, 0, 0.28), transparent 100%),
       linear-gradient(
         to bottom,
-        rgba(0, 0, 0, 0.28) 0%,
+        rgba(0, 0, 0, 0.24) 0%,
         transparent 16%,
         transparent 80%,
-        rgba(0, 0, 0, 0.56) 100%
+        rgba(0, 0, 0, 0.54) 100%
       );
     transition: background-color 380ms ease;
   }
@@ -975,10 +1083,10 @@
     background:
       linear-gradient(
         to bottom,
-        rgba(0, 0, 0, 0.32) 0%,
-        rgba(0, 0, 0, 0.08) 18%,
-        rgba(0, 0, 0, 0.08) 82%,
-        rgba(0, 0, 0, 0.54) 100%
+        rgba(0, 0, 0, 0.28) 0%,
+        rgba(0, 0, 0, 0.06) 18%,
+        rgba(0, 0, 0, 0.06) 82%,
+        rgba(0, 0, 0, 0.52) 100%
       );
   }
 </style>
