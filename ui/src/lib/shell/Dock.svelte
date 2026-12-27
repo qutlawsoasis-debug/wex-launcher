@@ -106,11 +106,11 @@
     justify-content: center;
     flex-wrap: wrap;
     gap: 4px 22px;
-    background: transparent;
+    background: linear-gradient(to top, rgba(16, 13, 10, 0.62) 0%, transparent 100%);
     z-index: 40;
   }
   .dock.sub {
-    background: transparent;
+    background: linear-gradient(to top, rgba(16, 13, 10, 0.68) 0%, transparent 100%);
     border-top: 0;
   }
 
@@ -123,27 +123,28 @@
     font: inherit;
     font-size: 13px;
     font-weight: 500;
-    color: rgba(250, 250, 250, 0.62);
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+    color: rgba(244, 232, 210, 0.66);
+    text-shadow: 0 1px 4px rgba(10, 8, 6, 0.82);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    border-bottom: 1.5px solid transparent;
+    border-bottom: 2px solid transparent;
     transition: color var(--dur-micro), border-color var(--dur-micro);
   }
   button:hover {
-    color: rgba(250, 250, 250, 0.88);
+    color: #f7f1e6;
   }
   button.active {
-    color: #fff;
-    border-bottom-color: #fff;
+    color: #f7f1e6;
+    font-weight: 600;
+    border-bottom-color: #e6aa52;
   }
   button.account {
-    color: rgba(255, 255, 255, 0.78);
+    color: rgba(244, 232, 210, 0.82);
   }
   button.account:hover {
-    color: #fff;
+    color: #f7f1e6;
   }
 
   .sep {

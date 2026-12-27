@@ -173,8 +173,8 @@
     color: rgba(255, 255, 255, 0.94);
   }
   .versions button.active {
-    color: #fff;
-    border-bottom-color: #fff;
+    color: #f7f1e6;
+    border-bottom-color: #e6aa52;
   }
   .versions button:disabled {
     opacity: 0.45;
@@ -184,11 +184,11 @@
   h1 {
     margin: 0;
     font-size: clamp(68px, 11vw, 112px);
-    font-weight: 700;
-    letter-spacing: -0.05em;
+    font-weight: 800;
+    letter-spacing: -0.04em;
     line-height: 0.94;
-    color: #fff;
-    text-shadow: 0 4px 28px rgba(0, 0, 0, 0.52);
+    color: #f7f1e6;
+    text-shadow: 0 5px 28px rgba(10, 8, 6, 0.62);
   }
 
   .status {
@@ -197,47 +197,55 @@
     align-items: center;
     gap: 8px;
     font-size: 14px;
-    color: rgba(255, 255, 255, 0.92);
-    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.65);
+    color: rgba(247, 241, 230, 0.92);
+    text-shadow: 0 1px 10px rgba(10, 8, 6, 0.70);
   }
 
   .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 99px;
-    background: var(--orange);
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    background: #e6aa52;
     flex: none;
   }
   .dot.ok {
-    background: var(--green);
+    background: #58c242;
   }
 
   .play {
     margin-top: 12px;
     height: 46px;
-    min-width: 188px;
+    min-width: 196px;
     padding: 0 32px;
-    border: 0;
-    border-radius: 999px;
-    background: #fff;
-    color: #09090b;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.36);
+    border: 1px solid #1d4412;
+    border-radius: 6px;
+    background: #3c8527;
+    color: #f7f4ec;
+    box-shadow:
+      inset 0 1px 0 rgba(168, 236, 134, 0.52),
+      0 4px 0 #1f4b13,
+      0 14px 32px rgba(0, 0, 0, 0.42);
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
     font: inherit;
     font-size: 15px;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: -0.01em;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 9px;
     cursor: pointer;
-    transition: opacity var(--dur-micro), transform var(--dur-micro) var(--ease);
+    transition: background-color 140ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
   }
   .play:hover:not(:disabled) {
-    opacity: 0.88;
+    background: #489a30;
+    transform: translateY(-1px);
   }
   .play:active:not(:disabled) {
-    transform: scale(0.97);
+    transform: translateY(3px);
+    box-shadow:
+      inset 0 1px 0 rgba(168, 236, 134, 0.35),
+      0 1px 0 #1f4b13;
   }
   .play.danger {
     background: var(--red);

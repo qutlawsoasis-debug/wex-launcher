@@ -91,13 +91,12 @@ pub fn get_bundled_release_notes() -> Vec<ReleaseNoteVersion> {
             version: format!("v{}", env!("CARGO_PKG_VERSION")),
             internal_version: env!("CARGO_PKG_VERSION").to_string(),
             date_text: "27 декабря 2026".to_string(),
-            short_title: "Чистая сцена и плавная нижняя лента".to_string(),
+            short_title: "Единый стиль Minecraft Ore-UI под сцену".to_string(),
             is_current: true,
             items: vec![
-                ReleaseNoteItem::parse("[Улучшено] Убраны доски из 3D-мира — возвращён чистый двор, дом, патио и Стив без визуального шума"),
-                ReleaseNoteItem::parse("[Новое] Единая нижняя лента со spring-анимациями на всех 5 вкладках — верхние 60–70% сцены всегда свободны"),
-                ReleaseNoteItem::parse("[Улучшено] Горизонтальный «Гардероб» с каруселью скинов и управлением в одной строке"),
-                ReleaseNoteItem::parse("[Исправлено] Перекомпонованы пустые состояния на «Серверах» и «Друзьях» без лишней пустоты"),
+                ReleaseNoteItem::parse("[Улучшено] Холодные круглые панели заменены на тёплый стиль Crafted Taiga в тон дому: дерево/сланец, углы 4–6px, двойная фаска и янтарный акцент фонарей"),
+                ReleaseNoteItem::parse("[Новое] Тактильные изумрудные кнопки с нижней гранью и нажатием на главной и во всех вкладках"),
+                ReleaseNoteItem::parse("[Улучшено] Док, верхняя шапка, «Гардероб», «Серверы», «Друзья», «Сборки» и «Настройки» приведены к единой палитре"),
             ],
         },
         ReleaseNoteVersion {

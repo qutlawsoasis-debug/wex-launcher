@@ -298,7 +298,7 @@
     justify-content: space-between;
     gap: 16px;
     flex-wrap: wrap;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    border-bottom: 1px solid rgba(244, 218, 176, 0.12);
     padding-bottom: 8px;
   }
   .fr-head :global(.fr-tabs) {
@@ -314,9 +314,10 @@
   .notice-ic {
     width: 40px;
     height: 40px;
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.07);
-    color: rgba(255, 255, 255, 0.72);
+    border-radius: 5px;
+    background: rgba(244, 226, 198, 0.08);
+    border: 1px solid rgba(244, 218, 176, 0.16);
+    color: #e6aa52;
     display: grid;
     place-items: center;
     flex: none;
@@ -336,11 +337,11 @@
     display: block;
     font-size: 14px;
     font-weight: 600;
-    color: #fff;
+    color: #f7f1e6;
   }
   .notice-text span {
     font-size: 12.5px;
-    color: rgba(255, 255, 255, 0.56);
+    color: rgba(244, 230, 206, 0.62);
   }
   .page-title h1 {
     font-size: var(--t-t1);

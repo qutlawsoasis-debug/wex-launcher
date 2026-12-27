@@ -591,7 +591,7 @@
     overflow-x: auto;
     gap: 18px;
     padding-bottom: 1px;
-    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 -1px 0 rgba(244, 218, 176, 0.14);
     scrollbar-width: none;
   }
   .subnav::-webkit-scrollbar {
@@ -606,7 +606,7 @@
     align-items: center;
     padding: 0 2px;
     border-radius: 0;
-    color: rgba(255, 255, 255, 0.58);
+    color: rgba(244, 230, 206, 0.58);
     font-weight: 500;
     font-size: 13px;
     white-space: nowrap;
@@ -614,7 +614,7 @@
   }
   .subnav a:hover,
   .subnav a[aria-current='true'] {
-    color: #fff;
+    color: #f7f1e6;
   }
   .subnav :global(> .ind) {
     position: absolute;
@@ -624,8 +624,8 @@
     height: 2px;
     z-index: 2;
     pointer-events: none;
-    border-radius: 2px;
-    background: #fff;
+    border-radius: 1px;
+    background: #e6aa52;
     transition:
       transform var(--dur-ind) var(--spring),
       opacity var(--dur-short);
@@ -665,7 +665,7 @@
     align-items: center;
     min-height: 56px;
     padding: 12px 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.13);
+    border-bottom: 1px solid rgba(244, 218, 176, 0.11);
   }
   .srow:last-child {
     border-bottom: 0;

@@ -183,14 +183,14 @@
   .build-id h1 {
     font-size: 24px;
     font-weight: 800;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.025em;
     line-height: 1.05;
-    color: #fff;
+    color: #f7f1e6;
   }
   .build-meta {
     margin: 3px 0 0;
     font-size: 12.5px;
-    color: rgba(255, 255, 255, 0.58);
+    color: rgba(244, 230, 206, 0.62);
     display: flex;
     flex-wrap: wrap;
     gap: 6px;

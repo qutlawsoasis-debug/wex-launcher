@@ -70,10 +70,10 @@
 
   .mark {
     font-size: 13px;
-    font-weight: 700;
+    font-weight: 800;
     letter-spacing: -0.02em;
-    color: rgba(255, 255, 255, 0.9);
-    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.65);
+    color: #f7f1e6;
+    text-shadow: 0 1px 8px rgba(10, 8, 6, 0.75);
   }
 
   .winctl {
