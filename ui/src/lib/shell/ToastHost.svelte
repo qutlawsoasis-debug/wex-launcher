@@ -1,6 +1,6 @@
 <!--
-  The single notice above the launch bar (reference: .toast). role="status" so
-  screen readers announce it without moving focus (HIG › Accessibility).
+  The single crafted notice bar pinned high ABOVE all sidebars, Dock and TopNav
+  (z-index: 120) so warnings/errors are never hidden behind menus.
 -->
 <script lang="ts">
   import { toasts } from './toast.svelte';
@@ -9,6 +9,7 @@
 <div class="toast" class:show={!!toasts.current} class:multi={!!toasts.current?.detail} role="status" aria-live="polite">
   {#if toasts.current}
     {#key toasts.current.id}
+      <span class="bar" aria-hidden="true"></span>
       <div class="body">
         <b>{toasts.current.title}</b>
         {#if toasts.current.detail}<span>{toasts.current.detail}</span>{/if}
@@ -23,30 +24,39 @@
 
 <style>
   .toast {
-    position: absolute;
-    left: 50%;
-    bottom: 96px;
-    z-index: 9;
+    position: fixed;
+    top: 52px;
+    right: 20px;
+    z-index: 120;
     display: flex;
     align-items: center;
-    gap: 16px;
-    transform: translateX(-50%);
-    padding: 12px 16px;
-    border-radius: var(--r-m);
-    background: var(--veil-strong);
+    gap: 12px;
+    padding: 11px 14px 11px 12px;
+    border-radius: 5px;
+    background: linear-gradient(180deg, rgba(35, 28, 23, 0.96) 0%, rgba(22, 18, 14, 0.98) 100%);
+    border: 1px solid #0c0907;
     box-shadow:
-      inset 0 0 0 1px var(--edge),
-      0 12px 30px var(--shade);
-    font-size: var(--t-sub);
-    max-width: min(560px, calc(100% - 32px));
+      0 14px 36px rgba(0, 0, 0, 0.56),
+      0 3px 0 rgba(10, 8, 6, 0.72),
+      inset 0 1px 0 rgba(244, 214, 168, 0.24);
+    color: #f4ede1;
+    font-size: 13px;
+    max-width: min(440px, calc(100vw - 40px));
     transition:
-      opacity var(--dur-short),
-      transform var(--dur-ind) var(--spring);
+      opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
   }
   .toast:not(.show) {
     opacity: 0;
-    transform: translate(-50%, 8px);
+    transform: translateY(-10px) scale(0.97);
     pointer-events: none;
+  }
+  .bar {
+    flex: none;
+    width: 3px;
+    align-self: stretch;
+    border-radius: 1px;
+    background: #e6aa52;
   }
   .body {
     min-width: 0;
@@ -55,31 +65,35 @@
     gap: 2px;
   }
   b {
-    font-weight: var(--w-medium);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .multi b {
-    font-weight: var(--w-semibold);
+    font-weight: 600;
+    color: #f7f1e6;
+    line-height: 1.25;
   }
   span {
-    color: var(--label-2);
-    font-size: var(--t-foot);
+    color: rgba(244, 230, 206, 0.72);
+    font-size: 12px;
+    line-height: 1.3;
   }
   button {
     flex: none;
-    height: 32px;
+    height: 28px;
     padding: 0 12px;
-    border: 0;
-    border-radius: var(--r-s);
-    background: var(--fill-2);
-    color: var(--label);
+    border: 1px solid rgba(10, 8, 6, 0.6);
+    border-radius: 4px;
+    background: rgba(244, 226, 198, 0.12);
+    color: #f7f1e6;
     font: inherit;
-    font-weight: var(--w-semibold);
+    font-size: 12px;
+    font-weight: 600;
     cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(244, 226, 198, 0.18), 0 2px 0 rgba(10, 8, 6, 0.55);
+    transition: background-color 120ms ease, transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
   }
   button:hover {
-    background: var(--fill);
+    background: rgba(244, 226, 198, 0.22);
+    transform: translateY(-1px);
+  }
+  button:active {
+    transform: translateY(1px);
   }
 </style>

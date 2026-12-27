@@ -170,7 +170,7 @@
   {:else if !editing}
     <div class="srv-empty">
       <span class="empty-ic" aria-hidden="true">
-        <svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="5" rx="1.5" /><rect x="3" y="11" width="14" height="5" rx="1.5" /><circle cx="6.5" cy="6.5" r="0.9" /><circle cx="6.5" cy="13.5" r="0.9" /></svg>
+        <svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path d="M2 2h12v5H2V2zm2 2v1h2V4H4zm4 0v1h4V4H8zM2 9h12v5H2V9zm2 2v1h2v-1H4zm4 0v1h4v-1H8z" fill="currentColor" /></svg>
       </span>
       <div>
         <b>{t('servers2.empty')}</b>
@@ -230,11 +230,9 @@
     flex: none;
   }
   .empty-ic svg {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
   }
   .srv-empty b {
     display: block;
@@ -248,8 +246,8 @@
   }
   .edit-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    grid-template-columns: 1fr;
+    gap: 12px;
   }
   .page-title h1 {
     font-size: var(--t-t1);
@@ -261,7 +259,13 @@
     color: var(--label-2);
   }
   .lrow-srv {
-    grid-template-columns: 40px minmax(0, 1fr) 160px auto;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 6px 10px;
+  }
+  .lrow-srv .meter {
+    grid-column: 2 / 4;
+    font-size: 11.5px;
+    gap: 4px;
   }
   /* Reference: .meter */
   .meter {

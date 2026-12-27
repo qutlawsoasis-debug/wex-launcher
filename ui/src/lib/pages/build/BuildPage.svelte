@@ -157,15 +157,17 @@
 
 <style>
   @keyframes bTabSlide {
-    0% { opacity: 0; transform: translateY(8px); }
+    0% { opacity: 0; transform: translateY(6px); }
     100% { opacity: 1; transform: translateY(0); }
   }
   .btab-anim {
-    animation: bTabSlide 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: bTabSlide 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .build-shell {
     width: 100%;
-    padding: 20px 26px 20px;
+    height: 100%;
+    overflow-y: auto;
+    padding: 20px 20px 18px;
     background: transparent;
     border: 0;
     box-shadow: none;

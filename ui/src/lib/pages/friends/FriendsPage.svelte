@@ -260,7 +260,7 @@
       {:else if notice}
         <div class="fr-notice" role="status" aria-busy={notice.busy}>
           <span class="notice-ic" aria-hidden="true">
-            <svg viewBox="0 0 20 20"><circle cx="7.5" cy="7" r="2.8" /><path d="M2.5 16c.6-2.8 2.5-4.2 5-4.2s4.4 1.4 5 4.2" /><circle cx="14" cy="7.5" r="2" /><path d="M13.5 12c2 .2 3.4 1.4 4 4" /></svg>
+            <svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path d="M3 2h5v5H3V2zm-1 7h7v5H2V9zm8-5h4v4h-4V4zm-1 6h5v4H9v-4z" fill="currentColor" /></svg>
           </span>
           <div class="notice-text">
             <b>{notice.title}</b>
@@ -286,34 +286,39 @@
 
 <style>
   @keyframes fTabSlide {
-    0% { opacity: 0; transform: translateY(8px); }
+    0% { opacity: 0; transform: translateY(6px); }
     100% { opacity: 1; transform: translateY(0); }
   }
   .ftab-anim {
-    animation: fTabSlide 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: fTabSlide 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .fr-head {
     display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
     border-bottom: 1px solid rgba(244, 218, 176, 0.12);
-    padding-bottom: 8px;
+    padding-bottom: 0;
   }
   .fr-head :global(.fr-tabs) {
     box-shadow: none !important;
+    gap: 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .fr-head :global(.fr-tabs::-webkit-scrollbar) {
+    display: none;
   }
   .fr-notice {
     display: flex;
-    align-items: center;
-    gap: 14px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
     padding: 8px 0 4px;
-    flex-wrap: wrap;
   }
   .notice-ic {
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
     border-radius: 5px;
     background: rgba(244, 226, 198, 0.08);
     border: 1px solid rgba(244, 218, 176, 0.16);
@@ -323,11 +328,9 @@
     flex: none;
   }
   .notice-ic svg {
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
   }
   .notice-text {
     flex: 1;

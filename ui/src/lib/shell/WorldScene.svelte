@@ -373,21 +373,28 @@
       (d + inflate * 2) * s
     );
     const uv = geo.attributes.uv as THREE.BufferAttribute;
-    const setFace = (faceIdx: number, x: number, y: number, fw: number, fh: number) => {
+    const setFace = (faceIdx: number, x: number, y: number, fw: number, fh: number, flipY = false) => {
       const u0 = x / texW;
       const u1 = (x + fw) / texW;
       const v0 = 1 - (y + fh) / texH;
       const v1 = 1 - y / texH;
       const base = faceIdx * 4;
-      uv.setXY(base + 0, u0, v1);
-      uv.setXY(base + 1, u1, v1);
-      uv.setXY(base + 2, u0, v0);
-      uv.setXY(base + 3, u1, v0);
+      if (flipY) {
+        uv.setXY(base + 0, u0, v0);
+        uv.setXY(base + 1, u1, v0);
+        uv.setXY(base + 2, u0, v1);
+        uv.setXY(base + 3, u1, v1);
+      } else {
+        uv.setXY(base + 0, u0, v1);
+        uv.setXY(base + 1, u1, v1);
+        uv.setXY(base + 2, u0, v0);
+        uv.setXY(base + 3, u1, v0);
+      }
     };
     setFace(0, u + d + w, v + d, d, h);
     setFace(1, u, v + d, d, h);
     setFace(2, u + d, v, w, d);
-    setFace(3, u + d + w, v, w, d);
+    setFace(3, u + d + w, v, w, d, true);
     setFace(4, u + d, v + d, w, h);
     setFace(5, u + d + w + d, v + d, w, h);
     uv.needsUpdate = true;
@@ -401,16 +408,21 @@
     const g = new THREE.Group();
     const bodyMat = new THREE.MeshStandardMaterial({
       map: tex,
-      roughness: 0.84,
+      roughness: 0.94,
       metalness: 0,
+      side: THREE.FrontSide,
     });
     const outerMat = new THREE.MeshStandardMaterial({
       map: tex,
-      roughness: 0.84,
+      roughness: 0.94,
       metalness: 0,
-      alphaTest: 0.45,
+      alphaTest: 0.12,
       transparent: false,
+      depthWrite: true,
       side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
     });
     const armW = slim ? 3 : 4;
     const shoulderX = (4 + armW / 2) / 16;
@@ -439,7 +451,7 @@
     head.position.set(0, 4 / 16, 0);
     neckPivot.add(head);
 
-    const hat = mcBox(8, 8, 8, 32, 0, 64, 64, outerMat, 0.48);
+    const hat = mcBox(8, 8, 8, 32, 0, 64, 64, outerMat, 0.5);
     hat.position.set(0, 4 / 16, 0);
     neckPivot.add(hat);
 
@@ -469,16 +481,16 @@
     // Cape anchor at back of shoulders (populated dynamically when cape_base64 is worn)
     const capePivot = new THREE.Group();
     capePivot.name = 'Rig_Cape';
-    capePivot.position.set(0, 11.5 / 16, -2.2 / 16);
+    capePivot.position.set(0, 12 / 16, -2.05 / 16);
     capePivot.rotation.x = 0.08;
     torsoPivot.add(capePivot);
 
-    // Hip pivots with slight natural relaxed stance + outer pants layers!
+    // Hip pivots flush at ±2/16 (zero gap between legs) with slight relaxed stance + outer pants layers!
     const rLegPivot = new THREE.Group();
     rLegPivot.name = 'Rig_LegR';
-    rLegPivot.position.set(-2.15 / 16, 12 / 16, 0);
-    rLegPivot.rotation.z = -0.025;
-    rLegPivot.rotation.x = -0.02;
+    rLegPivot.position.set(-2 / 16, 12 / 16, 0);
+    rLegPivot.rotation.z = -0.02;
+    rLegPivot.rotation.x = -0.015;
     g.add(rLegPivot);
     const rLeg = mcBox(4, 12, 4, 0, 16, 64, 64, bodyMat);
     rLeg.position.set(0, -6 / 16, 0);
@@ -489,9 +501,9 @@
 
     const lLegPivot = new THREE.Group();
     lLegPivot.name = 'Rig_LegL';
-    lLegPivot.position.set(2.15 / 16, 12 / 16, 0);
-    lLegPivot.rotation.z = 0.025;
-    lLegPivot.rotation.x = 0.02;
+    lLegPivot.position.set(2 / 16, 12 / 16, 0);
+    lLegPivot.rotation.z = 0.02;
+    lLegPivot.rotation.x = 0.015;
     g.add(lLegPivot);
     const lLeg = mcBox(4, 12, 4, 16, 48, 64, 64, bodyMat);
     lLeg.position.set(0, -6 / 16, 0);
@@ -748,14 +760,14 @@
       return { pl, baseIntensity: baseIntensity * 0.72 };
     });
 
-    // Dedicated soft portrait light for Steve in Wardrobe (illuminates face, hair & layered outfit).
-    const wardrobeLight = new THREE.PointLight(0xfff1dc, 0, 12, 1.35);
-    wardrobeLight.position.set(53.4, 17.8, 3.8);
+    // Dedicated soft portrait side-key light for Steve in Wardrobe (sculpts volume without blowing out white skins!).
+    const wardrobeLight = new THREE.PointLight(0xffe8cb, 0, 12, 1.8);
+    wardrobeLight.position.set(53.0, 17.6, 4.4);
     scene.add(wardrobeLight);
 
-    // Subtle cool rim behind Steve so his silhouette pops cleanly off the porch.
-    const wardrobeRim = new THREE.PointLight(0xaad0ff, 0, 10, 1.4);
-    wardrobeRim.position.set(49.2, 17.9, 0.2);
+    // Subtle cool rim behind Steve so hair, hat & cape separate cleanly off the porch.
+    const wardrobeRim = new THREE.PointLight(0x9dc4ff, 0, 10, 1.8);
+    wardrobeRim.position.set(49.0, 17.9, 0.2);
     scene.add(wardrobeRim);
 
     let curLanternFactor = 1.0;
@@ -836,8 +848,10 @@
         tex.generateMipmaps = false;
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.needsUpdate = true;
-        const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, metalness: 0 });
+        const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0, side: THREE.FrontSide });
         const capeMesh = mcBox(10, 16, 1, 0, 0, 64, 32, mat);
+        // Flip 180° around Y so the front artwork (u=1..11: heart/pickaxe) faces OUTWARD on the player's back!
+        capeMesh.rotation.y = Math.PI;
         capeMesh.position.set(0, -8 / 16, -0.5 / 16);
         capePivot.add(capeMesh);
       };
@@ -1009,7 +1023,10 @@
               tex.needsUpdate = true;
             }
 
-            if (lower.includes('water')) {
+            if (lower.includes('wex_umbrella')) {
+              mat.roughness = 0.94;
+              mat.metalness = 0;
+            } else if (lower.includes('water')) {
               mat.transparent = true;
               mat.opacity = 0.72;
               mat.roughness = 0.14;
@@ -1091,7 +1108,8 @@
         return;
       }
 
-      const alpha = 1 - Math.exp(-2.8 * dt);
+      // Snappy-yet-smooth camera glide (brisk start, silky settle).
+      const alpha = 1 - Math.exp(-4.6 * dt);
       curPos.lerp(tgtPos, alpha);
       curQuat.slerp(tgtQuat, alpha);
       curFov += (tgtFov - curFov) * alpha;
@@ -1135,9 +1153,9 @@
       }
 
       const onWard = router.route === 'wardrobe';
-      // Smoothly fade in portrait key & rim lights when viewing Steve in Wardrobe.
-      wardrobeLight.intensity += ((onWard ? 20 : 0) - wardrobeLight.intensity) * Math.min(1, 5 * dt);
-      wardrobeRim.intensity += ((onWard ? 12 : 0) - wardrobeRim.intensity) * Math.min(1, 5 * dt);
+      // Smoothly fade in gentle portrait key & rim lights (sculpts depth without overexposing white skins!).
+      wardrobeLight.intensity += ((onWard ? 3.4 : 0) - wardrobeLight.intensity) * Math.min(1, 6 * dt);
+      wardrobeRim.intensity += ((onWard ? 2.2 : 0) - wardrobeRim.intensity) * Math.min(1, 6 * dt);
 
       if (playerRoot) {
         playerRoot.visible = true;

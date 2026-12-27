@@ -647,10 +647,10 @@
   }
   .sgroup {
     scroll-margin-top: 24px;
-    animation: sSecSlide 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: sSecSlide 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   @keyframes sSecSlide {
-    0% { opacity: 0; transform: translateY(7px); }
+    0% { opacity: 0; transform: translateY(6px); }
     100% { opacity: 1; transform: translateY(0); }
   }
   .sgroup h2 {

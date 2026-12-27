@@ -417,37 +417,31 @@
     onkeydown={onStageKey}
   ></section>
 
-  <!-- Sleek horizontal bottom Wardrobe ribbon matching all other tabs -->
-  <section class="wd-ribbon-wrap">
-    <div class="wd-ribbon">
+  <!-- Fixed-size left Crafted Taiga sidebar matching ALL other tabs; right side stays wide open for Steve! -->
+  <section class="wd-side-wrap">
+    <div class="wd-side">
       <div class="wd-head">
-        <div class="wd-head-left">
+        <div class="wd-title-row">
           <h1>{t('shell.nav_wardrobe')}</h1>
-          <div class="tabs" role="tablist" aria-label={t('shell.nav_wardrobe')} use:indicator={{ selector: '[aria-selected="true"]', key: tab, kind: 'underline' }}>
-            {#each TABS as [id, label] (id)}
-              <button type="button" role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{t(label)}</button>
-            {/each}
-          </div>
-        </div>
-        <div class="wd-head-right">
-          <div class="seg" role="group" aria-label={t('wardrobe2.arms')} use:indicator={{ selector: '[aria-pressed="true"]', key: slim }}>
-            <button type="button" aria-pressed={!slim} disabled={busy} onclick={() => slim && put({ model: 'Classic' })}>{t('wardrobe2.model_wide')}</button>
-            <button type="button" aria-pressed={slim} disabled={busy} onclick={() => !slim && put({ model: 'Slim' })}>{t('wardrobe2.model_slim')}</button>
-          </div>
           <div class="wd-tools">
             <button type="button" class="icon-b" aria-label={t('wardrobe2.turn_left')} title={t('wardrobe2.turn_left')} onclick={() => turnBy(-90)}>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4H2.5V1.5M2.8 4A6 6 0 1 1 2 8" /></svg>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4.5H2.5v-3M3 4.8A5.5 5.5 0 1 1 2.5 8" /></svg>
             </button>
             <button type="button" class="icon-b" aria-label={t('wardrobe2.turn_right')} title={t('wardrobe2.turn_right')} onclick={() => turnBy(90)}>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 4h2.5V1.5M13.2 4A6 6 0 1 0 14 8" /></svg>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 4.5h3v-3M13 4.8A5.5 5.5 0 1 0 13.5 8" /></svg>
             </button>
             <button type="button" class="icon-b" aria-pressed={auto} aria-label={t('wardrobe2.auto_turn')} title={t('wardrobe2.auto_turn')} onclick={() => {
               touched = true;
               auto = !auto;
             }}>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><path d="M8 5v3l2 1.5" /></svg>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1" /><path d="M8 5.5v2.7l2 1.2" /></svg>
             </button>
           </div>
+        </div>
+        <div class="tabs" role="tablist" aria-label={t('shell.nav_wardrobe')} use:indicator={{ selector: '[aria-selected="true"]', key: tab, kind: 'underline' }}>
+          {#each TABS as [id, label] (id)}
+            <button type="button" role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{t(label)}</button>
+          {/each}
         </div>
       </div>
 
@@ -455,14 +449,16 @@
         {#key tab}
         <div class="tab-anim">
         {#if tab === 'skins'}
-          <div class="skin-strip">
-            <button type="button" class="upload-tile" onclick={uploadSkin} disabled={busy}>
-              <span class="upload-ic" aria-hidden="true">
-                <svg viewBox="0 0 16 16"><path d="M8 10V3M5 6l3-3 3 3M3 12.5h10" /></svg>
-              </span>
+          <button type="button" class="upload-tile" onclick={uploadSkin} disabled={busy}>
+            <span class="upload-ic" aria-hidden="true">
+              <svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path d="M7 11h2V6h2L8 2 5 6h2v5zM3 12h10v2H3v-2z" /></svg>
+            </span>
+            <div>
               <b>{t('wardrobe2.upload')}</b>
-              <span>PNG 64×64</span>
-            </button>
+              <span>PNG 64×64 / 64×32</span>
+            </div>
+          </button>
+          <div class="skin-grid-side">
             {#if !wardrobe.saved.some((s) => s.base64 && s.base64 === wardrobe.state.skin_base64)}
               <button type="button" class="skin-chip" aria-pressed="true">
                 <canvas class="px" use:thumb={{ b64: wardrobe.state.skin_base64, slim }} aria-hidden="true"></canvas>
@@ -479,8 +475,18 @@
               </button>
             {/each}
           </div>
+          <div class="arm-row">
+            <div>
+              <div class="l">{t('wardrobe2.arms')}</div>
+              <div class="d">{t('wardrobe2.arms_d')}</div>
+            </div>
+            <div class="seg" role="group" aria-label={t('wardrobe2.arms')} use:indicator={{ selector: '[aria-pressed="true"]', key: slim }}>
+              <button type="button" aria-pressed={!slim} disabled={busy} onclick={() => slim && put({ model: 'Classic' })}>{t('wardrobe2.model_wide')}</button>
+              <button type="button" aria-pressed={slim} disabled={busy} onclick={() => !slim && put({ model: 'Slim' })}>{t('wardrobe2.model_slim')}</button>
+            </div>
+          </div>
         {:else if tab === 'capes'}
-          <div class="cape-strip">
+          <div class="cape-stack">
             <button type="button" class="cape-chip" aria-pressed={wardrobe.state.cape_id === 'custom'} disabled={busy} onclick={() => chooseCape('custom')}>
               <canvas class="cape-sw px" use:capeSwatch={wardrobe.state.cape_base64} aria-hidden="true"></canvas>
               <div>
@@ -495,12 +501,13 @@
                 <span class:worn-label={wardrobe.state.cape_id !== 'custom'}>{#if wardrobe.state.cape_id !== 'custom'}<i></i>{/if}{t('wardrobe2.cape_none_d')}</span>
               </div>
             </button>
-            {#if wardrobe.state.cape_base64}
-              <button type="button" class="btn" disabled={busy} onclick={uploadCape}>{t('wardrobe2.cape_replace')}</button>
-            {/if}
           </div>
+          {#if wardrobe.state.cape_base64}
+            <button type="button" class="btn blue cape-replace" disabled={busy} onclick={uploadCape}>{t('wardrobe2.cape_replace')}</button>
+          {/if}
+          <p class="hint">{t('wardrobe2.cape_hint')}</p>
         {:else}
-          <div class="profile-strip">
+          <div class="profile-stack">
             <div class="nick-box">
               <label class="l" for="wd-nick">{t('wardrobe2.nick')}</label>
               {#if nameLocked}
@@ -1176,47 +1183,50 @@
     color: rgba(255, 255, 255, 0.62);
   }
   /* Full-screen stage hosting the 3D spatial Wardrobe anchor without TopNav clipping. */
-  @keyframes wdRibbonRise {
-    0% { opacity: 0; transform: translate(-50%, 26px) scale(0.975); }
-    100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  @keyframes wdSideSnap {
+    0% { opacity: 0; transform: translateX(-18px) scale(0.99); }
+    100% { opacity: 1; transform: translateX(0) scale(1); }
   }
   @keyframes tabSlide {
-    0% { opacity: 0; transform: translateY(8px); }
+    0% { opacity: 0; transform: translateY(6px); }
     100% { opacity: 1; transform: translateY(0); }
   }
   .tab-anim {
-    animation: tabSlide 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    animation: tabSlide 210ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
-  .wd-ribbon-wrap {
+  .wd-side-wrap {
     position: fixed;
-    left: 50%;
+    left: 18px;
+    top: 52px;
     bottom: 60px;
-    transform: translateX(-50%);
-    width: min(880px, calc(100vw - 40px));
-    max-height: min(260px, 38vh);
+    width: min(392px, calc(100vw - 36px));
     z-index: 25;
     pointer-events: auto;
-    animation: wdRibbonRise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    display: flex;
+    animation: wdSideSnap 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
-  .wd-ribbon {
+  .wd-side {
     width: 100%;
-    max-height: min(260px, 38vh);
+    height: 100%;
     overflow-y: auto;
     overflow-x: hidden;
-    padding: 16px 24px 18px;
+    padding: 20px 20px 18px;
     border-radius: 6px;
     background:
       repeating-linear-gradient(
         90deg,
-        rgba(255, 232, 196, 0.016) 0px,
-        rgba(255, 232, 196, 0.016) 2px,
+        rgba(255, 232, 196, 0.015) 0px,
+        rgba(255, 232, 196, 0.015) 2px,
         transparent 2px,
         transparent 5px
       ),
-      linear-gradient(180deg, rgba(33, 27, 22, 0.90) 0%, rgba(20, 16, 13, 0.95) 100%);
+      linear-gradient(180deg, rgba(31, 25, 20, 0.92) 0%, rgba(19, 15, 12, 0.96) 100%);
     border: 1px solid #0c0907;
     box-shadow:
-      0 22px 54px rgba(0, 0, 0, 0.58),
+      0 22px 54px rgba(0, 0, 0, 0.54),
       0 3px 0 rgba(10, 8, 6, 0.72),
       inset 0 1px 0 rgba(244, 214, 168, 0.24),
       inset 1px 0 0 rgba(244, 214, 168, 0.08),
@@ -1226,47 +1236,41 @@
     flex-direction: column;
     gap: 14px;
     scrollbar-width: thin;
-    scrollbar-color: rgba(230, 170, 82, 0.28) transparent;
+    scrollbar-color: rgba(230, 170, 82, 0.30) transparent;
   }
   .wd-head {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: 10px;
     border-bottom: 1px solid rgba(244, 218, 176, 0.12);
-    padding-bottom: 10px;
+    padding-bottom: 0;
   }
-  .wd-head-left {
+  .wd-title-row {
     display: flex;
     align-items: center;
-    gap: 22px;
+    justify-content: space-between;
+    gap: 12px;
   }
-  .wd-head-left h1 {
-    font-size: 22px;
+  .wd-title-row h1 {
+    font-size: 24px;
     font-weight: 800;
     letter-spacing: -0.025em;
     color: #f7f1e6;
     margin: 0;
   }
-  .wd-head-left :global(.tabs) {
+  .wd-head :global(.tabs) {
     margin: 0;
-    gap: 16px;
+    gap: 18px;
     box-shadow: none;
   }
-  .wd-head-left :global(.tabs > .ind) {
+  .wd-head :global(.tabs > .ind) {
     background: #e6aa52 !important;
     border-radius: 1px !important;
-  }
-  .wd-head-right {
-    display: flex;
-    align-items: center;
-    gap: 12px;
   }
   .wd-tools {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 5px;
   }
   .wd-tools .icon-b {
     width: 30px;
@@ -1279,11 +1283,14 @@
     display: grid;
     place-items: center;
     cursor: pointer;
-    transition: background-color 140ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: background-color 120ms ease, transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
   }
   .wd-tools .icon-b:hover {
     background: rgba(244, 226, 198, 0.18);
     transform: translateY(-1px);
+  }
+  .wd-tools .icon-b:active {
+    transform: translateY(1px);
   }
   .wd-tools .icon-b[aria-pressed='true'] {
     background: #3c8527;
@@ -1295,42 +1302,31 @@
     height: 14px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.7;
-  }
-  .skin-strip {
-    display: flex;
-    align-items: stretch;
-    gap: 12px;
-    overflow-x: auto;
-    padding-bottom: 2px;
-    scrollbar-width: none;
-  }
-  .skin-strip::-webkit-scrollbar {
-    display: none;
+    stroke-width: 1.9;
+    stroke-linecap: square;
   }
   .upload-tile {
-    flex: none;
-    width: 128px;
+    width: 100%;
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
-    justify-content: center;
-    gap: 5px;
-    padding: 12px 10px;
+    gap: 12px;
+    padding: 11px 14px;
     border-radius: 5px;
     background: #3c8527;
     border: 1px solid #1d4412;
     box-shadow:
       inset 0 1px 0 rgba(168, 236, 134, 0.48),
       0 3px 0 #1f4b13,
-      0 8px 18px rgba(0, 0, 0, 0.34);
+      0 8px 18px rgba(0, 0, 0, 0.32);
     color: #f7f4ec;
+    text-align: left;
     text-shadow: 0 1px 1px rgba(0, 0, 0, 0.42);
     cursor: pointer;
-    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 140ms ease;
+    transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1), background-color 120ms ease;
   }
   .upload-tile:hover:not(:disabled) {
-    transform: translateY(-2px);
+    transform: translateY(-1px);
     background: #489a30;
   }
   .upload-tile:active:not(:disabled) {
@@ -1338,44 +1334,45 @@
     box-shadow: inset 0 1px 0 rgba(168, 236, 134, 0.32), 0 1px 0 #1f4b13;
   }
   .upload-tile b {
-    font-size: 12px;
+    display: block;
+    font-size: 13px;
     font-weight: 700;
   }
   .upload-tile span:last-child {
     font-size: 11px;
-    opacity: 0.80;
+    opacity: 0.82;
   }
   .upload-ic {
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     border-radius: 4px;
-    background: rgba(12, 26, 8, 0.25);
+    background: rgba(12, 26, 8, 0.28);
     display: grid;
     place-items: center;
+    flex: none;
   }
   .upload-ic svg {
-    width: 15px;
-    height: 15px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+  }
+  .skin-grid-side {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
   }
   .skin-chip {
-    flex: none;
-    min-width: 108px;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 3px;
-    padding: 10px 12px;
+    padding: 10px 6px 8px;
     border-radius: 5px;
     background: rgba(244, 226, 198, 0.05);
     border: 1px solid rgba(244, 218, 176, 0.12);
     color: #f4ede1;
     cursor: pointer;
-    transition: background-color 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: background-color 120ms ease, border-color 120ms ease, transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
   }
   .skin-chip:hover:not(:disabled) {
     background: rgba(244, 226, 198, 0.11);
@@ -1386,41 +1383,62 @@
     border-color: #e6aa52;
   }
   .skin-chip canvas {
-    width: 34px;
-    height: 68px;
+    width: 36px;
+    height: 72px;
     image-rendering: pixelated;
     filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.45));
   }
   .skin-chip b {
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 600;
-    max-width: 96px;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .skin-chip span {
-    font-size: 11px;
+    font-size: 10.5px;
     color: rgba(244, 230, 206, 0.58);
   }
-  .cape-strip {
+  .arm-row {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 12px;
-    flex-wrap: wrap;
+    padding-top: 12px;
+    border-top: 1px solid rgba(244, 218, 176, 0.11);
+  }
+  .arm-row .l {
+    font-size: 13px;
+    font-weight: 600;
+    color: #f7f1e6;
+  }
+  .arm-row .d {
+    font-size: 11.5px;
+    color: rgba(244, 230, 206, 0.58);
+  }
+  .cape-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .cape-replace {
+    width: 100%;
+    justify-content: center;
   }
   .cape-chip {
+    width: 100%;
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 10px 16px;
+    padding: 12px 14px;
     border-radius: 5px;
     background: rgba(244, 226, 198, 0.05);
     border: 1px solid rgba(244, 218, 176, 0.12);
     color: #f4ede1;
     text-align: left;
     cursor: pointer;
-    transition: background-color 140ms ease, border-color 140ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: background-color 120ms ease, border-color 120ms ease, transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
   }
   .cape-chip:hover {
     background: rgba(244, 226, 198, 0.11);
@@ -1439,18 +1457,15 @@
     font-size: 11.5px;
     color: rgba(244, 230, 206, 0.60);
   }
-  .profile-strip {
+  .profile-stack {
     display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 20px;
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: 14px;
   }
   .nick-box {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    min-width: 240px;
   }
   .nick-box .l {
     font-size: 12px;
@@ -1461,7 +1476,7 @@
     border: 1px solid rgba(244, 218, 176, 0.18);
     border-radius: 4px;
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
-    padding: 5px 10px;
+    padding: 6px 10px;
     color: #f4ede1;
   }
   .nick-box .d {
@@ -1469,20 +1484,21 @@
     color: rgba(244, 230, 206, 0.56);
   }
   .ach-toggle {
-    display: inline-flex;
+    display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
-    padding: 8px 14px;
+    padding: 10px 12px;
     border-radius: 5px;
-    background: rgba(244, 226, 198, 0.09);
+    background: rgba(244, 226, 198, 0.08);
     border: 1px solid rgba(244, 218, 176, 0.14);
     color: #f4ede1;
     font-size: 12.5px;
     cursor: pointer;
-    transition: background-color 140ms ease;
+    transition: background-color 120ms ease;
   }
   .ach-toggle:hover {
-    background: rgba(244, 226, 198, 0.16);
+    background: rgba(244, 226, 198, 0.15);
   }
   .worn-label {
     display: inline-flex;
@@ -1499,46 +1515,37 @@
     box-shadow: 0 0 6px rgba(88, 194, 66, 0.7);
     display: inline-block;
   }
-  .wd-ribbon :global(.wd-body) {
+  .wd-side :global(.wd-body) {
     padding-top: 0;
     display: flex;
     flex-direction: column;
     gap: 10px;
   }
-  .wd-ribbon :global(.seg) {
+  .wd-side :global(.seg) {
     background: rgba(12, 9, 7, 0.50);
     border: 1px solid rgba(244, 218, 176, 0.14);
     border-radius: 5px;
   }
-  .wd-ribbon :global(.seg > .ind) {
+  .wd-side :global(.seg > .ind) {
     border-radius: 4px;
     background: rgba(230, 170, 82, 0.28);
     box-shadow: inset 0 1px 0 rgba(244, 218, 176, 0.24);
   }
-  .wd-ribbon :global(.list) {
+  .wd-side :global(.list) {
     background: transparent;
     box-shadow: none;
     border: 0;
-    margin-top: 6px;
+    margin-top: 4px;
   }
-  .wd-ribbon :global(.lrow) {
+  .wd-side :global(.lrow) {
     background: transparent;
     box-shadow: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid rgba(244, 218, 176, 0.11);
     border-radius: 0;
     padding-left: 0;
     padding-right: 0;
   }
-  .wd-ribbon :global(.lrow:last-child) {
+  .wd-side :global(.lrow:last-child) {
     border-bottom: 0;
-  }
-  @media (max-width: 720px) {
-    .wd-head-left {
-      gap: 12px;
-    }
-    .wd-head-right {
-      width: 100%;
-      justify-content: space-between;
-    }
   }
 </style>

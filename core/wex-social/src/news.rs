@@ -91,12 +91,13 @@ pub fn get_bundled_release_notes() -> Vec<ReleaseNoteVersion> {
             version: format!("v{}", env!("CARGO_PKG_VERSION")),
             internal_version: env!("CARGO_PKG_VERSION").to_string(),
             date_text: "27 декабря 2026".to_string(),
-            short_title: "Единый стиль Minecraft Ore-UI под сцену".to_string(),
+            short_title: "Левый сайдбар, фикс плащей, персонажа и зонта".to_string(),
             is_current: true,
             items: vec![
-                ReleaseNoteItem::parse("[Улучшено] Холодные круглые панели заменены на тёплый стиль Crafted Taiga в тон дому: дерево/сланец, углы 4–6px, двойная фаска и янтарный акцент фонарей"),
-                ReleaseNoteItem::parse("[Новое] Тактильные изумрудные кнопки с нижней гранью и нажатием на главной и во всех вкладках"),
-                ReleaseNoteItem::parse("[Улучшено] Док, верхняя шапка, «Гардероб», «Серверы», «Друзья», «Сборки» и «Настройки» приведены к единой палитре"),
+                ReleaseNoteItem::parse("[Новое] Единый фиксированный левый сайдбар для всех 5 вкладок без прыжков размера — правая часть сцены всегда открыта"),
+                ReleaseNoteItem::parse("[Исправлено] Плащи развёрнуты лицевой стороной наружу (рисунок больше не смотрит в спину)"),
+                ReleaseNoteItem::parse("[Исправлено] Убран пересвет и щели на модельке персонажа — объёмный свет, polygonOffset, плотные слои"),
+                ReleaseNoteItem::parse("[Исправлено] Перестроен битый красно-белый зонт на патио, тосты вынесены поверх меню, ускорены и сглажены анимации"),
             ],
         },
         ReleaseNoteVersion {
