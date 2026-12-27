@@ -91,12 +91,12 @@ pub fn get_bundled_release_notes() -> Vec<ReleaseNoteVersion> {
             version: format!("v{}", env!("CARGO_PKG_VERSION")),
             internal_version: env!("CARGO_PKG_VERSION").to_string(),
             date_text: "27 декабря 2026".to_string(),
-            short_title: "Исправлены текстуры в 3D-сцене Minecraft".to_string(),
+            short_title: "Живой гардероб на 3D-персонаже и компактный UI".to_string(),
             is_current: true,
             items: vec![
-                ReleaseNoteItem::parse("[Исправлено] Добавлены blob: и data: в connect-src CSP — все 42 текстуры Minecraft и альфа-маски листвы/травы теперь загружаются"),
-                ReleaseNoteItem::parse("[Исправлено] Запечён таёжный зелёный цвет в текстуру травы внутри wex_scene.glb"),
-                ReleaseNoteItem::parse("[Улучшено] Ночное освещение, туман и читаемость нижнего дока поверх 3D-сцены"),
+                ReleaseNoteItem::parse("[Новое] Гардероб больше не рисует второго персонажа поверх сцены — крутите и переодевайте саму 3D-модель на пьедестале"),
+                ReleaseNoteItem::parse("[Улучшено] Компактная панель сборок без огромного баннера и коробок статистики"),
+                ReleaseNoteItem::parse("[Улучшено] Убрано сильное размытие фона, светлее тени и смещение Cam_Wardrobe под правую панель"),
             ],
         },
         ReleaseNoteVersion {

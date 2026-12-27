@@ -21,6 +21,7 @@
   import { SkinStage, webglAvailable } from './skinGl';
   import { buildRig, drawThumb, loadImage, toSkinCanvas, isCapeSize, NICK_RE, U, type CapeTexture } from './skinRig';
   import { wardrobe, fileToBase64, looksSlim, safeName, type SavedSkin } from './wardrobe.svelte';
+  import { worldCharacter } from '../../shell/worldCharacter.svelte';
   import { call } from '../../shell/ipc';
   import { accounts } from '../../shell/accounts.svelte';
   import { formatDate } from '../../shell/format';
@@ -175,6 +176,15 @@
 
   $effect(() => {
     if (!gl && rigEl && tex) buildRig(rigEl, tex, slim, cape);
+  });
+
+  // Sync worn skin, arm model, and rotation to the live 3D character on the pedestal.
+  $effect(() => {
+    worldCharacter.skinBase64 = wardrobe.state.skin_base64 ?? null;
+    worldCharacter.slim = slim;
+  });
+  $effect(() => {
+    worldCharacter.turnDeg = turn;
   });
 
   // The WebGL model follows the same state as the CSS one.
@@ -392,15 +402,11 @@
   ];
 </script>
 
-<div class="page-title">
-  <h1>{t('shell.nav_wardrobe')}</h1>
-  <p>{t('wardrobe2.subtitle')}</p>
-</div>
-
-<div class="wd2">
+<div class="wd2-live">
+  <!-- Transparent drag zone over the real 3D character standing on the pedestal -->
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <section
-    class="stage3d"
+    class="live-stage"
     aria-label={t('wardrobe2.stage')}
     tabindex="0"
     onpointerdown={down}
@@ -408,21 +414,11 @@
     onpointerup={up}
     onpointercancel={up}
     onkeydown={onStageKey}
-    use:fitModel
   >
-    <div class="nametag" hidden={!!gl}>{tagName}</div>
-    <canvas class="gl" class:on={!!gl} bind:this={glCanvas} aria-hidden="true"></canvas>
-    <div class="rig-wrap" hidden={!!gl}><div class="rig pose-{pose}" class:now={instant} style:--turn="{turn}deg" bind:this={rigEl}></div></div>
-    <div class="floor" class:gl-floor={!!gl} aria-hidden="true"></div>
-    <div class="stage-top">
-      <b>{skinLabel}</b>
-      <span>{slim ? t('wardrobe2.model_slim_long') : t('wardrobe2.model_wide_long')}{#if wardrobe.state.cape_id === 'custom'}, {t('wardrobe2.cape_named', { name: wardrobe.state.cape_name || t('wardrobe2.cape_own') })}{/if}</span>
-    </div>
-    <div class="stage-bar">
-      <div class="seg" role="group" aria-label={t('wardrobe2.pose')} use:indicator={{ selector: '[aria-pressed="true"]', key: pose }}>
-        {#each POSES as [id, label] (id)}
-          <button type="button" aria-pressed={pose === id} onclick={() => (pose = id)}>{t(label)}</button>
-        {/each}
+    <div class="live-hud">
+      <div class="live-meta">
+        <b>{skinLabel}</b>
+        <span>{slim ? t('wardrobe2.model_slim_long') : t('wardrobe2.model_wide_long')}</span>
       </div>
       <div class="stage-tools">
         <button type="button" class="icon-b" aria-label={t('wardrobe2.turn_left')} title={t('wardrobe2.turn_left')} onclick={() => turnBy(-90)}>
@@ -441,7 +437,7 @@
     </div>
   </section>
 
-  <section class="wd-panel">
+  <section class="wd-panel wd-float">
     <div class="tabs" role="tablist" aria-label={t('shell.nav_wardrobe')} use:indicator={{ selector: '[aria-selected="true"]', key: tab, kind: 'underline' }}>
       {#each TABS as [id, label] (id)}
         <button type="button" role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{t(label)}</button>
@@ -1084,6 +1080,70 @@
     }
     .stage-tools {
       align-self: center;
+    }
+  }
+
+  .wd2-live {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 20px;
+    align-items: end;
+    min-height: calc(100vh - 150px);
+  }
+  .live-stage {
+    position: relative;
+    height: calc(100vh - 150px);
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-start;
+    cursor: grab;
+    user-select: none;
+    touch-action: pan-y;
+    outline: none;
+  }
+  .live-stage:active {
+    cursor: grabbing;
+  }
+  .live-hud {
+    display: inline-flex;
+    align-items: center;
+    gap: 16px;
+    padding: 8px 12px 8px 16px;
+    border-radius: 999px;
+    background: rgba(9, 9, 11, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(8px);
+  }
+  .live-meta {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .live-meta b {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--label);
+  }
+  .live-meta span {
+    font-size: 12px;
+    color: var(--label-3);
+  }
+  .wd-panel.wd-float {
+    align-self: start;
+    max-height: calc(100vh - 150px);
+    overflow-y: auto;
+    background: rgba(9, 9, 11, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--r-l);
+    backdrop-filter: blur(10px);
+    box-shadow: none;
+  }
+  @media (max-width: 820px) {
+    .wd2-live {
+      grid-template-columns: 1fr;
+    }
+    .live-stage {
+      height: 240px;
     }
   }
 </style>

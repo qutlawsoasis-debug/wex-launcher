@@ -103,12 +103,16 @@
   }
 </script>
 
-<section class="build-head" style:--hero-c={coverVar(version)}>
-  <span class="big-ver" aria-hidden="true">{version}</span>
-  <div class="hero-in">
-    <div>
+<section class="build-shell">
+  <header class="build-bar">
+    <div class="build-id">
       <h1>{t('shell.build_name', { ver: version })}</h1>
-      {#if b}<p>{b.java !== null ? t('build.head_meta', { java: b.java }) : t('home.fabric')}. {readiness(b).text}</p>{/if}
+      <p class="build-meta">
+        {#if b}<span>{b.java !== null ? t('build.head_meta', { java: b.java }) : t('home.fabric')}</span>{/if}
+        {#if build.mods}<span>· {build.mods.length} {tn('build.fact_mods', build.mods.length)}</span>{/if}
+        {#if build.worlds}<span>· {build.worlds.length} {tn('build.fact_worlds', build.worlds.length)}</span>{/if}
+        {#if builds.ramMb}<span>· {t('shell.gb', { n: Math.round(builds.ramMb / 1024) })}</span>{/if}
+      </p>
     </div>
     <div class="hero-actions">
       {#if !selected}
@@ -118,140 +122,79 @@
         <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1v8l7-4z" /></svg>{t('shell.play')}
       </button>
     </div>
+  </header>
+
+  <div class="build-tabs-wrap">
+    <!-- svelte-ignore a11y_interactive_supports_focus -->
+    <div class="tabs" role="tablist" aria-label={t('shell.build_tabs')} tabindex="-1" onkeydown={onTabKey} use:indicator={{ selector: '[aria-selected="true"]', key: tab, kind: 'underline' }}>
+      {#each BUILD_TABS as id (id)}
+        <button
+          type="button"
+          role="tab"
+          id="btab-{id}"
+          aria-selected={tab === id}
+          aria-controls="bpanel"
+          tabindex={tab === id ? 0 : -1}
+          onclick={() => (tab = id)}>{t(TAB_LABEL[id])}</button
+        >
+      {/each}
+    </div>
+    <div class="panel-body" id="bpanel" role="tabpanel" aria-labelledby="btab-{tab}">
+      {#if tab === 'mods'}<ModsTab />
+      {:else if tab === 'worlds'}<WorldsTab />
+      {:else if tab === 'packs'}<PacksTab />
+      {:else if tab === 'shaders'}<ShadersTab />
+      {:else if tab === 'shots'}<ShotsTab />
+      {:else if tab === 'backups'}<BackupsTab />
+      {:else}<SettingsTab {version} />{/if}
+    </div>
   </div>
 </section>
 
-<div class="facts">
-  {#if build.mods}
-    <div class="fact"><b use:countUp={build.mods.length}>{build.mods.length}</b><span>{tn('build.fact_mods', build.mods.length)}</span></div>
-  {/if}
-  {#if build.worlds}
-    <div class="fact"><b use:countUp={build.worlds.length}>{build.worlds.length}</b><span>{tn('build.fact_worlds', build.worlds.length)}</span></div>
-  {/if}
-  {#if builds.ramMb}
-    <div class="fact"><b>{t('shell.gb', { n: Math.round(builds.ramMb / 1024) })}</b><span>{t('build.fact_memory')}</span></div>
-  {/if}
-</div>
-
-<div>
-  <!-- svelte-ignore a11y_interactive_supports_focus -->
-  <div class="tabs" role="tablist" aria-label={t('shell.build_tabs')} tabindex="-1" onkeydown={onTabKey} use:indicator={{ selector: '[aria-selected="true"]', key: tab, kind: 'underline' }}>
-    {#each BUILD_TABS as id (id)}
-      <button
-        type="button"
-        role="tab"
-        id="btab-{id}"
-        aria-selected={tab === id}
-        aria-controls="bpanel"
-        tabindex={tab === id ? 0 : -1}
-        onclick={() => (tab = id)}>{t(TAB_LABEL[id])}</button
-      >
-    {/each}
-  </div>
-  <div class="panel-body" id="bpanel" role="tabpanel" aria-labelledby="btab-{tab}">
-    {#if tab === 'mods'}<ModsTab />
-    {:else if tab === 'worlds'}<WorldsTab />
-    {:else if tab === 'packs'}<PacksTab />
-    {:else if tab === 'shaders'}<ShadersTab />
-    {:else if tab === 'shots'}<ShotsTab />
-    {:else if tab === 'backups'}<BackupsTab />
-    {:else}<SettingsTab {version} />{/if}
-  </div>
-</div>
-
 <style>
-  .build-head {
-    position: relative;
-    min-height: 260px;
-    display: flex;
-    align-items: flex-end;
-    isolation: isolate;
+  .build-shell {
+    max-width: 720px;
+    padding: 20px 22px 22px;
     border-radius: var(--r-l);
-    overflow: hidden;
-    background: var(--hero-c);
-    color: var(--cover-ink);
-  }
-  .big-ver {
-    position: absolute;
-    right: -0.04em;
-    bottom: -0.2em;
-    z-index: -1;
-    font-size: clamp(160px, 22vw, 300px);
-    font-weight: var(--w-display);
-    letter-spacing: -0.06em;
-    line-height: 1;
-    opacity: 0.16;
-    pointer-events: none;
-    user-select: none;
-    white-space: nowrap;
-  }
-  .hero-in {
-    width: 100%;
+    background: rgba(9, 9, 11, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(10px);
     display: flex;
-    align-items: flex-end;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .build-bar {
+    display: flex;
+    align-items: center;
     justify-content: space-between;
-    gap: 24px;
-    padding: 28px 32px;
+    gap: 16px;
     flex-wrap: wrap;
   }
-  h1 {
-    font-size: var(--t-hero);
+  .build-id h1 {
+    font-size: 24px;
     font-weight: var(--w-display);
-    letter-spacing: -0.03em;
-    line-height: 1;
+    letter-spacing: -0.025em;
+    line-height: 1.1;
+    color: var(--label);
   }
-  .hero-in p {
-    margin: 8px 0 0;
-    color: var(--cover-ink);
-    opacity: 0.82;
-    max-width: 54ch;
+  .build-meta {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: var(--label-3);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
   }
   .hero-actions {
     display: flex;
     gap: 8px;
     align-items: center;
   }
-  .build-head :global(.btn:not(.blue)) {
-    background: var(--hero-btn);
-    color: var(--cover-ink);
-  }
-  .build-head :global(.btn:not(.blue):hover) {
-    background: var(--hero-btn-hi);
-  }
-  .build-head :global(.btn.blue) {
-    background: var(--cover-ink);
-    color: var(--hero-c);
-  }
-  .build-head :global(.btn.blue:hover) {
-    opacity: 0.92;
-  }
-  .facts {
-    display: grid;
-    /* At most three facts: one row that shares the width, wrapping only when a
-       tile would get narrower than its number (no hole like 2 + 1). */
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 12px;
-  }
-  .fact {
-    padding: 16px;
-    border-radius: var(--r-m);
-    background: var(--card);
-    box-shadow: inset 0 0 0 1px var(--edge);
-    transition:
-      background-color var(--dur-short),
-      transform var(--dur-short) var(--ease);
-  }
-  .fact b {
-    display: block;
-    font-size: var(--t-t2);
-    font-weight: var(--w-bold);
-  }
-  .fact span {
-    display: block;
-    font-size: var(--t-foot);
-    color: var(--label-2);
+  .build-tabs-wrap {
+    display: flex;
+    flex-direction: column;
   }
   .panel-body {
-    margin-top: 16px;
+    margin-top: 14px;
   }
 </style>

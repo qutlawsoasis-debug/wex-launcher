@@ -1,0 +1,16 @@
+/**
+ * Shared reactive state linking Wardrobe controls to the real 3D Wex_Player
+ * standing on the pedestal inside WorldScene.svelte.
+ */
+export const worldCharacter = $state<{
+  /** Extra Y rotation in degrees applied when dragging or clicking ±90° in Wardrobe. */
+  turnDeg: number;
+  /** Currently worn skin PNG as base64 (null = keep default Blender character look). */
+  skinBase64: string | null;
+  /** True when the user picked the Slim (Alex, 3px arms) model. */
+  slim: boolean;
+}>({
+  turnDeg: 0,
+  skinBase64: null,
+  slim: false,
+});

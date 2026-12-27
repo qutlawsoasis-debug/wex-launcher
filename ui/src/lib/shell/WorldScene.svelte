@@ -16,6 +16,7 @@
   import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
   import { router, buildIdOf } from './router.svelte';
   import { launch } from './launch.svelte';
+  import { worldCharacter } from './worldCharacter.svelte';
 
   const CAMERA_FOR_ROUTE: Record<string, string> = {
     home: 'Cam_Home',
@@ -44,6 +45,7 @@
   // Shared mutable target read by the rAF loop.
   let targetCamName = CAMERA_FOR_ROUTE.home;
   let onTargetChanged: (() => void) | null = null;
+  let onSkinChanged: ((b64: string | null, slim: boolean) => void) | null = null;
 
   $effect(() => {
     const next = activeCamName;
@@ -52,6 +54,86 @@
       onTargetChanged?.();
     }
   });
+
+  $effect(() => {
+    const b64 = worldCharacter.skinBase64;
+    const slim = worldCharacter.slim;
+    onSkinChanged?.(b64, slim);
+  });
+
+  /** Create a UV-mapped box for a standard Minecraft 64x64 skin texture region. */
+  function mcBox(
+    w: number,
+    h: number,
+    d: number,
+    u: number,
+    v: number,
+    texW: number,
+    texH: number,
+    mat: THREE.Material
+  ): THREE.Mesh {
+    const geo = new THREE.BoxGeometry(w / 16, h / 16, d / 16);
+    const uv = geo.attributes.uv as THREE.BufferAttribute;
+    const setFace = (faceIdx: number, x: number, y: number, fw: number, fh: number) => {
+      const u0 = x / texW;
+      const u1 = (x + fw) / texW;
+      const v0 = 1 - (y + fh) / texH;
+      const v1 = 1 - y / texH;
+      const base = faceIdx * 4;
+      uv.setXY(base + 0, u0, v1);
+      uv.setXY(base + 1, u1, v1);
+      uv.setXY(base + 2, u0, v0);
+      uv.setXY(base + 3, u1, v0);
+    };
+    // Three.js BoxGeometry face order: +X (left), -X (right), +Y (top), -Y (bottom), +Z (front), -Z (back)
+    setFace(0, u + d + w, v + d, d, h);
+    setFace(1, u, v + d, d, h);
+    setFace(2, u + d, v, w, d);
+    setFace(3, u + d + w, v, w, d);
+    setFace(4, u + d, v + d, w, h);
+    setFace(5, u + d + w + d, v + d, w, h);
+    uv.needsUpdate = true;
+    return new THREE.Mesh(geo, mat);
+  }
+
+  function buildSkinRig(tex: THREE.Texture, slim: boolean): THREE.Group {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.85,
+      metalness: 0,
+      alphaTest: 0.5,
+      side: THREE.FrontSide,
+    });
+    const armW = slim ? 3 : 4;
+    const armOffset = (4 + armW / 2) / 16;
+
+    const head = mcBox(8, 8, 8, 0, 0, 64, 64, mat);
+    head.position.set(0, 28 / 16, 0);
+    g.add(head);
+
+    const body = mcBox(8, 12, 4, 16, 16, 64, 64, mat);
+    body.position.set(0, 18 / 16, 0);
+    g.add(body);
+
+    const rArm = mcBox(armW, 12, 4, 40, 16, 64, 64, mat);
+    rArm.position.set(-armOffset, 18 / 16, 0);
+    g.add(rArm);
+
+    const lArm = mcBox(armW, 12, 4, 32, 48, 64, 64, mat);
+    lArm.position.set(armOffset, 18 / 16, 0);
+    g.add(lArm);
+
+    const rLeg = mcBox(4, 12, 4, 0, 16, 64, 64, mat);
+    rLeg.position.set(-2 / 16, 6 / 16, 0);
+    g.add(rLeg);
+
+    const lLeg = mcBox(4, 12, 4, 16, 48, 64, 64, mat);
+    lLeg.position.set(2 / 16, 6 / 16, 0);
+    g.add(lLeg);
+
+    return g;
+  }
 
   function isCutoutName(name: string): boolean {
     const n = name.toLowerCase();
@@ -87,31 +169,78 @@
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.24;
 
-    const skyColor = new THREE.Color(0x05070e);
+    const skyColor = new THREE.Color(0x070a14);
     const scene = new THREE.Scene();
     scene.background = skyColor;
-    scene.fog = new THREE.FogExp2(0x05070e, 0.028);
+    scene.fog = new THREE.FogExp2(0x070a14, 0.025);
 
     const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 160);
     // Sensible initial framing matching Cam_Home (glTF Y-up) while GLB streams in
     camera.position.set(6.5, 7.2, 16.8);
     camera.lookAt(-0.5, 2.2, -2.2);
 
-    // Moody twilight fill so night contrast matches the Blender render.
-    const hemi = new THREE.HemisphereLight(0x6e88b8, 0x161922, 0.42);
+    // Rich twilight fill so taiga foliage, wood, and cobblestone read cleanly without crushing black.
+    const hemi = new THREE.HemisphereLight(0x88a5d8, 0x242a34, 0.68);
     scene.add(hemi);
 
-    const moon = new THREE.DirectionalLight(0xaac4f2, 0.68);
+    const moon = new THREE.DirectionalLight(0xbcd4f8, 0.88);
     moon.position.set(-14, 22, -16);
     scene.add(moon);
 
-    const rim = new THREE.DirectionalLight(0x3f5b8a, 0.25);
+    const rim = new THREE.DirectionalLight(0x4b6a9b, 0.36);
     rim.position.set(16, 10, 18);
     scene.add(rim);
 
     const presets = new Map<string, CamPreset>();
+    let playerRoot: THREE.Object3D | null = null;
+    let playerBaseRotY = 0;
+    let defaultPlayerMeshes: THREE.Object3D[] = [];
+    let customRig: THREE.Group | null = null;
+    let lastSkinKey = '';
+
+    const updateSkinOnScene = (b64: string | null, slim: boolean) => {
+      if (!playerRoot) return;
+      const key = `${b64 ?? ''}|${slim ? 's' : 'c'}`;
+      if (key === lastSkinKey) return;
+      lastSkinKey = key;
+
+      if (customRig) {
+        playerRoot.remove(customRig);
+        customRig.traverse((o) => {
+          if (o instanceof THREE.Mesh) {
+            o.geometry?.dispose();
+            const m = o.material;
+            if (m instanceof THREE.Material) m.dispose();
+          }
+        });
+        customRig = null;
+      }
+
+      if (!b64) {
+        for (const m of defaultPlayerMeshes) m.visible = true;
+        return;
+      }
+
+      const img = new Image();
+      img.onload = () => {
+        if (!alive || !playerRoot || key !== lastSkinKey) return;
+        const tex = new THREE.Texture(img);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestFilter;
+        tex.generateMipmaps = false;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+        const rig = buildSkinRig(tex, slim);
+        playerRoot.add(rig);
+        customRig = rig;
+        for (const m of defaultPlayerMeshes) m.visible = false;
+      };
+      img.src = `data:image/png;base64,${b64}`;
+    };
+    onSkinChanged = updateSkinOnScene;
+
     const curPos = camera.position.clone();
     const curQuat = camera.quaternion.clone();
     let curFov = camera.fov;
@@ -265,6 +394,22 @@
         });
 
         scene.add(root);
+
+        // Locate Wex_Player so Wardrobe can rotate it and swap real skins directly on the pedestal.
+        playerRoot = root.getObjectByName('Wex_Player') ?? null;
+        if (playerRoot) {
+          playerBaseRotY = playerRoot.rotation.y;
+          defaultPlayerMeshes = [...playerRoot.children];
+          updateSkinOnScene(worldCharacter.skinBase64, worldCharacter.slim);
+        }
+
+        // Offset Cam_Wardrobe slightly right so the character frames cleanly in the left-center clear of the 340px panel.
+        const ward = presets.get('Cam_Wardrobe');
+        if (ward) {
+          const right = new THREE.Vector3(1, 0, 0).applyQuaternion(ward.quat);
+          ward.pos.addScaledVector(right, 0.95);
+        }
+
         targetCamName = activeCamName;
         applyTarget(true);
         loaded = true;
@@ -326,6 +471,11 @@
         camera.updateProjectionMatrix();
       }
 
+      if (playerRoot) {
+        const wantY = playerBaseRotY + ((router.route === 'wardrobe' ? worldCharacter.turnDeg : 0) * Math.PI) / 180;
+        playerRoot.rotation.y += (wantY - playerRoot.rotation.y) * Math.min(1, 8 * dt);
+      }
+
       renderer.render(scene, camera);
     };
 
@@ -334,6 +484,7 @@
     return () => {
       alive = false;
       onTargetChanged = null;
+      onSkinChanged = null;
       cancelAnimationFrame(raf);
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('resize', resize);
@@ -390,7 +541,7 @@
     transition: background-color 420ms ease, backdrop-filter 420ms ease;
   }
   .world.sub .scrim {
-    background: rgba(9, 9, 11, 0.48);
-    backdrop-filter: blur(4px);
+    background: rgba(9, 9, 11, 0.16);
+    backdrop-filter: none;
   }
 </style>
