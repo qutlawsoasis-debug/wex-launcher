@@ -135,14 +135,14 @@
     color: rgba(250, 250, 250, 0.88);
   }
   button.active {
-    color: var(--label);
-    border-bottom-color: var(--label);
+    color: #fff;
+    border-bottom-color: #fff;
   }
   button.account {
-    color: var(--label-2);
+    color: rgba(255, 255, 255, 0.78);
   }
   button.account:hover {
-    color: var(--label);
+    color: #fff;
   }
 
   .sep {

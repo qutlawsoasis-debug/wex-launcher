@@ -1,14 +1,15 @@
 <!--
-  WorldScene — persistent real-time Three.js viewer for the Blender Minecraft scene
-  (/models/wex_scene.glb). Stays mounted across every route so switching tabs in Dock
-  smoothly flies the camera between the named Blender cameras:
-    home     -> Cam_Home
-    build:*  -> Cam_Builds
-    servers  -> Cam_Servers
-    friends  -> Cam_Friends
-    wardrobe -> Cam_Wardrobe
-    options  -> Cam_Settings
-  Pauses rendering automatically while the game is running or Reduce Motion is enabled.
+  WorldScene — real-time Three.js viewer for the taiga cottage Minecraft scene
+  (/models/wex_scene.glb, exported from Danchik1949's vanilla world via jMc2Obj + Blender).
+  Features:
+    - Dynamic time-of-day sky dome, sun/moon disc, clouds, stars, fog & lighting driven by PC clock
+    - Real PCFSoftShadowMap shadows and flickering warm porch/lantern PointLights at dusk & night
+    - Ambient fireflies (night/sunset) and floating dust motes (day)
+    - Smooth camera fly-throughs across all 6 Blender cameras:
+        home -> Cam_Home | build:* -> Cam_Builds | servers -> Cam_Servers
+        friends -> Cam_Friends | wardrobe -> Cam_Wardrobe | options -> Cam_Settings
+    - Real Minecraft 64x64 player rig (default Steve or user skin) standing on the stone path
+    - Auto-pauses when Minecraft is running or Reduce Motion is enabled
 -->
 <script lang="ts">
   import { onMount } from 'svelte';
@@ -17,6 +18,9 @@
   import { router, buildIdOf } from './router.svelte';
   import { launch } from './launch.svelte';
   import { worldCharacter } from './worldCharacter.svelte';
+  import { createDefaultSkinCanvas } from '../pages/wardrobe/defaultSkin';
+  import { toSkinCanvas } from '../pages/wardrobe/skinRig';
+  import { wardrobe } from '../pages/wardrobe/wardrobe.svelte';
 
   const CAMERA_FOR_ROUTE: Record<string, string> = {
     home: 'Cam_Home',
@@ -27,11 +31,233 @@
     options: 'Cam_Settings',
   };
 
+  // Real lantern positions extracted from taiga_cottage_opt.blend (glTF Y-up).
+  const LANTERN_POSITIONS: Array<[number, number, number]> = [
+    [20.0, 20.0, 1.0],
+    [23.0, 16.9, 5.0],
+    [17.0, 20.0, 9.0],
+    [25.0, 26.0, 9.0],
+    [27.0, 26.0, 15.0],
+    [23.0, 20.0, 16.0],
+    [35.0, 21.0, 35.0],
+    [40.0, 21.0, 45.0],
+    [30.0, 23.9, -1.1],
+    [42.0, 20.9, 16.0],
+  ];
+
   interface CamPreset {
     pos: THREE.Vector3;
     quat: THREE.Quaternion;
     fov: number;
   }
+
+  interface MoodStop {
+    hour: number;
+    skyBot: THREE.Color;
+    skyMid: THREE.Color;
+    skyTop: THREE.Color;
+    fog: THREE.Color;
+    fogDensity: number;
+    sunColor: THREE.Color;
+    sunIntensity: number;
+    hemiSky: THREE.Color;
+    hemiGround: THREE.Color;
+    hemiIntensity: number;
+    lanternFactor: number;
+    starAlpha: number;
+    cloudColor: THREE.Color;
+    exposure: number;
+    fireflyAlpha: number;
+  }
+
+  const MOOD_STOPS: MoodStop[] = [
+    {
+      // Midnight / deep readable blue-hour night (zero pure black mud)
+      hour: 0,
+      skyBot: new THREE.Color(0x223052),
+      skyMid: new THREE.Color(0x131d38),
+      skyTop: new THREE.Color(0x090e20),
+      fog: new THREE.Color(0x1c2846),
+      fogDensity: 0.0085,
+      sunColor: new THREE.Color(0x9bb8f5),
+      sunIntensity: 1.05,
+      hemiSky: new THREE.Color(0x6b88c9),
+      hemiGround: new THREE.Color(0x2c3242),
+      hemiIntensity: 0.85,
+      lanternFactor: 1.0,
+      starAlpha: 1.0,
+      cloudColor: new THREE.Color(0x2d3a5c),
+      exposure: 1.16,
+      fireflyAlpha: 0.95,
+    },
+    {
+      // Dawn / early sunrise
+      hour: 6.0,
+      skyBot: new THREE.Color(0xf49d74),
+      skyMid: new THREE.Color(0x7c7ea8),
+      skyTop: new THREE.Color(0x3a528c),
+      fog: new THREE.Color(0xd29784),
+      fogDensity: 0.008,
+      sunColor: new THREE.Color(0xffcfa0),
+      sunIntensity: 2.35,
+      hemiSky: new THREE.Color(0xd8b4b8),
+      hemiGround: new THREE.Color(0x4a4548),
+      hemiIntensity: 0.92,
+      lanternFactor: 0.55,
+      starAlpha: 0.15,
+      cloudColor: new THREE.Color(0xffd2b8),
+      exposure: 1.12,
+      fireflyAlpha: 0.25,
+    },
+    {
+      // Crisp bright morning / day
+      hour: 10.0,
+      skyBot: new THREE.Color(0xc5e3fa),
+      skyMid: new THREE.Color(0x7bb4ec),
+      skyTop: new THREE.Color(0x3b76c8),
+      fog: new THREE.Color(0xb9dbf5),
+      fogDensity: 0.0052,
+      sunColor: new THREE.Color(0xfff5e0),
+      sunIntensity: 3.1,
+      hemiSky: new THREE.Color(0xd4e8ff),
+      hemiGround: new THREE.Color(0x5a6852),
+      hemiIntensity: 1.05,
+      lanternFactor: 0.1,
+      starAlpha: 0.0,
+      cloudColor: new THREE.Color(0xffffff),
+      exposure: 1.02,
+      fireflyAlpha: 0.0,
+    },
+    {
+      // Midday
+      hour: 14.0,
+      skyBot: new THREE.Color(0xbde0fc),
+      skyMid: new THREE.Color(0x6ea9ea),
+      skyTop: new THREE.Color(0x346ec4),
+      fog: new THREE.Color(0xb4d8f6),
+      fogDensity: 0.0048,
+      sunColor: new THREE.Color(0xfff6e6),
+      sunIntensity: 3.25,
+      hemiSky: new THREE.Color(0xd8ebff),
+      hemiGround: new THREE.Color(0x5e6b54),
+      hemiIntensity: 1.08,
+      lanternFactor: 0.08,
+      starAlpha: 0.0,
+      cloudColor: new THREE.Color(0xffffff),
+      exposure: 1.0,
+      fireflyAlpha: 0.0,
+    },
+    {
+      // Golden-hour sunset (BSL shader vibe!)
+      hour: 18.5,
+      skyBot: new THREE.Color(0xf58c4c),
+      skyMid: new THREE.Color(0x8c5e84),
+      skyTop: new THREE.Color(0x28386e),
+      fog: new THREE.Color(0xcf7c60),
+      fogDensity: 0.0072,
+      sunColor: new THREE.Color(0xffb470),
+      sunIntensity: 2.75,
+      hemiSky: new THREE.Color(0xf0b292),
+      hemiGround: new THREE.Color(0x463d45),
+      hemiIntensity: 0.88,
+      lanternFactor: 0.72,
+      starAlpha: 0.2,
+      cloudColor: new THREE.Color(0xffc399),
+      exposure: 1.08,
+      fireflyAlpha: 0.55,
+    },
+    {
+      // Late dusk
+      hour: 21.0,
+      skyBot: new THREE.Color(0x2a375c),
+      skyMid: new THREE.Color(0x162140),
+      skyTop: new THREE.Color(0x0a1024),
+      fog: new THREE.Color(0x212e4f),
+      fogDensity: 0.0085,
+      sunColor: new THREE.Color(0x9bb8f5),
+      sunIntensity: 1.15,
+      hemiSky: new THREE.Color(0x6d89c8),
+      hemiGround: new THREE.Color(0x2e3446),
+      hemiIntensity: 0.86,
+      lanternFactor: 1.0,
+      starAlpha: 0.9,
+      cloudColor: new THREE.Color(0x324066),
+      exposure: 1.16,
+      fireflyAlpha: 0.95,
+    },
+    {
+      // Wrap-around to midnight
+      hour: 24.0,
+      skyBot: new THREE.Color(0x223052),
+      skyMid: new THREE.Color(0x131d38),
+      skyTop: new THREE.Color(0x090e20),
+      fog: new THREE.Color(0x1c2846),
+      fogDensity: 0.0085,
+      sunColor: new THREE.Color(0x9bb8f5),
+      sunIntensity: 1.05,
+      hemiSky: new THREE.Color(0x6b88c9),
+      hemiGround: new THREE.Color(0x2c3242),
+      hemiIntensity: 0.85,
+      lanternFactor: 1.0,
+      starAlpha: 1.0,
+      cloudColor: new THREE.Color(0x2d3a5c),
+      exposure: 1.16,
+      fireflyAlpha: 0.95,
+    },
+  ];
+
+  function sampleMood(hour: number) {
+    const h = ((hour % 24) + 24) % 24;
+    let a = MOOD_STOPS[0];
+    let b = MOOD_STOPS[MOOD_STOPS.length - 1];
+    for (let i = 0; i < MOOD_STOPS.length - 1; i++) {
+      if (h >= MOOD_STOPS[i].hour && h <= MOOD_STOPS[i + 1].hour) {
+        a = MOOD_STOPS[i];
+        b = MOOD_STOPS[i + 1];
+        break;
+      }
+    }
+    const span = Math.max(0.0001, b.hour - a.hour);
+    const t = Math.min(1, Math.max(0, (h - a.hour) / span));
+    const lerp = (x: number, y: number) => x + (y - x) * t;
+    const lc = (c1: THREE.Color, c2: THREE.Color) => c1.clone().lerp(c2, t);
+    return {
+      skyBot: lc(a.skyBot, b.skyBot),
+      skyMid: lc(a.skyMid, b.skyMid),
+      skyTop: lc(a.skyTop, b.skyTop),
+      fog: lc(a.fog, b.fog),
+      fogDensity: lerp(a.fogDensity, b.fogDensity),
+      sunColor: lc(a.sunColor, b.sunColor),
+      sunIntensity: lerp(a.sunIntensity, b.sunIntensity),
+      hemiSky: lc(a.hemiSky, b.hemiSky),
+      hemiGround: lc(a.hemiGround, b.hemiGround),
+      hemiIntensity: lerp(a.hemiIntensity, b.hemiIntensity),
+      lanternFactor: lerp(a.lanternFactor, b.lanternFactor),
+      starAlpha: lerp(a.starAlpha, b.starAlpha),
+      cloudColor: lc(a.cloudColor, b.cloudColor),
+      exposure: lerp(a.exposure, b.exposure),
+      fireflyAlpha: lerp(a.fireflyAlpha, b.fireflyAlpha),
+    };
+  }
+
+  function currentLocalHour(): number {
+    const d = new Date();
+    return d.getHours() + d.getMinutes() / 60;
+  }
+
+  const CUTOUT_KEYS = [
+    'leaves', 'grass', 'fern', 'flower', 'poppy', 'dandelion', 'orchid', 'tulip',
+    'daisy', 'cornflower', 'berry', 'sapling', 'chain', 'lantern', 'torch',
+    'campfire', 'vine', 'lily', 'sugar_cane', 'bamboo', 'door', 'trapdoor',
+    'ladder', 'bars', 'rail', 'kelp', 'seagrass', 'wheat', 'carrot', 'potato',
+    'beetroot', 'rose', 'peony', 'lilac', 'bush', 'mushroom', 'web', 'banner',
+    'allium', 'azure', 'coral', 'brewing_stand',
+  ];
+
+  const EMISSIVE_KEYS = [
+    'lantern', 'glowstone', 'sea_lantern', 'torch', 'campfire_fire',
+    'shroomlight', 'jack_o_lantern', 'lava', 'fire_0', 'end_rod',
+  ];
 
   let canvas = $state<HTMLCanvasElement | null>(null);
   let loaded = $state(false);
@@ -42,7 +268,6 @@
     return CAMERA_FOR_ROUTE[router.route] ?? CAMERA_FOR_ROUTE.home;
   });
 
-  // Shared mutable target read by the rAF loop.
   let targetCamName = CAMERA_FOR_ROUTE.home;
   let onTargetChanged: (() => void) | null = null;
   let onSkinChanged: ((b64: string | null, slim: boolean) => void) | null = null;
@@ -61,7 +286,7 @@
     onSkinChanged?.(b64, slim);
   });
 
-  /** Create a UV-mapped box for a standard Minecraft 64x64 skin texture region. */
+  /** Create a UV-mapped cuboid for a standard Minecraft 64x64 skin atlas. */
   function mcBox(
     w: number,
     h: number,
@@ -70,9 +295,15 @@
     v: number,
     texW: number,
     texH: number,
-    mat: THREE.Material
+    mat: THREE.Material,
+    inflate = 0
   ): THREE.Mesh {
-    const geo = new THREE.BoxGeometry(w / 16, h / 16, d / 16);
+    const s = 1 / 16;
+    const geo = new THREE.BoxGeometry(
+      (w + inflate * 2) * s,
+      (h + inflate * 2) * s,
+      (d + inflate * 2) * s
+    );
     const uv = geo.attributes.uv as THREE.BufferAttribute;
     const setFace = (faceIdx: number, x: number, y: number, fw: number, fh: number) => {
       const u0 = x / texW;
@@ -85,7 +316,7 @@
       uv.setXY(base + 2, u0, v0);
       uv.setXY(base + 3, u1, v0);
     };
-    // Three.js BoxGeometry face order: +X (left), -X (right), +Y (top), -Y (bottom), +Z (front), -Z (back)
+    // Three.js BoxGeometry faces: +X (viewer's right / char left), -X (char right), +Y (top), -Y (bottom), +Z (front), -Z (back)
     setFace(0, u + d + w, v + d, d, h);
     setFace(1, u, v + d, d, h);
     setFace(2, u + d, v, w, d);
@@ -93,73 +324,76 @@
     setFace(4, u + d, v + d, w, h);
     setFace(5, u + d + w + d, v + d, w, h);
     uv.needsUpdate = true;
-    return new THREE.Mesh(geo, mat);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
   }
 
   function buildSkinRig(tex: THREE.Texture, slim: boolean): THREE.Group {
     const g = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({
+    const bodyMat = new THREE.MeshStandardMaterial({
       map: tex,
-      roughness: 0.85,
+      roughness: 0.9,
       metalness: 0,
-      alphaTest: 0.5,
-      side: THREE.FrontSide,
+    });
+    const outerMat = new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.9,
+      metalness: 0,
+      alphaTest: 0.45,
+      transparent: false,
+      side: THREE.DoubleSide,
     });
     const armW = slim ? 3 : 4;
     const armOffset = (4 + armW / 2) / 16;
 
-    const head = mcBox(8, 8, 8, 0, 0, 64, 64, mat);
+    const head = mcBox(8, 8, 8, 0, 0, 64, 64, bodyMat);
     head.position.set(0, 28 / 16, 0);
     g.add(head);
 
-    const body = mcBox(8, 12, 4, 16, 16, 64, 64, mat);
+    const hat = mcBox(8, 8, 8, 32, 0, 64, 64, outerMat, 0.45);
+    hat.position.set(0, 28 / 16, 0);
+    g.add(hat);
+
+    const body = mcBox(8, 12, 4, 16, 16, 64, 64, bodyMat);
     body.position.set(0, 18 / 16, 0);
     g.add(body);
 
-    const rArm = mcBox(armW, 12, 4, 40, 16, 64, 64, mat);
+    const jacket = mcBox(8, 12, 4, 16, 32, 64, 64, outerMat, 0.25);
+    jacket.position.set(0, 18 / 16, 0);
+    g.add(jacket);
+
+    const rArm = mcBox(armW, 12, 4, 40, 16, 64, 64, bodyMat);
     rArm.position.set(-armOffset, 18 / 16, 0);
     g.add(rArm);
 
-    const lArm = mcBox(armW, 12, 4, 32, 48, 64, 64, mat);
+    const lArm = mcBox(armW, 12, 4, 32, 48, 64, 64, bodyMat);
     lArm.position.set(armOffset, 18 / 16, 0);
     g.add(lArm);
 
-    const rLeg = mcBox(4, 12, 4, 0, 16, 64, 64, mat);
+    const rLeg = mcBox(4, 12, 4, 0, 16, 64, 64, bodyMat);
     rLeg.position.set(-2 / 16, 6 / 16, 0);
     g.add(rLeg);
 
-    const lLeg = mcBox(4, 12, 4, 16, 48, 64, 64, mat);
+    const lLeg = mcBox(4, 12, 4, 16, 48, 64, 64, bodyMat);
     lLeg.position.set(2 / 16, 6 / 16, 0);
     g.add(lLeg);
 
     return g;
   }
 
-  function isCutoutName(name: string): boolean {
-    const n = name.toLowerCase();
-    return (
-      n.includes('leaves') ||
-      n.includes('short_grass') ||
-      n.includes('fern') ||
-      n.includes('poppy') ||
-      n.includes('chain') ||
-      n.includes('campfire_fire')
-    );
-  }
-
-  function isEmissiveName(name: string): boolean {
-    const n = name.toLowerCase();
-    return (
-      n.includes('lantern') ||
-      n.includes('campfire_fire') ||
-      n.includes('portal') ||
-      n.includes('moon')
-    );
-  }
-
   onMount(() => {
     const c = canvas;
     if (!c) return;
+
+    // Load saved skin early so Home immediately shows the real worn skin on the path.
+    void wardrobe.load().then(() => {
+      if (!worldCharacter.skinBase64 && wardrobe.state.skin_base64) {
+        worldCharacter.skinBase64 = wardrobe.state.skin_base64;
+        worldCharacter.slim = wardrobe.state.model === 'Slim';
+      }
+    });
 
     const renderer = new THREE.WebGLRenderer({
       canvas: c,
@@ -169,73 +403,260 @@
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.24;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    const skyColor = new THREE.Color(0x070a14);
     const scene = new THREE.Scene();
-    scene.background = skyColor;
-    scene.fog = new THREE.FogExp2(0x070a14, 0.025);
+    const fog = new THREE.FogExp2(0x1c2846, 0.0085);
+    scene.fog = fog;
+    scene.background = fog.color.clone();
 
-    const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 160);
-    // Sensible initial framing matching Cam_Home (glTF Y-up) while GLB streams in
-    camera.position.set(6.5, 7.2, 16.8);
-    camera.lookAt(-0.5, 2.2, -2.2);
+    const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 400);
+    camera.position.set(72, 25, 13);
+    camera.lookAt(26, 22.8, 9);
 
-    // Rich twilight fill so taiga foliage, wood, and cobblestone read cleanly without crushing black.
-    const hemi = new THREE.HemisphereLight(0x88a5d8, 0x242a34, 0.68);
+    // Custom sky dome gradient shader (3-stop gradient + sun/moon glow halo).
+    const skyUniforms = {
+      uBot: { value: new THREE.Color(0x223052) },
+      uMid: { value: new THREE.Color(0x131d38) },
+      uTop: { value: new THREE.Color(0x090e20) },
+      uSunDir: { value: new THREE.Vector3(-0.6, 0.35, -0.7).normalize() },
+      uSunColor: { value: new THREE.Color(0x9bb8f5) },
+    };
+    const skyMat = new THREE.ShaderMaterial({
+      uniforms: skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      vertexShader: `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vDir;
+        uniform vec3 uBot;
+        uniform vec3 uMid;
+        uniform vec3 uTop;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        void main() {
+          float h = clamp(vDir.y, 0.0, 1.0);
+          vec3 col = h < 0.35
+            ? mix(uBot, uMid, smoothstep(0.0, 0.35, h))
+            : mix(uMid, uTop, smoothstep(0.35, 0.9, h));
+          float sunAmt = max(dot(normalize(vDir), normalize(uSunDir)), 0.0);
+          col += uSunColor * pow(sunAmt, 24.0) * 0.45;
+          col += uSunColor * pow(sunAmt, 260.0) * 1.1;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(280, 24, 16), skyMat);
+    skyDome.position.set(28, 18, 8);
+    scene.add(skyDome);
+
+    // Stars (visible at dusk & night).
+    const starPositions = new Float32Array(420 * 3);
+    for (let i = 0; i < 420; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(0.15 + Math.random() * 0.85);
+      const r = 240;
+      starPositions[i * 3 + 0] = 28 + r * Math.sin(phi) * Math.cos(theta);
+      starPositions[i * 3 + 1] = 18 + r * Math.cos(phi);
+      starPositions[i * 3 + 2] = 8 + r * Math.sin(phi) * Math.sin(theta);
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    const starMat = new THREE.PointsMaterial({
+      color: 0xffffff,
+      size: 1.5,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      fog: false,
+    });
+    const stars = new THREE.Points(starGeo, starMat);
+    scene.add(stars);
+
+    // Blocky Minecraft clouds drifting slowly overhead.
+    const cloudGroup = new THREE.Group();
+    const cloudMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.45,
+      fog: true,
+    });
+    const cloudGeo = new THREE.BoxGeometry(14, 1.8, 9);
+    for (let i = 0; i < 18; i++) {
+      const m = new THREE.Mesh(cloudGeo, cloudMat);
+      m.position.set(
+        -90 + ((i * 37) % 240),
+        74 + (i % 3) * 3.5,
+        -90 + ((i * 53) % 220)
+      );
+      m.scale.set(0.8 + (i % 4) * 0.45, 1, 0.7 + (i % 3) * 0.5);
+      cloudGroup.add(m);
+    }
+    scene.add(cloudGroup);
+
+    // Ambient fireflies / dust motes drifting across the front lawn & porch.
+    const flyCount = 70;
+    const flyPos = new Float32Array(flyCount * 3);
+    const flyBase = new Float32Array(flyCount * 3);
+    for (let i = 0; i < flyCount; i++) {
+      const x = 18 + Math.random() * 44;
+      const y = 16.5 + Math.random() * 9.0;
+      const z = -22 + Math.random() * 54;
+      flyPos[i * 3 + 0] = flyBase[i * 3 + 0] = x;
+      flyPos[i * 3 + 1] = flyBase[i * 3 + 1] = y;
+      flyPos[i * 3 + 2] = flyBase[i * 3 + 2] = z;
+    }
+    const flyGeo = new THREE.BufferGeometry();
+    flyGeo.setAttribute('position', new THREE.BufferAttribute(flyPos, 3));
+    const flyMat = new THREE.PointsMaterial({
+      color: 0xffd27a,
+      size: 0.45,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const fireflies = new THREE.Points(flyGeo, flyMat);
+    scene.add(fireflies);
+
+    // Key lights driven dynamically by local clock.
+    const hemi = new THREE.HemisphereLight(0x8aa8dc, 0x2c3242, 0.85);
     scene.add(hemi);
 
-    const moon = new THREE.DirectionalLight(0xbcd4f8, 0.88);
-    moon.position.set(-14, 22, -16);
-    scene.add(moon);
+    const sun = new THREE.DirectionalLight(0xffcfa0, 2.5);
+    sun.position.set(68, 48, -28);
+    sun.target.position.set(28, 18, 8);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.near = 5;
+    sun.shadow.camera.far = 190;
+    const sc = 56;
+    sun.shadow.camera.left = -sc;
+    sun.shadow.camera.right = sc;
+    sun.shadow.camera.top = sc;
+    sun.shadow.camera.bottom = -sc;
+    sun.shadow.bias = -0.0005;
+    sun.shadow.normalBias = 0.08;
+    scene.add(sun);
+    scene.add(sun.target);
 
-    const rim = new THREE.DirectionalLight(0x4b6a9b, 0.36);
-    rim.position.set(16, 10, 18);
-    scene.add(rim);
+    // Subtle cool rim light so shaded facade never turns muddy.
+    const fill = new THREE.DirectionalLight(0x7ca2dc, 0.42);
+    fill.position.set(70, 28, 52);
+    scene.add(fill);
+
+    // Real warm flickering PointLights placed at the lodge's actual lantern clusters.
+    const lanternLights: THREE.PointLight[] = LANTERN_POSITIONS.map(([x, y, z]) => {
+      const pl = new THREE.PointLight(0xffae52, 22, 18, 1.55);
+      pl.position.set(x, y, z);
+      scene.add(pl);
+      return pl;
+    });
+
+    let curLanternFactor = 1.0;
+    const applyTimeOfDay = (hour: number) => {
+      const m = sampleMood(hour);
+      skyUniforms.uBot.value.copy(m.skyBot);
+      skyUniforms.uMid.value.copy(m.skyMid);
+      skyUniforms.uTop.value.copy(m.skyTop);
+      skyUniforms.uSunColor.value.copy(m.sunColor);
+      fog.color.copy(m.fog);
+      fog.density = m.fogDensity;
+      if (scene.background instanceof THREE.Color) {
+        scene.background.copy(m.fog);
+      }
+      hemi.color.copy(m.hemiSky);
+      hemi.groundColor.copy(m.hemiGround);
+      hemi.intensity = m.hemiIntensity;
+      sun.color.copy(m.sunColor);
+      sun.intensity = m.sunIntensity;
+      renderer.toneMappingExposure = m.exposure;
+      starMat.opacity = m.starAlpha;
+      cloudMat.color.copy(m.cloudColor);
+      cloudMat.opacity = m.starAlpha > 0.5 ? 0.22 : 0.48;
+      flyMat.opacity = m.fireflyAlpha;
+      curLanternFactor = m.lanternFactor;
+
+      // Sun arc across the front-facing sky (SE dawn -> overhead day -> NW sunset; moon arc at night).
+      const isDay = hour >= 5.5 && hour <= 19.5;
+      if (isDay) {
+        const u = (hour - 5.5) / 14.0;
+        const elev = Math.sin(u * Math.PI) * 0.9 + 0.16;
+        const az = -0.9 + u * 2.2;
+        const dir = new THREE.Vector3(Math.cos(az) * 0.72 + 0.35, elev, Math.sin(az) * 0.85).normalize();
+        skyUniforms.uSunDir.value.copy(dir);
+        sun.position.copy(sun.target.position).addScaledVector(dir, 95);
+      } else {
+        const dir = new THREE.Vector3(0.55, 0.52, -0.65).normalize();
+        skyUniforms.uSunDir.value.copy(dir);
+        sun.position.copy(sun.target.position).addScaledVector(dir, 95);
+      }
+    };
+    applyTimeOfDay(currentLocalHour());
+    const todTimer = window.setInterval(() => applyTimeOfDay(currentLocalHour()), 30000);
 
     const presets = new Map<string, CamPreset>();
     let playerRoot: THREE.Object3D | null = null;
-    let playerBaseRotY = 0;
-    let defaultPlayerMeshes: THREE.Object3D[] = [];
+    // Face +X (toward Cam_Wardrobe & Cam_Home on the front diorite path).
+    const playerBaseRotY = Math.PI / 2;
     let customRig: THREE.Group | null = null;
     let lastSkinKey = '';
 
-    const updateSkinOnScene = (b64: string | null, slim: boolean) => {
+    const setRigFromCanvas = (cv: HTMLCanvasElement, slim: boolean) => {
       if (!playerRoot) return;
-      const key = `${b64 ?? ''}|${slim ? 's' : 'c'}`;
-      if (key === lastSkinKey) return;
-      lastSkinKey = key;
-
       if (customRig) {
         playerRoot.remove(customRig);
         customRig.traverse((o) => {
           if (o instanceof THREE.Mesh) {
             o.geometry?.dispose();
-            const m = o.material;
-            if (m instanceof THREE.Material) m.dispose();
+            const mat = o.material;
+            if (mat instanceof THREE.Material) {
+              if ('map' in mat && mat.map instanceof THREE.Texture) mat.map.dispose();
+              mat.dispose();
+            }
           }
         });
         customRig = null;
       }
+      const tex = new THREE.CanvasTexture(cv);
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      tex.generateMipmaps = false;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      const rig = buildSkinRig(tex, slim);
+      playerRoot.add(rig);
+      customRig = rig;
+    };
+
+    const updateSkinOnScene = (b64: string | null, slim: boolean) => {
+      if (!playerRoot) return;
+      const key = `${b64 ?? 'DEFAULT'}|${slim ? 's' : 'c'}`;
+      if (key === lastSkinKey) return;
+      lastSkinKey = key;
 
       if (!b64) {
-        for (const m of defaultPlayerMeshes) m.visible = true;
+        // Exact same default Steve/Alex texture rendered in WardrobePage!
+        setRigFromCanvas(createDefaultSkinCanvas(slim ? 'slim' : 'default'), slim);
         return;
       }
 
       const img = new Image();
       img.onload = () => {
         if (!alive || !playerRoot || key !== lastSkinKey) return;
-        const tex = new THREE.Texture(img);
-        tex.magFilter = THREE.NearestFilter;
-        tex.minFilter = THREE.NearestFilter;
-        tex.generateMipmaps = false;
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.needsUpdate = true;
-        const rig = buildSkinRig(tex, slim);
-        playerRoot.add(rig);
-        customRig = rig;
-        for (const m of defaultPlayerMeshes) m.visible = false;
+        setRigFromCanvas(toSkinCanvas(img), slim);
+      };
+      img.onerror = () => {
+        if (!alive || !playerRoot || key !== lastSkinKey) return;
+        setRigFromCanvas(createDefaultSkinCanvas(slim ? 'slim' : 'default'), slim);
       };
       img.src = `data:image/png;base64,${b64}`;
     };
@@ -244,7 +665,6 @@
     const curPos = camera.position.clone();
     const curQuat = camera.quaternion.clone();
     let curFov = camera.fov;
-
     let tgtPos = curPos.clone();
     let tgtQuat = curQuat.clone();
     let tgtFov = curFov;
@@ -315,7 +735,6 @@
         const root = gltf.scene;
         root.updateMatrixWorld(true);
 
-        // Extract named Blender cameras exported in glTF (Y-up already converted).
         const extractCamera = (obj: THREE.Object3D) => {
           if (obj instanceof THREE.PerspectiveCamera && obj.name.startsWith('Cam_')) {
             const pos = new THREE.Vector3();
@@ -328,31 +747,17 @@
         gltf.cameras.forEach(extractCamera);
         root.traverse(extractCamera);
 
-        // Enforce crisp Minecraft pixel filtering, alpha cutouts, and clean light intensities.
         root.traverse((obj) => {
-          if (obj instanceof THREE.Light) {
-            // Blender exports physical candela/watt values that can blow out Three.js exposure.
-            if (obj instanceof THREE.PointLight) {
-              obj.intensity = Math.min(obj.intensity * 0.12, 18);
-              obj.distance = Math.max(obj.distance || 0, 14);
-              obj.decay = 2;
-            } else if (obj instanceof THREE.SpotLight) {
-              obj.intensity = Math.min(obj.intensity * 0.12, 18);
-            } else if (obj instanceof THREE.DirectionalLight) {
-              obj.intensity = Math.min(obj.intensity * 0.25, 1.4);
-            }
-          }
-
           if (!(obj instanceof THREE.Mesh)) return;
-          const objName = obj.name || '';
-          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          obj.castShadow = true;
+          obj.receiveShadow = true;
 
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           for (const mat of mats) {
             if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
-            const label = `${objName} ${mat.name || ''}`;
-            const lower = label.toLowerCase();
+            const lower = (mat.name || '').toLowerCase();
 
-            // Crisp nearest-neighbor magnification keeps authentic Minecraft pixel art.
+            // Razor-sharp authentic Minecraft pixels.
             for (const tex of [mat.map, mat.emissiveMap, mat.normalMap, mat.roughnessMap]) {
               if (!tex) continue;
               tex.magFilter = THREE.NearestFilter;
@@ -362,32 +767,34 @@
               tex.needsUpdate = true;
             }
 
-            if (isCutoutName(label)) {
+            if (lower.includes('water')) {
+              mat.transparent = true;
+              mat.opacity = 0.72;
+              mat.roughness = 0.14;
+              mat.metalness = 0.08;
+              obj.castShadow = false;
+            } else if (lower.includes('glass') && !lower.includes('black_stained_glass')) {
+              mat.transparent = true;
+              mat.opacity = 0.6;
+              mat.roughness = 0.12;
+              mat.depthWrite = false;
+              obj.castShadow = false;
+            } else if (CUTOUT_KEYS.some((k) => lower.includes(k))) {
               mat.alphaTest = 0.45;
               mat.transparent = false;
               mat.depthWrite = true;
               mat.side = THREE.DoubleSide;
-            } else if (lower.includes('water')) {
-              mat.transparent = true;
-              mat.opacity = 0.78;
-              mat.roughness = 0.22;
-              mat.metalness = 0.08;
-            } else if (isEmissiveName(label)) {
-              if (lower.includes('portal')) {
-                mat.emissive = new THREE.Color(0x6b4eff);
-                mat.emissiveIntensity = 0.9;
-                mat.roughness = 0.9;
-                mat.metalness = 0;
-              } else if (lower.includes('campfire_fire')) {
-                mat.emissive = new THREE.Color(0xff9a3c);
-                mat.emissiveIntensity = 1.15;
-                mat.side = THREE.DoubleSide;
-              } else if (lower.includes('lantern')) {
-                mat.emissiveIntensity = Math.max(mat.emissiveIntensity || 0, 1.3);
-              }
             } else {
-              mat.roughness = Math.max(mat.roughness ?? 0.85, 0.82);
+              mat.roughness = 0.92;
               mat.metalness = 0;
+            }
+
+            if (EMISSIVE_KEYS.some((k) => lower.includes(k))) {
+              if (mat.map && !mat.emissiveMap) {
+                mat.emissiveMap = mat.map;
+                mat.emissive = new THREE.Color(0xffc880);
+              }
+              mat.emissiveIntensity = 1.6;
             }
             mat.needsUpdate = true;
           }
@@ -395,20 +802,14 @@
 
         scene.add(root);
 
-        // Locate Wex_Player so Wardrobe can rotate it and swap real skins directly on the pedestal.
         playerRoot = root.getObjectByName('Wex_Player') ?? null;
-        if (playerRoot) {
-          playerBaseRotY = playerRoot.rotation.y;
-          defaultPlayerMeshes = [...playerRoot.children];
-          updateSkinOnScene(worldCharacter.skinBase64, worldCharacter.slim);
+        if (!playerRoot) {
+          playerRoot = new THREE.Group();
+          playerRoot.position.set(54.0, 15.5, 8.0);
+          scene.add(playerRoot);
         }
-
-        // Offset Cam_Wardrobe slightly right so the character frames cleanly in the left-center clear of the 340px panel.
-        const ward = presets.get('Cam_Wardrobe');
-        if (ward) {
-          const right = new THREE.Vector3(1, 0, 0).applyQuaternion(ward.quat);
-          ward.pos.addScaledVector(right, 0.95);
-        }
+        playerRoot.rotation.set(0, playerBaseRotY, 0);
+        updateSkinOnScene(worldCharacter.skinBase64, worldCharacter.slim);
 
         targetCamName = activeCamName;
         applyTarget(true);
@@ -416,14 +817,13 @@
         renderSingleFrame();
       },
       undefined,
-      () => {
-        // Silent fallback to calm dark twilight background if model fails to load.
-      }
+      () => {}
     );
 
     const parallaxOffset = new THREE.Vector3();
     const rightVec = new THREE.Vector3();
     const upVec = new THREE.Vector3();
+    const startTime = performance.now();
 
     const animate = (now: number) => {
       if (!alive) return;
@@ -431,6 +831,7 @@
 
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) * 0.001));
       lastTime = now;
+      const t = (now - startTime) * 0.001;
 
       const reduced = document.documentElement.dataset.reduceMotion === 'true';
       const paused =
@@ -446,23 +847,22 @@
         return;
       }
 
-      // Smooth camera fly-through across tabs (ease-out exponential).
-      const alpha = 1 - Math.exp(-3.2 * dt);
+      // Smooth camera fly-through across tabs.
+      const alpha = 1 - Math.exp(-3.4 * dt);
       curPos.lerp(tgtPos, alpha);
       curQuat.slerp(tgtQuat, alpha);
       curFov += (tgtFov - curFov) * alpha;
 
-      // Subtle mouse parallax (stronger on Home, gentler behind subpage UI).
       smx += (mx - smx) * 0.04;
       smy += (my - smy) * 0.04;
-      const strength = router.route === 'home' ? 0.35 : 0.14;
+      const strength = router.route === 'home' ? 0.55 : 0.16;
 
       rightVec.set(1, 0, 0).applyQuaternion(curQuat);
       upVec.set(0, 1, 0).applyQuaternion(curQuat);
       parallaxOffset
         .copy(rightVec)
         .multiplyScalar(smx * strength)
-        .addScaledVector(upVec, -smy * strength * 0.6);
+        .addScaledVector(upVec, -smy * strength * 0.5);
 
       camera.position.copy(curPos).add(parallaxOffset);
       camera.quaternion.copy(curQuat);
@@ -471,8 +871,36 @@
         camera.updateProjectionMatrix();
       }
 
+      // Subtle cloud drift.
+      for (const ch of cloudGroup.children) {
+        ch.position.x += dt * 0.85;
+        if (ch.position.x > 160) ch.position.x = -120;
+      }
+
+      // Gentle firefly drift.
+      const fAttr = flyGeo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < flyCount; i++) {
+        const phase = i * 1.7;
+        fAttr.setXYZ(
+          i,
+          flyBase[i * 3 + 0] + Math.sin(t * 0.45 + phase) * 1.4,
+          flyBase[i * 3 + 1] + Math.sin(t * 0.65 + phase * 1.3) * 0.75,
+          flyBase[i * 3 + 2] + Math.cos(t * 0.38 + phase) * 1.4
+        );
+      }
+      fAttr.needsUpdate = true;
+
+      // Soft warm lantern flicker scaled by time of day.
+      for (let i = 0; i < lanternLights.length; i++) {
+        const flick = 0.92 + Math.sin(t * 5.2 + i * 2.1) * 0.05 + Math.cos(t * 8.7 + i) * 0.03;
+        lanternLights[i].intensity = 28 * curLanternFactor * flick;
+      }
+
+      // Smooth player rotation controlled by Wardrobe.
       if (playerRoot) {
-        const wantY = playerBaseRotY + ((router.route === 'wardrobe' ? worldCharacter.turnDeg : 0) * Math.PI) / 180;
+        const wantY =
+          playerBaseRotY +
+          ((router.route === 'wardrobe' ? worldCharacter.turnDeg : -14) * Math.PI) / 180;
         playerRoot.rotation.y += (wantY - playerRoot.rotation.y) * Math.min(1, 8 * dt);
       }
 
@@ -483,13 +911,14 @@
 
     return () => {
       alive = false;
+      window.clearInterval(todTimer);
       onTargetChanged = null;
       onSkinChanged = null;
       cancelAnimationFrame(raf);
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('resize', resize);
       scene.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) {
+        if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
           obj.geometry?.dispose();
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           for (const m of mats) {
@@ -514,7 +943,7 @@
     z-index: 0;
     pointer-events: none;
     overflow: hidden;
-    background: #0a0e18;
+    background: #141c30;
   }
 
   canvas {
@@ -522,7 +951,7 @@
     width: 100%;
     height: 100%;
     opacity: 0;
-    transition: opacity 480ms ease-out;
+    transition: opacity 520ms ease-out;
   }
   .world.loaded canvas {
     opacity: 1;
@@ -531,17 +960,25 @@
   .scrim {
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-      to bottom,
-      rgba(5, 7, 14, 0.34) 0%,
-      rgba(5, 7, 14, 0.14) 35%,
-      rgba(5, 7, 14, 0.18) 72%,
-      rgba(5, 7, 14, 0.72) 100%
-    );
-    transition: background-color 420ms ease, backdrop-filter 420ms ease;
+    background:
+      radial-gradient(ellipse 46% 36% at 50% 50%, rgba(0, 0, 0, 0.34), transparent 100%),
+      linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0.28) 0%,
+        transparent 16%,
+        transparent 80%,
+        rgba(0, 0, 0, 0.56) 100%
+      );
+    transition: background-color 380ms ease;
   }
   .world.sub .scrim {
-    background: rgba(9, 9, 11, 0.16);
-    backdrop-filter: none;
+    background:
+      linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0.32) 0%,
+        rgba(0, 0, 0, 0.08) 18%,
+        rgba(0, 0, 0, 0.08) 82%,
+        rgba(0, 0, 0, 0.54) 100%
+      );
   }
 </style>

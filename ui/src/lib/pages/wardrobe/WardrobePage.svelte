@@ -1132,11 +1132,11 @@
     align-self: start;
     max-height: calc(100vh - 150px);
     overflow-y: auto;
-    background: rgba(9, 9, 11, 0.8);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(10, 12, 18, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: var(--r-l);
-    backdrop-filter: blur(10px);
-    box-shadow: none;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.32);
   }
   @media (max-width: 820px) {
     .wd2-live {

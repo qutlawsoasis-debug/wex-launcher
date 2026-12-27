@@ -74,7 +74,8 @@
     font-size: 13px;
     font-weight: 700;
     letter-spacing: -0.02em;
-    color: var(--label-2);
+    color: rgba(255, 255, 255, 0.9);
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.65);
   }
 
   .winctl {
@@ -88,7 +89,8 @@
     border: 0;
     border-radius: 6px;
     background: transparent;
-    color: var(--label-3);
+    color: rgba(255, 255, 255, 0.78);
+    filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.65));
     display: grid;
     place-items: center;
     cursor: pointer;

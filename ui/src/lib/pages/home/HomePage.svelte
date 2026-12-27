@@ -163,17 +163,18 @@
     font: inherit;
     font-size: 13px;
     font-weight: 500;
-    color: var(--label-3);
+    color: rgba(255, 255, 255, 0.72);
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.65);
     cursor: pointer;
     border-bottom: 1.5px solid transparent;
     transition: color var(--dur-micro), border-color var(--dur-micro);
   }
   .versions button:hover:not(:disabled) {
-    color: var(--label-2);
+    color: rgba(255, 255, 255, 0.94);
   }
   .versions button.active {
-    color: var(--label);
-    border-bottom-color: var(--label);
+    color: #fff;
+    border-bottom-color: #fff;
   }
   .versions button:disabled {
     opacity: 0.45;
@@ -186,7 +187,8 @@
     font-weight: 700;
     letter-spacing: -0.05em;
     line-height: 0.94;
-    color: var(--label);
+    color: #fff;
+    text-shadow: 0 4px 28px rgba(0, 0, 0, 0.52);
   }
 
   .status {
@@ -195,7 +197,8 @@
     align-items: center;
     gap: 8px;
     font-size: 14px;
-    color: var(--label-2);
+    color: rgba(255, 255, 255, 0.92);
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.65);
   }
 
   .dot {
@@ -216,8 +219,9 @@
     padding: 0 32px;
     border: 0;
     border-radius: 999px;
-    background: var(--label);
-    color: var(--base);
+    background: #fff;
+    color: #09090b;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.36);
     font: inherit;
     font-size: 15px;
     font-weight: 600;
