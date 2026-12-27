@@ -26,10 +26,17 @@
   import { toSkinCanvas } from '../pages/wardrobe/skinRig';
   import { wardrobe } from '../pages/wardrobe/wardrobe.svelte';
   import { Book3D, type BookChapter } from './Book3D';
+  import { BookDiegeticUI } from './BookDiegeticUI';
   import { EnchantingTable3D } from './EnchantingTable3D';
   import { getBookSink, registerBookFlip, emitClosedBookHotspot } from './bookBridge';
   import { bookPrefs } from './bookPrefs.svelte';
   import { playBookOpen, playBookClose, playPageFlip } from './bookAudio';
+  import { builds } from './builds.svelte';
+
+  interface Props {
+    onopenonboarding?: () => void;
+  }
+  let { onopenonboarding = () => {} }: Props = $props();
 
   function chapterOf(routeKey: string): BookChapter | null {
     if (
@@ -629,6 +636,7 @@
     // Separate depth-cleared pass for the 3D leather book: zero tree/wall clipping, zero bloom halo over ink!
     const bookScene = new THREE.Scene();
     const book = new Book3D(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+    const diegeticUI = new BookDiegeticUI(book, camera, onopenonboarding);
     bookScene.add(book.group);
     const bookPass = new RenderPass(bookScene, camera);
     bookPass.clear = false;
@@ -646,6 +654,7 @@
         bf.widthPx,
         bf.heightPx,
         bf.rotYDeg,
+        bf.rotXDeg,
         bf.wingDeg,
         bf.flipping,
         bf.flipDir,
@@ -669,9 +678,10 @@
       wardrobe: 3,
       options: 4,
     };
+    const activeBuildId = () => buildIdOf(router.route) ?? builds.selectedId ?? builds.list[0]?.id ?? '1.21.1';
     let prevChapter: BookChapter | null = chapterOf(activeRouteKey);
     book.setEnchantMode(bookPrefs.enchantMode);
-    book.setChapter(prevChapter);
+    diegeticUI.setChapter(prevChapter, activeBuildId());
 
     onRouteChapterChanged = (ch, enchant) => {
       book.setEnchantMode(enchant);
@@ -686,7 +696,7 @@
         }
         prevChapter = ch;
       }
-      book.setChapter(ch);
+      diegeticUI.setChapter(ch, activeBuildId());
       if (document.documentElement.dataset.reduceMotion === 'true') {
         const bf = book.snapToTarget(camera, window.innerWidth, window.innerHeight);
         pushBookFrame(bf);
@@ -1326,6 +1336,7 @@
       enchantTable.update(dt);
 
       const bf = book.update(dt, camera, window.innerWidth, window.innerHeight);
+      diegeticUI.update(dt, activeBuildId());
       pushBookFrame(bf);
 
       composer.render();
@@ -1341,6 +1352,7 @@
       onCapeChanged = null;
       onRouteChapterChanged = null;
       unregFlip();
+      diegeticUI.dispose();
       book.dispose();
       enchantTable.dispose();
       cancelAnimationFrame(raf);

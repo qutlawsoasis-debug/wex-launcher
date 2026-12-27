@@ -18,6 +18,7 @@ export interface BookSink {
     widthPx: number,
     heightPx: number,
     rotYDeg: number,
+    rotXDeg: number,
     wingDeg: number,
     flipping: boolean,
     flipDir: 1 | -1,
@@ -44,9 +45,9 @@ let hotspotListener: ((h: ClosedBookHotspot) => void) | null = null;
 let lastHotspot: ClosedBookHotspot = { leftPx: 0, topPx: 0, sizePx: 0, visible: false };
 let flipListener: ((dir: 1 | -1) => void) | null = null;
 
-const dispatchSink: BookSink = (a, b, c, d, e, f, g, h, i, j, k, l) => {
-  lastArgs = [a, b, c, d, e, f, g, h, i, j, k, l];
-  activeSink?.(a, b, c, d, e, f, g, h, i, j, k, l);
+const dispatchSink: BookSink = (a, b, c, d, e, f, g, h, i, j, k, l, m) => {
+  lastArgs = [a, b, c, d, e, f, g, h, i, j, k, l, m];
+  activeSink?.(a, b, c, d, e, f, g, h, i, j, k, l, m);
 };
 
 export function registerBookSink(sink: BookSink): () => void {
@@ -92,7 +93,7 @@ export function triggerPageFlip(dir: 1 | -1 = 1): void {
 export function bindBookOverlay(node: HTMLElement) {
   setActiveBookOverlay(node);
   const stop = registerBookSink(
-    (cx, cy, wPx, hPx, rotYDeg, wingDeg, flipping, flipDir, flipProgress, opacity, interactive, perspPx) => {
+    (cx, cy, wPx, hPx, rotYDeg, rotXDeg, wingDeg, flipping, flipDir, flipProgress, opacity, interactive, perspPx) => {
       if (wPx < 20 || hPx < 20) {
         node.style.opacity = '0';
         node.style.pointerEvents = 'none';
@@ -102,13 +103,18 @@ export function bindBookOverlay(node: HTMLElement) {
       const s = Math.min(wPx / BOOK_DESIGN_W, hPx / BOOK_DESIGN_H);
       const tx = (cx - BOOK_DESIGN_W / 2).toFixed(1);
       const ty = (cy - BOOK_DESIGN_H / 2).toFixed(1);
-      const rot = Math.abs(rotYDeg) > 0.2 ? ` perspective(${Math.round(perspPx)}px) rotateY(${rotYDeg.toFixed(2)}deg)` : '';
-      node.style.transform = `translate3d(${tx}px, ${ty}px, 0)${rot} scale(${s.toFixed(4)})`;
+      // Scale focal length into unscaled 1040x654 overlay space so rotateX/rotateY foreshorten identically to Three.js!
+      const pUnscaled = Math.round(perspPx / Math.max(0.25, s));
+      const rotParts: string[] = [];
+      if (Math.abs(rotYDeg) > 0.2) rotParts.push(`rotateY(${rotYDeg.toFixed(2)}deg)`);
+      if (Math.abs(rotXDeg) > 0.2) rotParts.push(`rotateX(${rotXDeg.toFixed(2)}deg)`);
+      const rot = rotParts.length ? ` perspective(${pUnscaled}px) ${rotParts.join(' ')}` : '';
+      node.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${s.toFixed(4)})${rot}`;
       node.style.setProperty('--wing-deg', `${wingDeg.toFixed(2)}deg`);
-      node.style.setProperty('--book-persp', `${Math.round(perspPx)}px`);
+      node.style.setProperty('--book-persp', `${pUnscaled}px`);
       node.style.opacity = opacity.toFixed(3);
       node.style.pointerEvents = interactive ? 'auto' : 'none';
-      updateBookFlipVisual(node, flipping, flipDir, flipProgress, wingDeg, perspPx);
+      updateBookFlipVisual(node, flipping, flipDir, flipProgress, wingDeg, pUnscaled);
     }
   );
   return {

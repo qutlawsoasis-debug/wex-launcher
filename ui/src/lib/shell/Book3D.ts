@@ -245,7 +245,7 @@ function drawInkWatermark(c: CanvasRenderingContext2D, glyph: string, cx: number
   c.restore();
 }
 
-function makeParchmentCanvas(side: 'left' | 'right', chapter: BookChapter, detailed: boolean): HTMLCanvasElement {
+export function makeParchmentCanvas(side: 'left' | 'right', chapter: BookChapter, detailed: boolean): HTMLCanvasElement {
   const W = 1024;
   const H = 1280;
   const cv = document.createElement('canvas');
@@ -444,12 +444,42 @@ function makeBackdropShadowTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+function makeBoardAoTexture(): THREE.CanvasTexture {
+  const S = 256;
+  const cv = document.createElement('canvas');
+  cv.width = S;
+  cv.height = S;
+  const c = cv.getContext('2d')!;
+  c.clearRect(0, 0, S, S);
+  // Softly feathered drop shadow under each page block — zero hard rectangular edges on leather rim!
+  const drawBlur = (x: number, y: number, w: number, h: number, r: number) => {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  };
+  for (let i = 0; i < 6; i++) {
+    const pad = 26 - i * 3.5;
+    c.fillStyle = `rgba(14, 6, 2, ${(0.075 + i * 0.025).toFixed(3)})`;
+    drawBlur(pad, pad, S - pad * 2, S - pad * 2, 16 - i * 1.5);
+    c.fill();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  return tex;
+}
+
 export interface BookFrameInfo {
   leftPx: number;
   topPx: number;
   widthPx: number;
   heightPx: number;
   rotYDeg: number;
+  rotXDeg: number;
   wingDeg: number;
   flipping: boolean;
   flipDir: 1 | -1;
@@ -470,13 +500,13 @@ export class Book3D {
   private rightWing = new THREE.Group();
   private leftStack: THREE.Mesh;
   private rightStack: THREE.Mesh;
-  private leftPage: THREE.Mesh;
-  private rightPage: THREE.Mesh;
+  readonly leftPage: THREE.Mesh;
+  readonly rightPage: THREE.Mesh;
   private leatherMat: THREE.MeshStandardMaterial;
   private spineMat: THREE.MeshStandardMaterial;
   private edgeMat: THREE.MeshStandardMaterial;
   private claspMeshes: THREE.Object3D[] = [];
-  private ribbonMeshes: THREE.Mesh[] = [];
+  readonly ribbonMeshes: THREE.Mesh[] = [];
   private tailRibbon: THREE.Mesh;
 
   private bookHemi: THREE.HemisphereLight;
@@ -493,6 +523,19 @@ export class Book3D {
   private flipFrontBaseY: Float32Array;
   private flipBackBaseX: Float32Array;
   private flipBackBaseY: Float32Array;
+
+  // Live 1024x1280 diegetic page canvases painted directly onto the 3D meshes!
+  readonly leftCanvas: HTMLCanvasElement;
+  readonly rightCanvas: HTMLCanvasElement;
+  readonly flipFrontCanvas: HTMLCanvasElement;
+  readonly flipBackCanvas: HTMLCanvasElement;
+  private leftLiveTex: THREE.CanvasTexture;
+  private rightLiveTex: THREE.CanvasTexture;
+  private flipFrontLiveTex: THREE.CanvasTexture;
+  private flipBackLiveTex: THREE.CanvasTexture;
+  private diegeticMode = true;
+  private onFlipEnd: (() => void) | null = null;
+  private onRibbonHover = -1;
 
   private leatherTex: THREE.CanvasTexture;
   private edgeTex: THREE.CanvasTexture;
@@ -672,11 +715,13 @@ export class Book3D {
       this.group.add(hb);
     }
 
-    // Contact AO drop shadows cast by the thick page blocks onto the inner leather boards
+    // Soft feathered contact AO shadow cast by the thick page blocks onto the inner leather boards
+    const boardAoTex = makeBoardAoTexture();
+    this.extraTextures.push(boardAoTex);
     const boardAoMat = new THREE.MeshBasicMaterial({
-      color: 0x120803,
+      map: boardAoTex,
       transparent: true,
-      opacity: 0.52,
+      opacity: 0.72,
       depthWrite: false,
       fog: false,
     });
@@ -689,8 +734,8 @@ export class Book3D {
     );
     lCover.position.set(-(PAGE_W + COVER_PAD_X) / 2, 0, -COVER_T / 2);
     this.leftWing.add(lCover);
-    const lAo = new THREE.Mesh(new THREE.PlaneGeometry(PAGE_W + 0.024, PAGE_H + 0.024), boardAoMat);
-    lAo.position.set(-PAGE_W / 2 - 0.004, -0.004, 0.001);
+    const lAo = new THREE.Mesh(new THREE.PlaneGeometry(PAGE_W + 0.088, PAGE_H + 0.088), boardAoMat);
+    lAo.position.set(-PAGE_W / 2 - 0.006, -0.006, 0.001);
     this.leftWing.add(lAo);
     this.addCornerClasps(this.leftWing, -1, brassMat);
 
@@ -702,8 +747,8 @@ export class Book3D {
     );
     rCover.position.set((PAGE_W + COVER_PAD_X) / 2, 0, -COVER_T / 2);
     this.rightWing.add(rCover);
-    const rAo = new THREE.Mesh(new THREE.PlaneGeometry(PAGE_W + 0.024, PAGE_H + 0.024), boardAoMat);
-    rAo.position.set(PAGE_W / 2 + 0.004, -0.004, 0.001);
+    const rAo = new THREE.Mesh(new THREE.PlaneGeometry(PAGE_W + 0.088, PAGE_H + 0.088), boardAoMat);
+    rAo.position.set(PAGE_W / 2 + 0.006, -0.006, 0.001);
     this.rightWing.add(rAo);
     this.addCornerClasps(this.rightWing, 1, brassMat);
 
@@ -715,6 +760,23 @@ export class Book3D {
     this.rightWing.add(this.rightStack);
 
     // Gently arched resting pages curving smoothly down into the spine gully!
+    this.leftCanvas = makeParchmentCanvas('left', 'builds', false);
+    this.rightCanvas = makeParchmentCanvas('right', 'builds', false);
+    this.flipFrontCanvas = makeParchmentCanvas('right', 'builds', false);
+    this.flipBackCanvas = makeParchmentCanvas('left', 'builds', false);
+    const makeLiveTex = (cv: HTMLCanvasElement) => {
+      const t = new THREE.CanvasTexture(cv);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.minFilter = THREE.LinearMipmapLinearFilter;
+      t.magFilter = THREE.LinearFilter;
+      t.anisotropy = this.maxAniso;
+      return t;
+    };
+    this.leftLiveTex = makeLiveTex(this.leftCanvas);
+    this.rightLiveTex = makeLiveTex(this.rightCanvas);
+    this.flipFrontLiveTex = makeLiveTex(this.flipFrontCanvas);
+    this.flipBackLiveTex = makeLiveTex(this.flipBackCanvas);
+
     const makeRestingPage = (side: 'left' | 'right') => {
       const geo = new THREE.PlaneGeometry(PAGE_W, PAGE_H, 32, 1);
       const pos = geo.attributes.position as THREE.BufferAttribute;
@@ -734,13 +796,13 @@ export class Book3D {
           norm.setXYZ(i, 0, 0, 1);
         }
       }
-      const tex = this.getRestTex(side, 'builds');
+      const tex = side === 'left' ? this.leftLiveTex : this.rightLiveTex;
       const mat = new THREE.MeshStandardMaterial({
         map: tex,
         emissiveMap: tex,
-        emissive: new THREE.Color('#ffeccf'),
-        emissiveIntensity: 0.16,
-        roughness: 0.92,
+        emissive: new THREE.Color('#fff2dc'),
+        emissiveIntensity: 0.18,
+        roughness: 0.94,
         metalness: 0,
         fog: false,
       });
@@ -809,14 +871,14 @@ export class Book3D {
       this.flipBackBaseY[i] = this.flipBackGeo.attributes.position.getY(i);
     }
 
-    const frontTex = this.getTurnTex('right', 'builds');
-    const backTex = this.getTurnTex('left', 'servers');
+    const frontTex = this.flipFrontLiveTex;
+    const backTex = this.flipBackLiveTex;
     const frontMat = new THREE.MeshStandardMaterial({
       map: frontTex,
       emissiveMap: frontTex,
-      emissive: new THREE.Color('#ffeccf'),
-      emissiveIntensity: 0.14,
-      roughness: 0.90,
+      emissive: new THREE.Color('#fff2dc'),
+      emissiveIntensity: 0.18,
+      roughness: 0.94,
       metalness: 0,
       side: THREE.FrontSide,
       fog: false,
@@ -824,9 +886,9 @@ export class Book3D {
     const backMat = new THREE.MeshStandardMaterial({
       map: backTex,
       emissiveMap: backTex,
-      emissive: new THREE.Color('#ffeccf'),
-      emissiveIntensity: 0.14,
-      roughness: 0.90,
+      emissive: new THREE.Color('#fff2dc'),
+      emissiveIntensity: 0.18,
+      roughness: 0.94,
       metalness: 0,
       side: THREE.FrontSide,
       fog: false,
@@ -883,12 +945,54 @@ export class Book3D {
   }
 
   private applyRestChapter(ch: BookChapter) {
+    if (this.diegeticMode) return;
     const lMat = this.leftPage.material as THREE.MeshStandardMaterial;
     const rMat = this.rightPage.material as THREE.MeshStandardMaterial;
     lMat.map = lMat.emissiveMap = this.getRestTex('left', ch);
     rMat.map = rMat.emissiveMap = this.getRestTex('right', ch);
     lMat.needsUpdate = true;
     rMat.needsUpdate = true;
+  }
+
+  markDirty(which: 'left' | 'right' | 'flip' | 'all' = 'all') {
+    if (which === 'left' || which === 'all') this.leftLiveTex.needsUpdate = true;
+    if (which === 'right' || which === 'all') this.rightLiveTex.needsUpdate = true;
+    if (which === 'flip' || which === 'all') {
+      this.flipFrontLiveTex.needsUpdate = true;
+      this.flipBackLiveTex.needsUpdate = true;
+    }
+  }
+
+  setHoveredRibbon(idx: number) {
+    this.onRibbonHover = idx;
+  }
+
+  setOnFlipEnd(fn: (() => void) | null) {
+    this.onFlipEnd = fn;
+  }
+
+  startDiegeticFlip(dir: 1 | -1, toCh: BookChapter) {
+    this.pendingChapter = toCh;
+    this.flipDir = dir;
+    this.flipT = 0;
+    this.flipping = true;
+    this.settleFade = 0;
+    this.flipFrontLiveTex.needsUpdate = true;
+    this.flipBackLiveTex.needsUpdate = true;
+    this.flipGroup.visible = this.openAmt > 0.25;
+    this.deformFlipLeaf(dir === 1 ? 0 : 1, Math.max(0.032, this.leftStack.scale.z) + 0.014);
+  }
+
+  getActiveChapter(): BookChapter {
+    return this.activeChapter;
+  }
+
+  getIsFlipping(): boolean {
+    return this.flipping;
+  }
+
+  getOpenAmount(): number {
+    return this.openAmt;
   }
 
   setEnchantMode(enabled: boolean) {
@@ -932,6 +1036,10 @@ export class Book3D {
     }
 
     if (next !== this.activeChapter) {
+      if (this.diegeticMode) {
+        this.pendingChapter = next;
+        return;
+      }
       const i0 = CHAPTER_ORDER.indexOf(this.activeChapter);
       const i1 = CHAPTER_ORDER.indexOf(next);
       this.startFlip(this.activeChapter, next, i1 >= i0 ? 1 : -1);
@@ -944,6 +1052,11 @@ export class Book3D {
     this.flipT = 0;
     this.flipping = true;
     this.settleFade = 0;
+
+    if (this.diegeticMode) {
+      this.flipGroup.visible = true;
+      return;
+    }
 
     const fMat = this.flipFront.material as THREE.MeshStandardMaterial;
     const bMat = this.flipBack.material as THREE.MeshStandardMaterial;
@@ -961,7 +1074,6 @@ export class Book3D {
       lMat.map = lMat.emissiveMap = this.getRestTex('left', toCh);
       lMat.needsUpdate = true;
     }
-    // Keep WebGL turning mesh hidden — the real-content spine-hinged DOM parchment sheet handles the single clean flip!
     this.flipGroup.visible = false;
   }
 
@@ -971,14 +1083,12 @@ export class Book3D {
   }
 
   private deformFlipLeaf(progress: number, stackOffsetZ: number) {
-    const eased =
-      progress < 0.5
-        ? 4 * progress * progress * progress
-        : 1 - Math.pow(-2 * progress + 2, 3) / 2;
-
-    const angle = eased * Math.PI;
+    const eased = 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, progress)));
+    const restWing = 0.095;
+    // Sweep smoothly tangent-to-tangent from tilted right wing (+restWing) to tilted left wing (PI - restWing)!
+    const angle = THREE.MathUtils.lerp(restWing, Math.PI - restWing, eased);
     const wave = Math.sin(eased * Math.PI);
-    const curlAmp = -this.flipDir * wave * 0.14;
+    const curlAmp = -this.flipDir * wave * 0.20;
 
     const deform = (
       geo: THREE.PlaneGeometry,
@@ -992,15 +1102,15 @@ export class Book3D {
         const by = baseY[i];
         const u = THREE.MathUtils.clamp(bx / PAGE_W, 0, 1);
         const v = by / (PAGE_H / 2); // -1 bottom, +1 top
-        // Bottom corner peels gently ahead of top corner like a real hand turning a page!
-        const cornerLead = this.flipDir * wave * (1 - v) * 0.08 * u;
+        // Bottom corner peels organically ahead of top corner like a real hand turning parchment!
+        const cornerLead = this.flipDir * wave * (1 - v) * 0.11 * u;
         const theta = angle + curlAmp * u + cornerLead;
         const nx = Math.cos(theta) * bx - Math.sin(theta) * zBias;
         const nz =
           Math.sin(theta) * bx +
           Math.cos(theta) * zBias +
           stackOffsetZ +
-          Math.max(0, Math.sin(u * Math.PI)) * 0.020;
+          Math.max(0, Math.sin(u * Math.PI)) * 0.036;
         pos.setX(i, nx);
         pos.setZ(i, nz);
       }
@@ -1046,7 +1156,7 @@ export class Book3D {
       this.tmpGoalPos.set(this.tableAnchor.x, this.tableAnchor.y + 0.44 + bob, this.tableAnchor.z);
       this.tmpEuler.set(-1.12, this.idleSpin, 0, 'YXZ');
       this.tmpGoalQuat.setFromEuler(this.tmpEuler);
-      return { focalPx, tgtScale: 0.36, isWard: false, rotYDeg: 0 };
+      return { focalPx, tgtScale: 0.36, isWard: false, rotYDeg: 0, rotXDeg: 0 };
     }
 
     // Open: hover directly above the table (or slide gently forward-left on Wardrobe beside Steve)
@@ -1062,7 +1172,7 @@ export class Book3D {
       const baseW = (SPREAD_W / dist) * focalPx;
       const baseH = (SPREAD_H / dist) * focalPx;
       const fit = Math.min(1.42, Math.max(0.60, Math.min((vw * 0.44) / Math.max(1, baseW), (vh * 0.58) / Math.max(1, baseH))));
-      return { focalPx, tgtScale: fit, isWard: true, rotYDeg: 6.8 };
+      return { focalPx, tgtScale: fit, isWard: true, rotYDeg: 6.8, rotXDeg: 4.3 };
     }
 
     // Front & center directly hovering above the real vanilla Enchanting Table, gently pitched so thick
@@ -1076,7 +1186,7 @@ export class Book3D {
     const baseH = (SPREAD_H / dist) * focalPx;
     // Match real pedestal width (~1.0m) while leaving room above for ALL 5 swallowtail ribbons!
     const fit = Math.min(0.86, Math.max(0.60, Math.min((vw * 0.76) / Math.max(1, baseW), (vh * 0.59) / Math.max(1, baseH))));
-    return { focalPx, tgtScale: fit, isWard: false, rotYDeg: 0 };
+    return { focalPx, tgtScale: fit, isWard: false, rotYDeg: 0, rotXDeg: 4.3 };
   }
 
   snapToTarget(camera: THREE.PerspectiveCamera, vw: number, vh: number): BookFrameInfo {
@@ -1115,11 +1225,13 @@ export class Book3D {
 
     let focalPx = (vh / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
     let activeRotYDeg = 0;
+    let activeRotXDeg = 0;
 
     if (this.enchantMode) {
       const goal = this.computeEnchantGoal(camera, vw, vh);
       focalPx = goal.focalPx;
       activeRotYDeg = goal.rotYDeg;
+      activeRotXDeg = goal.rotXDeg;
       this.curWorldPos.lerp(this.tmpGoalPos, kMove);
       this.curWorldQuat.slerp(this.tmpGoalQuat, kMove);
       this.curScale += (goal.tgtScale - this.curScale) * kMove;
@@ -1143,7 +1255,7 @@ export class Book3D {
       if (!this.group.visible) {
         return {
           leftPx: vw / 2, topPx: vh / 2, widthPx: 0, heightPx: 0,
-          rotYDeg: 0, wingDeg: 0, flipping: false, flipDir: 1, flipProgress: 0,
+          rotYDeg: 0, rotXDeg: 0, wingDeg: 0, flipping: false, flipDir: 1, flipProgress: 0,
           opacity: 0, interactive: false, perspPx: focalPx,
           closedLeftPx: 0, closedTopPx: 0, closedSizePx: 0, closedVisible: false,
         };
@@ -1187,13 +1299,14 @@ export class Book3D {
     this.leftPage.position.z = lThick + 0.002;
     this.rightPage.position.z = rThick + 0.002;
 
-    // Pull active chapter's swallowtail bookmark ribbon higher!
+    // Pull active chapter's swallowtail bookmark ribbon higher (and subtly lift hovered ribbon)!
     for (let i = 0; i < this.ribbonMeshes.length; i++) {
-      const targetRibY = PAGE_H / 2 - (i === chIdx ? -0.008 : 0.022);
-      this.ribbonMeshes[i].position.y += (targetRibY - this.ribbonMeshes[i].position.y) * Math.min(1, 10 * dt);
+      const raise = i === chIdx ? -0.012 : i === this.onRibbonHover ? 0.004 : 0.022;
+      const targetRibY = PAGE_H / 2 - raise;
+      this.ribbonMeshes[i].position.y += (targetRibY - this.ribbonMeshes[i].position.y) * Math.min(1, 12 * dt);
     }
 
-    // Advance flip timer (real-content single parchment sheet animates in lockstep on the DOM layer!)
+    // Advance flip timer and physically curl the REAL 24x8 WebGL turning leaf carrying actual printed UI!
     if (this.flipping) {
       this.flipT += dt / this.flipDuration;
       if (this.flipT >= 1) {
@@ -1201,6 +1314,12 @@ export class Book3D {
         this.flipGroup.visible = false;
         this.activeChapter = this.pendingChapter;
         this.applyRestChapter(this.activeChapter);
+        this.onFlipEnd?.();
+      } else if (this.diegeticMode) {
+        const p = this.flipDir === 1 ? this.flipT : 1 - this.flipT;
+        const baseZ = THREE.MathUtils.lerp(rThick, lThick, p) + 0.012;
+        this.deformFlipLeaf(p, baseZ);
+        this.flipGroup.visible = this.openAmt > 0.25;
       } else {
         this.flipGroup.visible = false;
       }
@@ -1236,6 +1355,7 @@ export class Book3D {
       widthPx,
       heightPx,
       rotYDeg: activeRotYDeg,
+      rotXDeg: activeRotXDeg,
       wingDeg: closedAngle * (180 / Math.PI),
       flipping: this.flipping,
       flipDir: this.flipDir,
@@ -1255,6 +1375,10 @@ export class Book3D {
     this.leatherTex.dispose();
     this.edgeTex.dispose();
     this.shadowTex.dispose();
+    this.leftLiveTex.dispose();
+    this.rightLiveTex.dispose();
+    this.flipFrontLiveTex.dispose();
+    this.flipBackLiveTex.dispose();
     this.extraTextures.forEach((t) => t.dispose());
     this.restTexCache.forEach((t) => t.dispose());
     this.turnTexCache.forEach((t) => t.dispose());

@@ -93,17 +93,12 @@
   scrollbar-color: rgba(94, 60, 28, 0.28) transparent;
 }
 
-/* Match sculpted open-V page wings & deeper spine valley shading so ink sits inside curved paper */
+/* Match sculpted open-V page wings with ZERO CSS background box (real spine AO lives on Book3D parchment mesh!) */
 .book-spread > .book-col:nth-of-type(1),
 .book-spread > .set2 > .book-col:nth-of-type(1) {
   transform-origin: right center;
   transform: perspective(var(--book-persp, 1200px)) rotateY(var(--wing-deg, 5.4deg));
-  background: linear-gradient(
-    to left,
-    rgba(56, 30, 10, 0.14) 0%,
-    rgba(72, 42, 16, 0.045) 14%,
-    transparent 34%
-  );
+  background: transparent;
   padding-right: 12px;
 }
 
@@ -111,12 +106,7 @@
 .book-spread > .set2 > .book-col:nth-of-type(2) {
   transform-origin: left center;
   transform: perspective(var(--book-persp, 1200px)) rotateY(calc(-1 * var(--wing-deg, 5.4deg)));
-  background: linear-gradient(
-    to right,
-    rgba(56, 30, 10, 0.14) 0%,
-    rgba(72, 42, 16, 0.045) 14%,
-    transparent 34%
-  );
+  background: transparent;
   padding-left: 12px;
 }
 
@@ -612,14 +602,14 @@
 
 .book-overlay .empty {
   margin: 6px 0;
-  padding: 16px 16px;
+  padding: 16px 12px;
   text-align: center;
   color: #5c4026;
   font-size: 15px;
   font-style: italic;
-  border: 1px dashed rgba(92, 58, 26, 0.26);
-  background: rgba(112, 74, 34, 0.035);
-  border-radius: 2px;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
 }
 
 .book-overlay .empty::before {

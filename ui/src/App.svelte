@@ -44,6 +44,20 @@
   import { bindBookOverlay, registerClosedBookHotspot } from './lib/shell/bookBridge';
   import { unlockBookAudio, playBookClick, playQuillType } from './lib/shell/bookAudio';
 
+  import { worldCharacter } from './lib/shell/worldCharacter.svelte';
+
+  let wdDrag: { x: number; base: number } | null = null;
+  function onWdDown(e: PointerEvent) {
+    wdDrag = { x: e.clientX, base: worldCharacter.turnDeg };
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  }
+  function onWdMove(e: PointerEvent) {
+    if (wdDrag) worldCharacter.turnDeg = wdDrag.base + (e.clientX - wdDrag.x) * 0.6;
+  }
+  function onWdUp() {
+    wdDrag = null;
+  }
+
   type ToastKind = 'info' | 'success' | 'warning' | 'error';
   /** Bridge for sheets that report (type, title, message). */
   const notify = (_type: ToastKind, title: string, message?: string) => toasts.show(title, message);
@@ -389,7 +403,7 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <div class="app" class:game-active={isRunning} data-theme={theme.isDark ? 'dark' : 'light'}>
-  <WorldScene />
+  <WorldScene onopenonboarding={() => (showOnboarding = true)} />
   <TopNav />
 
   <main
@@ -401,9 +415,15 @@
     {#if router.route === 'home'}
       <HomePage />
     {:else if router.route === 'wardrobe'}
-      <div class="wardrobe-shell wx">
-        <WardrobePage />
-      </div>
+      <!-- Transparent drag zone solely for spinning the 3D player beside the 3D book (clicks on the book are captured in BookDiegeticUI) -->
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div
+        class="wardrobe-drag-zone"
+        onpointerdown={onWdDown}
+        onpointermove={onWdMove}
+        onpointerup={onWdUp}
+        onpointercancel={onWdUp}
+      ></div>
     {/if}
   </main>
 
@@ -425,19 +445,6 @@
 
   {#if router.route !== 'home' && router.route !== 'wardrobe'}
     <div class="update-slot-float"><UpdateCard /></div>
-    <section class="book-overlay wx" aria-label={router.route} use:bindBookOverlay>
-      <div class="book-spread" data-route={router.route}>
-        {#if routeBuild}
-          <BuildPage version={routeBuild} />
-        {:else if router.route === 'servers'}
-          <ServersPage />
-        {:else if router.route === 'friends'}
-          <FriendsPage />
-        {:else if router.route === 'options'}
-          <SettingsPage onopenonboarding={() => (showOnboarding = true)} />
-        {/if}
-      </div>
-    </section>
   {/if}
 
   <Dock />
@@ -510,6 +517,17 @@
     flex-direction: column;
     padding: 0;
     overflow: hidden;
+  }
+  .wardrobe-drag-zone {
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: pan-y;
+    user-select: none;
+  }
+  .wardrobe-drag-zone:active {
+    cursor: grabbing;
   }
   .update-slot-float:empty {
     display: none;

@@ -1,0 +1,2395 @@
+/**
+ * BookDiegeticUI — TRUE 3D diegetic menu renderer for Wex Launcher.
+ *
+ * Every single heading, paragraph, wax-seal button, cartouche stamp, checkbox,
+ * search bar, slider, mod icon, skin portrait, cape swatch, and scrollbar is
+ * rendered DIRECTLY onto Book3D's 1024x1280 curved WebGL CanvasTextures —
+ * ZERO floating HTML divs pasted over the book!
+ *
+ * Interaction uses real 3D THREE.Raycaster UV hit-testing against the curved
+ * leftPage/rightPage meshes plus the 5 swallowtail bookmark ribbons at the top.
+ * Text input routes through one hidden zero-size native <input> so Russian &
+ * English keyboards, IME, selection, paste, and caret rendering work seamlessly
+ * straight inside the 3D parchment texture.
+ */
+
+import * as THREE from 'three';
+import { makeParchmentCanvas, type BookChapter, type Book3D } from './Book3D';
+import { builds, type LauncherSettings } from './builds.svelte';
+import { build, BUILD_TABS, type BuildTab, type ModEntry } from '../pages/build/build.svelte';
+import { launch } from './launch.svelte';
+import { accounts } from './accounts.svelte';
+import { accountUi, openSignIn } from './accountUi.svelte';
+import { wardrobe, fileToBase64, looksSlim, safeName, type SavedSkin } from '../pages/wardrobe/wardrobe.svelte';
+import { createDefaultSkinCanvas } from '../pages/wardrobe/defaultSkin';
+import { drawThumb, loadImage, toSkinCanvas, isCapeSize, NICK_RE } from '../pages/wardrobe/skinRig';
+import { rooms } from '../pages/friends/rooms.svelte';
+import { friendsLive, type FriendItem, type FriendRequestItem, type LobbyInviteItem } from '../services/friendsLive';
+import { describeConnection } from '../pages/friends/friendsState';
+import { friendsIntent } from '../pages/friends/friendsIntent.svelte';
+import { worldCharacter } from './worldCharacter.svelte';
+import { bookPrefs } from './bookPrefs.svelte';
+import { playPageFlip, playBookClick, playQuillType } from './bookAudio';
+import { router, buildRoute } from './router.svelte';
+import { theme } from '../design/theme.svelte';
+import { applyLook } from './look';
+import { toasts } from './toast.svelte';
+import { formatError } from '../design/errors';
+import { pickFiles, pickImageFile } from './filePick';
+import { call } from './ipc';
+import { i18n, t, tn } from '../i18n';
+import { formatSize as formatBytes, formatDate } from './format';
+
+const W = 1024;
+const H = 1280;
+const FONT = "Georgia, Cambria, 'Palatino Linotype', 'Times New Roman', serif";
+const CHAPTER_ORDER: BookChapter[] = ['builds', 'servers', 'friends', 'wardrobe', 'options'];
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+
+const INK = '#211207';
+const INK_2 = '#492e17';
+const INK_3 = '#6d4b2b';
+const CRIMSON = '#7f1f18';
+const CRIMSON_HI = '#9b2c22';
+const GREEN = '#24571a';
+const RULE = 'rgba(78, 48, 22, 0.28)';
+const RULE_DOT = 'rgba(78, 48, 22, 0.24)';
+
+type Side = 'left' | 'right';
+type InputId =
+  | 'mods_q'
+  | 'srv_name'
+  | 'srv_addr'
+  | 'fr_add'
+  | 'room_code'
+  | 'wd_nick'
+  | 'opt_q'
+  | 'java_path';
+
+interface HitBox {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  cursor: 'pointer' | 'text' | 'ew-resize';
+  onClick?: (px: number, py: number) => void;
+  onDrag?: (px: number, py: number) => void;
+}
+
+interface ServerItem {
+  id?: string;
+  name: string;
+  address: string;
+}
+
+interface PingInfo {
+  ok: boolean;
+  motd?: string;
+  online?: number;
+  max?: number;
+  ms?: number;
+}
+
+interface Achievement {
+  id: string;
+  title: string;
+  description: string;
+  target: number;
+  current: number;
+  unlocked: boolean;
+  unlockedAt: string | null;
+}
+
+const TAB_LABELS: Record<BuildTab, string> = {
+  mods: 'build.tab_mods',
+  worlds: 'build.tab_worlds',
+  packs: 'build.tab_packs',
+  shaders: 'build.tab_shaders',
+  shots: 'build.tab_shots',
+  backups: 'build.tab_backups',
+  settings: 'build.tab_settings',
+};
+
+const OPT_SECS = ['accounts', 'game', 'gfx', 'look', 'launcher', 'data', 'keys'] as const;
+type OptSec = (typeof OPT_SECS)[number];
+const OPT_SEC_LABELS: Record<OptSec, string> = {
+  accounts: 'acc.section',
+  game: 'settings2.sec_game',
+  gfx: 'settings2.sec_gfx',
+  look: 'settings2.sec_look',
+  launcher: 'settings2.sec_launcher',
+  data: 'settings2.sec_data',
+  keys: 'settings2.sec_keys',
+};
+
+const PRESETS: Array<[string, string]> = [
+  ['Low', 'settings2.preset_low'],
+  ['Medium', 'settings2.preset_medium'],
+  ['High', 'settings2.preset_high'],
+  ['Ultra', 'settings2.preset_ultra'],
+];
+
+const HOTKEYS: Array<[string, string]> = [
+  ['settings2.key_search', 'settings2.kbd_search'],
+  ['settings2.key_play', 'settings2.kbd_play'],
+  ['settings2.key_build1', 'settings2.kbd_build1'],
+  ['settings2.key_build2', 'settings2.kbd_build2'],
+  ['settings2.key_back', 'settings2.kbd_back'],
+  ['settings2.key_forward', 'settings2.kbd_forward'],
+  ['settings2.key_close', 'settings2.kbd_close'],
+];
+
+function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+function clipText(c: CanvasRenderingContext2D, text: string, maxW: number): string {
+  if (!text) return '';
+  if (c.measureText(text).width <= maxW) return text;
+  let s = text;
+  while (s.length > 1 && c.measureText(`${s}…`).width > maxW) s = s.slice(0, -1);
+  return `${s}…`;
+}
+
+function wrapLines(c: CanvasRenderingContext2D, text: string, maxW: number, maxLines = 3): string[] {
+  if (!text) return [];
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (c.measureText(next).width <= maxW) {
+      cur = next;
+    } else {
+      if (cur) lines.push(cur);
+      cur = w;
+      if (lines.length >= maxLines - 1) break;
+    }
+  }
+  if (cur) lines.push(clipText(c, cur, maxW));
+  return lines;
+}
+
+export class BookDiegeticUI {
+  private book: Book3D;
+  private camera: THREE.PerspectiveCamera;
+  private raycaster = new THREE.Raycaster();
+  private ndc = new THREE.Vector2();
+  private baseCache = new Map<string, HTMLCanvasElement>();
+  private imgCache = new Map<string, HTMLImageElement>();
+  private thumbCache = new Map<string, HTMLCanvasElement>();
+  private hiddenInput: HTMLInputElement;
+  private onOpenOnboarding: () => void;
+
+  private activeChapter: BookChapter = 'builds';
+  private buildTab: BuildTab = 'mods';
+  private friendsTab: 'friends' | 'rooms' | 'server' | 'cloud' = 'friends';
+  private wardrobeTab: 'skins' | 'capes' | 'profile' = 'skins';
+  private optSec: OptSec = 'game';
+
+  private modsFilter: 'all' | 'on' = 'all';
+  private modsBusy = new Set<string>();
+  private modsQ = '';
+
+  private servers: ServerItem[] | null = null;
+  private pings: Record<string, PingInfo> = {};
+  private srvEditing: ServerItem | 'new' | null = null;
+  private srvName = '';
+  private srvAddr = '';
+  private srvRemoveArmed = false;
+  private srvSaving = false;
+
+  private frFilter: 'all' | 'game' | 'online' = 'all';
+  private frAddCode = '';
+  private frBusy = false;
+  private roomCode = '';
+  private frList: FriendItem[] = [...friendsLive.friends];
+  private frReqs: FriendRequestItem[] = [...friendsLive.requests];
+  private frInvites: LobbyInviteItem[] = [...friendsLive.invites];
+  private frConn = { ...friendsLive.connection };
+
+  private wdAuto = false;
+  private wdTurn = -24;
+  private wdNick = '';
+  private wdNickTouched = false;
+  private wdShowAch = false;
+  private achievements: Achievement[] = [];
+
+  private optSettings: LauncherSettings | null = null;
+  private optMemGb = 6;
+  private optQ = '';
+  private optCacheText = '';
+  private optCacheBytes = 0;
+  private optDataDir = '';
+  private optVersion = '';
+  private optUpdateText = '';
+  private optChecking = false;
+  private optCleaning = false;
+  private optResetArmed = false;
+  private optSignOutArmed: string | null = null;
+  private optUsedMb: number | null = null;
+  private buildJavaMode: 'auto' | 'custom' = 'auto';
+  private buildJavaPath = '';
+  private buildVerifying = false;
+  private buildVerifyText = '';
+
+  private scrollY: Record<Side, number> = { left: 0, right: 0 };
+  private maxScroll: Record<Side, number> = { left: 0, right: 0 };
+  private hits: Record<Side, HitBox[]> = { left: [], right: [] };
+  private hoverId: string | null = null;
+  private hoverSide: Side | null = null;
+  private focusedInput: InputId | null = null;
+  private activeSlider: { side: Side; id: string } | null = null;
+  private cursorBlink = true;
+  private blinkTimer = 0;
+  private lastFocusAt = 0;
+  private subTabReveal = 1;
+  private dirtyL = true;
+  private dirtyR = true;
+  private currentVer = '';
+  private lastLang = i18n.locale;
+  private lastSignature = '';
+  private wdAutoRaf = 0;
+  private unsubs: Array<() => void> = [];
+  private disposed = false;
+
+  constructor(book: Book3D, camera: THREE.PerspectiveCamera, onOpenOnboarding: () => void) {
+    this.book = book;
+    this.camera = camera;
+    this.onOpenOnboarding = onOpenOnboarding;
+
+    this.hiddenInput = document.createElement('input');
+    this.hiddenInput.type = 'text';
+    this.hiddenInput.autocomplete = 'off';
+    this.hiddenInput.spellcheck = false;
+    this.hiddenInput.setAttribute('aria-hidden', 'true');
+    Object.assign(this.hiddenInput.style, {
+      position: 'fixed',
+      left: '-9999px',
+      top: '0',
+      width: '1px',
+      height: '1px',
+      opacity: '0',
+      pointerEvents: 'none',
+    });
+    document.body.appendChild(this.hiddenInput);
+
+    const onIn = () => {
+      if (!this.focusedInput) return;
+      this.setInputValue(this.focusedInput, this.hiddenInput.value);
+      playQuillType();
+      this.markDirty();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (!this.focusedInput) return;
+      if (e.key === 'Escape') {
+        this.blurInput();
+      } else if (e.key === 'Enter') {
+        const fid = this.focusedInput;
+        if (fid === 'srv_name' || fid === 'srv_addr') void this.saveServer();
+        else if (fid === 'fr_add') void this.addFriend();
+        else if (fid === 'room_code') void rooms.join(this.roomCode);
+        else if (fid === 'java_path') void this.saveBuildJava();
+      }
+      this.cursorBlink = true;
+      this.blinkTimer = 0;
+      this.markDirty();
+    };
+    const onBlur = () => {
+      if (performance.now() - this.lastFocusAt < 120) {
+        queueMicrotask(() => {
+          if (this.focusedInput && !this.disposed) this.hiddenInput.focus({ preventScroll: true });
+        });
+        return;
+      }
+      if (this.focusedInput) {
+        this.focusedInput = null;
+        this.markDirty();
+      }
+    };
+    this.hiddenInput.addEventListener('input', onIn);
+    this.hiddenInput.addEventListener('keydown', onKey);
+    this.hiddenInput.addEventListener('blur', onBlur);
+    this.unsubs.push(() => {
+      this.hiddenInput.removeEventListener('input', onIn);
+      this.hiddenInput.removeEventListener('keydown', onKey);
+      this.hiddenInput.removeEventListener('blur', onBlur);
+    });
+
+    this.unsubs.push(
+      friendsLive.onData((d) => {
+        this.frList = [...(d.friends ?? [])];
+        this.frReqs = [...(d.incoming_requests ?? [])];
+        this.frInvites = [...(d.incoming_invites ?? [])];
+        if (this.activeChapter === 'friends') this.dirtyR = true;
+      }),
+      friendsLive.onConnection((c) => {
+        this.frConn = { ...c };
+        if (this.activeChapter === 'friends') this.dirtyR = true;
+      })
+    );
+
+    this.book.setOnFlipEnd(() => {
+      this.scrollY.left = 0;
+      this.scrollY.right = 0;
+      this.dirtyL = true;
+      this.dirtyR = true;
+      this.redrawRestingNow();
+    });
+
+    worldCharacter.turnDeg = this.wdTurn;
+    this.bindPointerEvents();
+    this.paintBaseIfNeeded();
+  }
+
+  private bindPointerEvents() {
+    const onMove = (e: PointerEvent) => {
+      if (!this.book.group.visible || this.book.getOpenAmount() < 0.45) {
+        this.book.setHoveredRibbon(-1);
+        return;
+      }
+      if (this.isBlockedByChrome(e.target)) {
+        this.clearHover();
+        return;
+      }
+      if (this.activeSlider) {
+        const hit = this.raycastSide(e.clientX, e.clientY, this.activeSlider.side);
+        if (hit) {
+          const box = this.hits[this.activeSlider.side].find((b) => b.id === this.activeSlider!.id);
+          box?.onDrag?.(hit.px, hit.py);
+        }
+        return;
+      }
+      const ribIdx = this.raycastRibbon(e.clientX, e.clientY);
+      this.book.setHoveredRibbon(ribIdx);
+      if (ribIdx >= 0) {
+        this.hoverId = null;
+        this.hoverSide = null;
+        document.body.style.cursor = 'pointer';
+        return;
+      }
+      const hit = this.raycastPage(e.clientX, e.clientY);
+      if (!hit) {
+        this.clearHover();
+        return;
+      }
+      const box = this.findHit(hit.side, hit.px, hit.py);
+      const nextId = box?.id ?? null;
+      if (nextId !== this.hoverId || hit.side !== this.hoverSide) {
+        if (this.hoverSide) this.markSideDirty(this.hoverSide);
+        this.hoverId = nextId;
+        this.hoverSide = box ? hit.side : null;
+        if (this.hoverSide) this.markSideDirty(this.hoverSide);
+      }
+      document.body.style.cursor = box ? box.cursor : 'default';
+    };
+
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      if (!this.book.group.visible || this.book.getOpenAmount() < 0.45) return;
+      if (this.isBlockedByChrome(e.target)) return;
+
+      const ribIdx = this.raycastRibbon(e.clientX, e.clientY);
+      if (ribIdx >= 0) {
+        e.stopPropagation();
+        e.preventDefault();
+        playBookClick();
+        const ch = CHAPTER_ORDER[ribIdx];
+        if (ch === 'builds') {
+          const id = builds.selectedId || builds.list[0]?.id || '1.21.1';
+          router.go(buildRoute(id));
+        } else {
+          router.go(ch);
+        }
+        return;
+      }
+
+      const hit = this.raycastPage(e.clientX, e.clientY);
+      if (!hit) {
+        this.blurInput();
+        return;
+      }
+      e.stopPropagation();
+      const box = this.findHit(hit.side, hit.px, hit.py);
+      if (!box) {
+        this.blurInput();
+        return;
+      }
+      if (box.cursor !== 'text') {
+        this.blurInput();
+      } else {
+        // Prevent browser's default mousedown focus shift onto <canvas>, keeping hiddenInput focused!
+        e.preventDefault();
+      }
+      if (box.onDrag) {
+        this.activeSlider = { side: hit.side, id: box.id };
+        box.onDrag(hit.px, hit.py);
+      } else if (box.onClick) {
+        playBookClick();
+        box.onClick(hit.px, hit.py);
+      }
+      this.markSideDirty(hit.side);
+    };
+
+    const onUp = () => {
+      this.activeSlider = null;
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (!this.book.group.visible || this.book.getOpenAmount() < 0.45) return;
+      if (this.isBlockedByChrome(e.target)) return;
+      const hit = this.raycastPage(e.clientX, e.clientY);
+      if (!hit) return;
+      if (this.maxScroll[hit.side] <= 2) return;
+      e.preventDefault();
+      this.scrollY[hit.side] = Math.max(
+        0,
+        Math.min(this.maxScroll[hit.side], this.scrollY[hit.side] + e.deltaY * 1.15)
+      );
+      this.markSideDirty(hit.side);
+    };
+
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('pointerup', onUp, { passive: true });
+    window.addEventListener('wheel', onWheel, { passive: false });
+    this.unsubs.push(() => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('wheel', onWheel);
+      document.body.style.cursor = '';
+    });
+  }
+
+  private isBlockedByChrome(target: EventTarget | null): boolean {
+    if (!(target instanceof Element)) return false;
+    return Boolean(
+      target.closest('.dock, .top-nav, .sheet, .modal, .backdrop, .cmd, .toasts, .update-slot-float, .enchant-hotspot')
+    );
+  }
+
+  private clearHover() {
+    if (this.hoverId) {
+      if (this.hoverSide) this.markSideDirty(this.hoverSide);
+      this.hoverId = null;
+      this.hoverSide = null;
+    }
+    this.book.setHoveredRibbon(-1);
+    if (document.body.style.cursor) document.body.style.cursor = '';
+  }
+
+  private updateNdc(clientX: number, clientY: number) {
+    this.ndc.x = (clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+    this.ndc.y = -(clientY / Math.max(1, window.innerHeight)) * 2 + 1;
+  }
+
+  private raycastRibbon(clientX: number, clientY: number): number {
+    this.updateNdc(clientX, clientY);
+    this.raycaster.setFromCamera(this.ndc, this.camera);
+    const hits = this.raycaster.intersectObjects(this.book.ribbonMeshes, false);
+    if (!hits.length) return -1;
+    return this.book.ribbonMeshes.indexOf(hits[0].object as THREE.Mesh);
+  }
+
+  private raycastPage(clientX: number, clientY: number): { side: Side; px: number; py: number } | null {
+    this.updateNdc(clientX, clientY);
+    this.raycaster.setFromCamera(this.ndc, this.camera);
+    const hits = this.raycaster.intersectObjects([this.book.leftPage, this.book.rightPage], false);
+    if (!hits.length || !hits[0].uv) return null;
+    const side: Side = hits[0].object === this.book.leftPage ? 'left' : 'right';
+    return {
+      side,
+      px: hits[0].uv.x * W,
+      py: (1 - hits[0].uv.y) * H,
+    };
+  }
+
+  private raycastSide(clientX: number, clientY: number, side: Side): { px: number; py: number } | null {
+    this.updateNdc(clientX, clientY);
+    this.raycaster.setFromCamera(this.ndc, this.camera);
+    const mesh = side === 'left' ? this.book.leftPage : this.book.rightPage;
+    const hits = this.raycaster.intersectObject(mesh, false);
+    if (!hits.length || !hits[0].uv) return null;
+    return { px: hits[0].uv.x * W, py: (1 - hits[0].uv.y) * H };
+  }
+
+  /** Returns true when a screen click lands directly on the open 3D book mesh or its ribbons. */
+  hitsBook(clientX: number, clientY: number): boolean {
+    if (!this.book.group.visible || this.book.getOpenAmount() < 0.45) return false;
+    return this.raycastRibbon(clientX, clientY) >= 0 || this.raycastPage(clientX, clientY) !== null;
+  }
+
+  private findHit(side: Side, px: number, py: number): HitBox | null {
+    const list = this.hits[side];
+    for (let i = list.length - 1; i >= 0; i--) {
+      const b = list[i];
+      if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) return b;
+    }
+    return null;
+  }
+
+  private markSideDirty(s: Side) {
+    if (s === 'left') this.dirtyL = true;
+    else this.dirtyR = true;
+  }
+
+  private markDirty() {
+    this.dirtyL = true;
+    this.dirtyR = true;
+  }
+
+  private getBase(side: Side, ch: BookChapter): HTMLCanvasElement {
+    const key = `${side}:${ch}`;
+    let cv = this.baseCache.get(key);
+    if (!cv) {
+      cv = makeParchmentCanvas(side, ch, false);
+      this.baseCache.set(key, cv);
+    }
+    return cv;
+  }
+
+  private paintBaseIfNeeded() {
+    this.renderSideToCanvas('left', this.activeChapter, this.book.leftCanvas, true);
+    this.renderSideToCanvas('right', this.activeChapter, this.book.rightCanvas, true);
+    this.book.markDirty('all');
+  }
+
+  private getInputValue(id: InputId): string {
+    switch (id) {
+      case 'mods_q': return this.modsQ;
+      case 'srv_name': return this.srvName;
+      case 'srv_addr': return this.srvAddr;
+      case 'fr_add': return this.frAddCode;
+      case 'room_code': return this.roomCode;
+      case 'wd_nick': return this.wdNick;
+      case 'opt_q': return this.optQ;
+      case 'java_path': return this.buildJavaPath;
+    }
+  }
+
+  private setInputValue(id: InputId, val: string) {
+    switch (id) {
+      case 'mods_q': this.modsQ = val; this.scrollY.right = 0; break;
+      case 'srv_name': this.srvName = val; break;
+      case 'srv_addr': this.srvAddr = val; break;
+      case 'fr_add': this.frAddCode = val; break;
+      case 'room_code': this.roomCode = val.toUpperCase().slice(0, 12); break;
+      case 'wd_nick':
+        this.wdNickTouched = true;
+        this.wdNick = val.slice(0, 16);
+        this.queueNickSave();
+        break;
+      case 'opt_q': this.optQ = val; this.scrollY.right = 0; break;
+      case 'java_path': this.buildJavaPath = val; break;
+    }
+  }
+
+  private focusInput(id: InputId) {
+    this.focusedInput = id;
+    this.lastFocusAt = performance.now();
+    this.hiddenInput.value = this.getInputValue(id);
+    this.hiddenInput.focus({ preventScroll: true });
+    const end = this.hiddenInput.value.length;
+    try {
+      this.hiddenInput.setSelectionRange(end, end);
+    } catch {}
+    this.cursorBlink = true;
+    this.blinkTimer = 0;
+    this.markDirty();
+  }
+
+  private blurInput() {
+    if (!this.focusedInput) return;
+    this.focusedInput = null;
+    this.hiddenInput.blur();
+    this.markDirty();
+  }
+
+  // ---- Data loading wired to the exact same Tauri IPC & reactive stores ----
+  private ensureChapterData(ch: BookChapter, versionId: string) {
+    if (ch === 'builds') {
+      if (this.currentVer !== versionId) {
+        this.currentVer = versionId;
+        build.open(versionId);
+        void build.loadBasics().then(() => this.markDirty());
+        void build.loadTab(this.buildTab).then(() => { this.dirtyR = true; });
+      }
+      if (!this.optSettings) void this.loadSettings();
+    } else if (ch === 'servers') {
+      if (this.servers === null) void this.loadServers();
+    } else if (ch === 'friends') {
+      if (this.friendsTab === 'rooms') {
+        void rooms.refreshLan().then(() => { this.dirtyR = true; });
+        void rooms.refreshOpen().then(() => { this.dirtyR = true; });
+      }
+    } else if (ch === 'wardrobe') {
+      if (!this.wdNickTouched) this.wdNick = wardrobe.state.nickname || builds.playerName;
+      if (!this.achievements.length) void this.loadAchievements();
+    } else if (ch === 'options') {
+      if (!this.optSettings) void this.loadSettings();
+      if (!this.optDataDir) void this.loadOptExtras();
+      if (this.optUsedMb === null) void this.loadOptMem();
+    }
+  }
+
+  private async loadServers() {
+    try {
+      this.servers = await call<ServerItem[]>('list_servers', { version: builds.selectedId });
+    } catch {
+      this.servers = [];
+    }
+    this.dirtyR = true;
+    void Promise.all(
+      (this.servers ?? []).map(async (s) => {
+        try {
+          const p = await call<{ success: boolean; latency_ms?: number | null; online?: number | null; max_players?: number | null; motd?: string | null }>('ping_server_details', {
+            address: s.address,
+            timeoutMs: null,
+          });
+          this.pings[s.address] = p.success
+            ? { ok: true, online: p.online ?? undefined, max: p.max_players ?? undefined, ms: p.latency_ms ?? undefined, motd: (p.motd ?? '').replace(/§./g, '').trim() }
+            : { ok: false };
+        } catch {
+          this.pings[s.address] = { ok: false };
+        }
+        if (this.activeChapter === 'servers') this.dirtyR = true;
+      })
+    );
+  }
+
+  private async saveServer() {
+    if (!this.srvEditing || this.srvSaving) return;
+    const name = this.srvName.trim();
+    const addr = this.srvAddr.trim();
+    if (!name || !/^[A-Za-z0-9.-]+(:\d{1,5})?$/.test(addr)) return;
+    this.srvSaving = true;
+    try {
+      if (this.srvEditing === 'new') {
+        await call('add_server', { version: builds.selectedId, name, address: addr });
+        toasts.show(t('servers2.added'));
+      } else {
+        await call('edit_server', { version: builds.selectedId, oldAddress: this.srvEditing.address, name, newAddress: addr });
+        toasts.show(t('servers2.saved'));
+      }
+      this.srvEditing = null;
+      this.blurInput();
+      await this.loadServers();
+    } catch (e) {
+      toasts.show(t('servers2.save_failed'), formatError(e, 'general').description);
+    } finally {
+      this.srvSaving = false;
+      this.dirtyR = true;
+    }
+  }
+
+  private async removeServer() {
+    if (!this.srvEditing || this.srvEditing === 'new') return;
+    if (!this.srvRemoveArmed) {
+      this.srvRemoveArmed = true;
+      this.dirtyR = true;
+      return;
+    }
+    this.srvRemoveArmed = false;
+    try {
+      await call('remove_server', { version: builds.selectedId, address: this.srvEditing.address });
+      toasts.show(t('servers2.removed'));
+      this.srvEditing = null;
+      await this.loadServers();
+    } catch (e) {
+      toasts.show(t('servers2.save_failed'), formatError(e, 'general').description);
+    }
+  }
+
+  private async loadSettings() {
+    try {
+      const s = await call<LauncherSettings>('get_launcher_settings');
+      this.optSettings = s;
+      if (typeof s.ram_mb === 'number') this.optMemGb = Math.max(2, Math.round(s.ram_mb / 1024));
+      this.buildJavaMode = s.java_mode === 'custom' ? 'custom' : 'auto';
+      this.buildJavaPath = typeof s.custom_java_path === 'string' ? s.custom_java_path : '';
+    } catch {
+      this.optSettings = {};
+    }
+    this.markDirty();
+  }
+
+  private async loadOptExtras() {
+    const [cache, dir, upd] = await Promise.all([
+      call<{ total_bytes: number; formatted_size: string }>('get_storage_cache_info').catch(() => null),
+      call<string>('get_data_dir').catch(() => ''),
+      call<{ app_version: string }>('startup_get_info').catch(() => null),
+    ]);
+    if (cache) {
+      this.optCacheBytes = Number(cache.total_bytes) || 0;
+      this.optCacheText = cache.formatted_size;
+    }
+    this.optDataDir = dir;
+    if (upd?.app_version) this.optVersion = upd.app_version;
+    this.dirtyR = true;
+  }
+
+  private async loadOptMem() {
+    try {
+      const info = await call<{ total_memory_mb: number; free_memory_mb: number }>('get_system_info');
+      if (info.total_memory_mb > 0 && info.free_memory_mb >= 0) {
+        this.optUsedMb = info.total_memory_mb - info.free_memory_mb;
+      }
+    } catch {
+      this.optUsedMb = null;
+    }
+    this.dirtyR = true;
+  }
+
+  private async saveSetting(patch: LauncherSettings) {
+    try {
+      this.optSettings = await builds.saveSettings(patch);
+      applyLook(this.optSettings);
+    } catch (e) {
+      toasts.show(t('build.save_failed'), formatError(e, 'settings').description);
+    }
+    this.markDirty();
+  }
+
+  private async saveBuildJava() {
+    await this.saveSetting({
+      java_mode: this.buildJavaMode,
+      custom_java_path: this.buildJavaMode === 'custom' && this.buildJavaPath.trim() ? this.buildJavaPath.trim() : null,
+    });
+  }
+
+  private async addFriend() {
+    const code = this.frAddCode.trim().replace(/^#/, '');
+    if (!code || this.frBusy) return;
+    this.frBusy = true;
+    try {
+      await call('social_send_friend_request', { targetFriendCode: code });
+      this.frAddCode = '';
+      toasts.show(t('friends2.add_sent'), t('friends2.add_sent_d'));
+      void friendsLive.pollNow();
+    } catch (e) {
+      const f = formatError(e, 'friends');
+      toasts.show(f.title, f.description);
+    } finally {
+      this.frBusy = false;
+      this.dirtyR = true;
+    }
+  }
+
+  private async loadAchievements() {
+    try {
+      const r = await call<{
+        achievements: Array<{ id: string; title: string; description: string; target: number }>;
+        progress: Array<{ id: string; current: number; unlocked: boolean; unlocked_at?: string | null }>;
+      }>('social_list_achievements', {});
+      const prog = new Map((r?.progress ?? []).map((p) => [p.id, p]));
+      this.achievements = (r?.achievements ?? []).map((d) => {
+        const p = prog.get(d.id);
+        return { ...d, current: p?.current ?? 0, unlocked: p?.unlocked ?? false, unlockedAt: p?.unlocked_at ?? null };
+      });
+    } catch {
+      this.achievements = [];
+    }
+    if (this.activeChapter === 'wardrobe') this.dirtyR = true;
+  }
+
+  private nickTimer: ReturnType<typeof setTimeout> | null = null;
+  private queueNickSave() {
+    if (this.nickTimer) clearTimeout(this.nickTimer);
+    if (!NICK_RE.test(this.wdNick) || this.wdNick === wardrobe.state.nickname) return;
+    this.nickTimer = setTimeout(async () => {
+      try {
+        await wardrobe.apply({ nickname: this.wdNick });
+        await builds.saveSettings({ player_name: this.wdNick });
+      } catch (e) {
+        toasts.show(t('wardrobe2.apply_failed'), formatError(e, 'settings').description);
+      }
+    }, 600);
+  }
+
+  private startWdAutoTurn() {
+    if (this.wdAutoRaf) cancelAnimationFrame(this.wdAutoRaf);
+    let last = performance.now();
+    const step = (now: number) => {
+      if (!this.wdAuto || this.disposed) return;
+      this.wdTurn += (now - last) * 0.032;
+      worldCharacter.turnDeg = this.wdTurn;
+      last = now;
+      this.wdAutoRaf = requestAnimationFrame(step);
+    };
+    this.wdAutoRaf = requestAnimationFrame(step);
+  }
+
+  // ---- Chapter flip orchestrated purely inside Book3D curved WebGL meshes ----
+  setChapter(next: BookChapter | null, versionId: string) {
+    if (next === null) {
+      this.blurInput();
+      this.book.setChapter(null);
+      return;
+    }
+    this.ensureChapterData(next, versionId);
+    if (next === 'friends' && friendsIntent.tab !== this.friendsTab) {
+      this.friendsTab = friendsIntent.tab;
+      friendsIntent.tab = 'friends';
+    }
+    const prev = this.activeChapter;
+    const wasClosed = this.book.getOpenAmount() < 0.25;
+    if (next !== prev && !wasClosed) {
+      const dir: 1 | -1 = CHAPTER_ORDER.indexOf(next) >= CHAPTER_ORDER.indexOf(prev) ? 1 : -1;
+      this.blurInput();
+      this.activeChapter = next;
+      this.scrollY = { left: 0, right: 0 };
+      if (dir === 1) {
+        // Forward: outgoing RIGHT lifts on flipFront, incoming LEFT appears on flipBack!
+        this.renderSideToCanvas('right', prev, this.book.flipFrontCanvas, false);
+        this.renderSideToCanvas('left', next, this.book.flipBackCanvas, false);
+        this.renderSideToCanvas('left', prev, this.book.leftCanvas, true);
+        this.renderSideToCanvas('right', next, this.book.rightCanvas, true);
+      } else {
+        // Backward: outgoing LEFT lifts on flipBack, incoming RIGHT appears on flipFront!
+        this.renderSideToCanvas('left', prev, this.book.flipBackCanvas, false);
+        this.renderSideToCanvas('right', next, this.book.flipFrontCanvas, false);
+        this.renderSideToCanvas('right', prev, this.book.rightCanvas, true);
+        this.renderSideToCanvas('left', next, this.book.leftCanvas, true);
+      }
+      this.book.markDirty('all');
+      this.book.startDiegeticFlip(dir, next);
+      this.dirtyL = false;
+      this.dirtyR = false;
+    } else {
+      this.activeChapter = next;
+      this.book.setChapter(next);
+      this.dirtyL = true;
+      this.dirtyR = true;
+      this.redrawRestingNow();
+    }
+  }
+
+  private redrawRestingNow() {
+    this.renderSideToCanvas('left', this.activeChapter, this.book.leftCanvas, true);
+    this.renderSideToCanvas('right', this.activeChapter, this.book.rightCanvas, true);
+    this.book.markDirty('left');
+    this.book.markDirty('right');
+    this.dirtyL = false;
+    this.dirtyR = false;
+  }
+
+  update(dt: number, versionId: string) {
+    if (!this.book.group.visible) return;
+    if (i18n.locale !== this.lastLang) {
+      this.lastLang = i18n.locale;
+      this.markDirty();
+    }
+    if (this.focusedInput) {
+      this.blinkTimer += dt;
+      if (this.blinkTimer >= 0.53) {
+        this.blinkTimer = 0;
+        this.cursorBlink = !this.cursorBlink;
+        this.markDirty();
+      }
+    }
+    if (this.subTabReveal < 1) {
+      this.subTabReveal = Math.min(1, this.subTabReveal + dt / 0.18);
+      this.dirtyR = true;
+    }
+    // Track reactive store updates cleanly with zero polling overhead
+    const sig = [
+      this.activeChapter,
+      versionId,
+      builds.selectedId,
+      builds.list.length,
+      builds.ramMb ?? 0,
+      build.mods?.length ?? -1,
+      build.worlds?.length ?? -1,
+      build.packs?.length ?? -1,
+      build.shaders?.length ?? -1,
+      build.shots?.length ?? -1,
+      build.backups?.length ?? -1,
+      launch.phase,
+      Math.round(launch.percent ?? -1),
+      accounts.list.length,
+      accounts.activeId ?? '',
+      wardrobe.state.skin_name,
+      wardrobe.state.model,
+      wardrobe.state.cape_id,
+      wardrobe.saved.length,
+      bookPrefs.enchantMode ? 1 : 0,
+      bookPrefs.sounds ? 1 : 0,
+      theme.motionReduced ? 1 : 0,
+      rooms.lan.length,
+      rooms.open?.length ?? -1,
+      rooms.openError ?? '',
+      rooms.error,
+      rooms.active?.code ?? '',
+      worldCharacter.turnDeg.toFixed(0),
+    ].join('|');
+    if (sig !== this.lastSignature) {
+      this.lastSignature = sig;
+      if (!this.wdNickTouched && this.activeChapter === 'wardrobe') {
+        this.wdNick = wardrobe.state.nickname || builds.playerName;
+      }
+      if (!this.book.getIsFlipping()) {
+        this.markDirty();
+      }
+    }
+    if (this.book.getIsFlipping()) return;
+    if (this.dirtyL) {
+      this.renderSideToCanvas('left', this.activeChapter, this.book.leftCanvas, true);
+      this.book.markDirty('left');
+      this.dirtyL = false;
+    }
+    if (this.dirtyR) {
+      this.renderSideToCanvas('right', this.activeChapter, this.book.rightCanvas, true);
+      this.book.markDirty('right');
+      this.dirtyR = false;
+    }
+  }
+
+  private renderSideToCanvas(side: Side, ch: BookChapter, cv: HTMLCanvasElement, recordHits: boolean) {
+    const c = cv.getContext('2d')!;
+    c.drawImage(this.getBase(side, ch), 0, 0);
+    if (recordHits) this.hits[side] = [];
+    const hitArr = recordHits ? this.hits[side] : [];
+
+    const padL = side === 'left' ? 92 : 108;
+    const padR = side === 'left' ? 108 : 92;
+    const colW = W - padL - padR; // 824px
+    const topY = 104;
+    const botY = 1148;
+    const viewH = botY - topY; // 1044px
+
+    c.save();
+    if (side === 'right' && recordHits && this.subTabReveal < 1) {
+      c.globalAlpha = 0.35 + this.subTabReveal * 0.65;
+    }
+    c.beginPath();
+    c.rect(padL - 8, topY - 12, colW + 16, viewH + 20);
+    c.clip();
+
+    const sy = side === 'left' ? this.scrollY.left : this.scrollY.right;
+    const startY = topY - sy;
+    let endY = startY;
+
+    if (ch === 'builds') {
+      endY = side === 'left' ? this.drawBuildsLeft(c, padL, startY, colW, hitArr, sy) : this.drawBuildsRight(c, padL, startY, colW, hitArr, sy);
+    } else if (ch === 'servers') {
+      endY = side === 'left' ? this.drawServersLeft(c, padL, startY, colW, hitArr, sy) : this.drawServersRight(c, padL, startY, colW, hitArr, sy);
+    } else if (ch === 'friends') {
+      endY = side === 'left' ? this.drawFriendsLeft(c, padL, startY, colW, hitArr, sy) : this.drawFriendsRight(c, padL, startY, colW, hitArr, sy);
+    } else if (ch === 'wardrobe') {
+      endY = side === 'left' ? this.drawWardrobeLeft(c, padL, startY, colW, hitArr, sy) : this.drawWardrobeRight(c, padL, startY, colW, hitArr, sy);
+    } else {
+      endY = side === 'left' ? this.drawOptionsLeft(c, padL, startY, colW, hitArr, sy) : this.drawOptionsRight(c, padL, startY, colW, hitArr, sy);
+    }
+    c.restore();
+
+    const totalH = Math.max(0, endY - startY);
+    if (recordHits) {
+      this.maxScroll[side] = Math.max(0, totalH - viewH);
+      if (this.scrollY[side] > this.maxScroll[side]) this.scrollY[side] = this.maxScroll[side];
+    }
+    // Delicate ink scroll thumb painted straight onto parchment when content overflows
+    if (totalH > viewH + 4) {
+      const trackX = side === 'left' ? padL - 22 : padL + colW + 14;
+      const thumbH = Math.max(60, (viewH / totalH) * viewH);
+      const frac = this.scrollY[side] / Math.max(1, totalH - viewH);
+      const thumbY = topY + frac * (viewH - thumbH);
+      c.fillStyle = 'rgba(92, 58, 26, 0.14)';
+      rr(c, trackX, topY, 6, viewH, 3);
+      c.fill();
+      c.fillStyle = 'rgba(92, 58, 26, 0.44)';
+      rr(c, trackX, thumbY, 6, thumbH, 3);
+      c.fill();
+    }
+  }
+
+  // ---- Reusable Manuscript Ink Drawing Primitives ----
+  private drawEyebrow(c: CanvasRenderingContext2D, text: string, x: number, y: number): number {
+    c.fillStyle = '#6a3e1a';
+    c.font = `italic 700 25px ${FONT}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'top';
+    c.fillText(text.toUpperCase(), x, y);
+    return y + 40;
+  }
+
+  private drawTitle(c: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number): number {
+    c.fillStyle = INK;
+    c.font = `700 72px ${FONT}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'top';
+    c.fillText(clipText(c, text, maxW), x, y);
+    return y + 84;
+  }
+
+  private drawSub(c: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number): number {
+    c.fillStyle = INK_2;
+    c.font = `italic 29px ${FONT}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'top';
+    const lines = wrapLines(c, text, maxW, 3);
+    lines.forEach((ln, i) => c.fillText(ln, x, y + i * 40));
+    return y + lines.length * 40;
+  }
+
+  private drawSecTitle(c: CanvasRenderingContext2D, text: string, x: number, y: number, w: number): number {
+    c.fillStyle = CRIMSON;
+    c.font = `700 24px ${FONT}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'top';
+    c.fillText('✦', x, y + 3);
+    c.fillStyle = '#6b4320';
+    c.font = `italic 700 30px ${FONT}`;
+    c.fillText(text.toUpperCase(), x + 32, y);
+    c.fillStyle = RULE;
+    c.fillRect(x, y + 46, w, 2);
+    return y + 66;
+  }
+
+  private drawRule(c: CanvasRenderingContext2D, x: number, y: number, w: number): number {
+    const g = c.createLinearGradient(x, 0, x + w, 0);
+    g.addColorStop(0, 'rgba(78, 48, 22, 0.04)');
+    g.addColorStop(0.22, 'rgba(78, 48, 22, 0.36)');
+    g.addColorStop(0.78, 'rgba(78, 48, 22, 0.36)');
+    g.addColorStop(1, 'rgba(78, 48, 22, 0.04)');
+    c.fillStyle = g;
+    c.fillRect(x, y, w, 2.5);
+    return y + 20;
+  }
+
+  private drawWaxBtn(
+    c: CanvasRenderingContext2D,
+    id: string,
+    label: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    hits: HitBox[],
+    onClick: () => void,
+    disabled = false,
+    playTri = false
+  ) {
+    const hov = this.hoverId === id && !disabled;
+    c.save();
+    if (disabled) c.globalAlpha = 0.45;
+    // Soft pressed drop shadow into paper tooth
+    c.fillStyle = 'rgba(42, 14, 8, 0.22)';
+    rr(c, x + 2, y + 5, w, h, 4);
+    c.fill();
+    const g = c.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, hov ? '#a83428' : '#94291f');
+    g.addColorStop(1, hov ? '#822017' : '#6f1811');
+    c.fillStyle = g;
+    rr(c, x, y, w, h, 4);
+    c.fill();
+    c.strokeStyle = '#4e120d';
+    c.lineWidth = 2.5;
+    c.stroke();
+    // Gilded bookplate inner fillet
+    c.strokeStyle = 'rgba(235, 203, 146, 0.42)';
+    c.lineWidth = 2.2;
+    rr(c, x + 6, y + 6, w - 12, h - 12, 2);
+    c.stroke();
+    c.fillStyle = '#faf0da';
+    const txt = label.toUpperCase();
+    const maxTxtW = w - 34;
+    let fs = 28;
+    c.font = `700 ${fs}px ${FONT}`;
+    while (fs > 18 && c.measureText(playTri ? `▸  ${txt}` : txt).width > maxTxtW) {
+      fs -= 2;
+      c.font = `700 ${fs}px ${FONT}`;
+    }
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(playTri ? `▸  ${txt}` : txt, x + w / 2, y + h / 2 + 1);
+    c.restore();
+    if (!disabled) hits.push({ id, x, y, w, h, cursor: 'pointer', onClick });
+  }
+
+  private drawStampBtn(
+    c: CanvasRenderingContext2D,
+    id: string,
+    label: string,
+    x: number,
+    y: number,
+    h: number,
+    hits: HitBox[],
+    onClick: () => void,
+    opts?: { danger?: boolean; active?: boolean; minW?: number; disabled?: boolean }
+  ): number {
+    c.font = `700 26px ${FONT}`;
+    const w = Math.max(opts?.minW ?? 0, Math.ceil(c.measureText(label).width) + 40);
+    const hov = this.hoverId === id && !opts?.disabled;
+    const isAct = !!opts?.active;
+    c.save();
+    if (opts?.disabled) c.globalAlpha = 0.45;
+    c.fillStyle = isAct
+      ? 'rgba(124, 31, 24, 0.12)'
+      : hov
+        ? 'rgba(124, 31, 24, 0.09)'
+        : opts?.danger
+          ? 'rgba(142, 33, 25, 0.06)'
+          : 'rgba(110, 72, 32, 0.08)';
+    rr(c, x, y, w, h, 3);
+    c.fill();
+    c.strokeStyle = isAct || hov
+      ? CRIMSON
+      : opts?.danger
+        ? 'rgba(142, 33, 25, 0.56)'
+        : 'rgba(78, 48, 22, 0.44)';
+    c.lineWidth = isAct ? 2.5 : 2;
+    c.stroke();
+    c.fillStyle = isAct || hov || opts?.danger ? CRIMSON : '#2b180a';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(label, x + w / 2, y + h / 2 + 1);
+    c.restore();
+    if (!opts?.disabled) hits.push({ id, x, y, w, h, cursor: 'pointer', onClick });
+    return w;
+  }
+
+  private drawTocItem(
+    c: CanvasRenderingContext2D,
+    id: string,
+    num: string,
+    label: string,
+    active: boolean,
+    x: number,
+    y: number,
+    w: number,
+    hits: HitBox[],
+    onClick: () => void
+  ): number {
+    const h = 62;
+    const hov = this.hoverId === id;
+    c.font = `italic 700 26px ${FONT}`;
+    c.fillStyle = active ? CRIMSON : '#845e36';
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillText(`${num}.`, x + (hov && !active ? 4 : 0), y + h / 2);
+
+    c.font = `${active ? '700' : '400'} 33px ${FONT}`;
+    c.fillStyle = active ? CRIMSON : hov ? INK : '#4f341b';
+    const tx = x + 64 + (hov && !active ? 5 : 0);
+    c.fillText(label, tx, y + h / 2);
+    const tw = c.measureText(label).width;
+
+    // Dotted leader rule
+    const dotX0 = tx + tw + 18;
+    const dotX1 = x + w - 42;
+    if (dotX1 > dotX0 + 16) {
+      c.save();
+      c.strokeStyle = active ? 'rgba(124, 31, 24, 0.36)' : RULE_DOT;
+      c.lineWidth = 2;
+      c.setLineDash([3, 7]);
+      c.beginPath();
+      c.moveTo(dotX0, y + h / 2 + 7);
+      c.lineTo(dotX1, y + h / 2 + 7);
+      c.stroke();
+      c.restore();
+    }
+    if (active || hov) {
+      c.fillStyle = active ? CRIMSON : 'rgba(124, 31, 24, 0.52)';
+      c.font = `700 26px ${FONT}`;
+      c.textAlign = 'right';
+      c.fillText('✦', x + w - 4, y + h / 2 + 1);
+    }
+    hits.push({ id, x, y, w, h, cursor: 'pointer', onClick });
+    return y + h + 6;
+  }
+
+  private drawInput(
+    c: CanvasRenderingContext2D,
+    id: InputId,
+    value: string,
+    placeholder: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    hits: HitBox[],
+    opts?: { search?: boolean }
+  ): number {
+    const focused = this.focusedInput === id;
+    c.save();
+    c.fillStyle = focused ? 'rgba(104, 68, 30, 0.095)' : 'rgba(104, 68, 30, 0.052)';
+    rr(c, x, y, w, h, 3);
+    c.fill();
+    c.strokeStyle = focused ? 'rgba(127, 36, 28, 0.45)' : 'rgba(78, 48, 22, 0.24)';
+    c.lineWidth = 1.6;
+    c.stroke();
+    c.fillStyle = focused ? CRIMSON : 'rgba(78, 48, 22, 0.52)';
+    c.fillRect(x, y + h - 3, w, focused ? 3.5 : 2.5);
+
+    const textX = x + (opts?.search ? 52 : 18);
+    if (opts?.search) {
+      c.strokeStyle = '#6b4524';
+      c.lineWidth = 2.6;
+      c.beginPath();
+      c.arc(x + 25, y + h / 2 - 2, 9, 0, Math.PI * 2);
+      c.stroke();
+      c.beginPath();
+      c.moveTo(x + 32, y + h / 2 + 5);
+      c.lineTo(x + 39, y + h / 2 + 12);
+      c.stroke();
+    }
+    c.font = `italic 28px ${FONT}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    const maxTW = w - (textX - x) - 20;
+    const shown = value ? clipText(c, value, maxTW) : placeholder;
+    c.fillStyle = value ? INK : 'rgba(94, 62, 34, 0.56)';
+    c.fillText(shown, textX, y + h / 2 + 1);
+    if (focused && this.cursorBlink) {
+      const cx = value ? textX + c.measureText(shown).width + 3 : textX + 2;
+      c.fillStyle = CRIMSON;
+      c.fillRect(cx, y + 14, 3, h - 28);
+    }
+    c.restore();
+    hits.push({
+      id: `in:${id}`,
+      x,
+      y,
+      w,
+      h,
+      cursor: 'text',
+      onClick: () => this.focusInput(id),
+    });
+    return y + h;
+  }
+
+  private drawCheckbox(
+    c: CanvasRenderingContext2D,
+    id: string,
+    checked: boolean,
+    x: number,
+    y: number,
+    size: number,
+    hits: HitBox[],
+    onClick: () => void,
+    disabled = false
+  ) {
+    c.save();
+    if (disabled) c.globalAlpha = 0.4;
+    if (checked) {
+      c.fillStyle = 'rgba(44, 104, 33, 0.16)';
+      rr(c, x, y, size, size, 3);
+      c.fill();
+    }
+    c.strokeStyle = checked ? GREEN : '#59381d';
+    c.lineWidth = 3;
+    rr(c, x, y, size, size, 3);
+    c.stroke();
+    if (checked) {
+      c.fillStyle = GREEN;
+      c.font = `900 ${Math.round(size * 0.72)}px ${FONT}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('✓', x + size / 2 + 1, y + size / 2 + 2);
+    }
+    c.restore();
+    if (!disabled) hits.push({ id, x: x - 8, y: y - 8, w: size + 16, h: size + 16, cursor: 'pointer', onClick });
+  }
+
+  private drawSlider(
+    c: CanvasRenderingContext2D,
+    id: string,
+    x: number,
+    y: number,
+    w: number,
+    min: number,
+    max: number,
+    value: number,
+    hits: HitBox[],
+    onChange: (val: number) => void
+  ): number {
+    const h = 48;
+    const cy = y + h / 2;
+    const frac = max <= min ? 0 : Math.max(0, Math.min(1, (value - min) / (max - min)));
+    const kx = x + 16 + frac * (w - 32);
+    c.fillStyle = 'rgba(78, 48, 22, 0.20)';
+    rr(c, x + 10, cy - 4, w - 20, 8, 4);
+    c.fill();
+    c.fillStyle = CRIMSON;
+    rr(c, x + 10, cy - 4, Math.max(8, kx - x - 10), 8, 4);
+    c.fill();
+    // Wax-seal knob
+    c.fillStyle = '#faf0da';
+    c.beginPath();
+    c.arc(kx, cy, 18, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = CRIMSON;
+    c.lineWidth = 4;
+    c.stroke();
+    hits.push({
+      id,
+      x,
+      y,
+      w,
+      h,
+      cursor: 'ew-resize',
+      onDrag: (px) => {
+        const f = Math.max(0, Math.min(1, (px - (x + 16)) / Math.max(1, w - 32)));
+        onChange(Math.round(min + f * (max - min)));
+      },
+    });
+    return y + h;
+  }
+
+  private drawEmpty(c: CanvasRenderingContext2D, title: string, hint: string, x: number, y: number, w: number): number {
+    c.save();
+    c.textAlign = 'center';
+    c.textBaseline = 'top';
+    c.fillStyle = 'rgba(124, 31, 24, 0.65)';
+    c.font = `700 22px ${FONT}`;
+    c.fillText('— ✦ —', x + w / 2, y + 40);
+    c.fillStyle = INK;
+    c.font = `700 32px ${FONT}`;
+    c.fillText(title, x + w / 2, y + 82);
+    c.fillStyle = INK_2;
+    c.font = `italic 28px ${FONT}`;
+    const lines = wrapLines(c, hint, w - 60, 4);
+    lines.forEach((ln, i) => c.fillText(ln, x + w / 2, y + 132 + i * 38));
+    c.restore();
+    return y + 160 + lines.length * 38;
+  }
+
+  private getDecodedImage(src: string, side: Side): HTMLImageElement | null {
+    const existing = this.imgCache.get(src);
+    if (existing) return existing.complete && existing.naturalWidth > 0 ? existing : null;
+    const img = new Image();
+    img.onload = () => {
+      this.markSideDirty(side);
+    };
+    img.src = src;
+    this.imgCache.set(src, img);
+    return null;
+  }
+
+  private getSkinThumb(key: string, b64: string | null, slim: boolean, side: Side): HTMLCanvasElement | null {
+    const cached = this.thumbCache.get(key);
+    if (cached) return cached;
+    const cv = document.createElement('canvas');
+    cv.width = 16;
+    cv.height = 32;
+    this.thumbCache.set(key, cv);
+    const paint = async () => {
+      const img = b64 ? await loadImage(`data:image/png;base64,${b64}`).catch(() => null) : null;
+      const src = img ? toSkinCanvas(img) : createDefaultSkinCanvas(slim ? 'slim' : 'default');
+      drawThumb(cv, src, slim);
+      this.markSideDirty(side);
+    };
+    void paint();
+    return cv;
+  }
+
+  // ---- CHAPTER I: BUILDS ----
+  private drawBuildsLeft(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
+    const ver = this.currentVer || builds.selectedId || '1.21.1';
+    const b = builds.list.find((it) => it.id === ver);
+    const selected = builds.selectedId === ver;
+    y = this.drawEyebrow(c, 'Глава I', x, y);
+    y = this.drawTitle(c, t('shell.build_name', { ver }), x, y, w);
+    const parts: string[] = [];
+    if (b) parts.push(b.java !== null ? t('build.head_meta', { java: b.java }) : t('home.fabric'));
+    if (build.mods) parts.push(`${build.mods.length} ${tn('build.fact_mods', build.mods.length)}`);
+    if (build.worlds) parts.push(`${build.worlds.length} ${tn('build.fact_worlds', build.worlds.length)}`);
+    if (builds.ramMb) parts.push(t('shell.gb', { n: Math.round(builds.ramMb / 1024) }));
+    y = this.drawSub(c, parts.join(' · ') || 'Fabric', x, y, w);
+    y += 22;
+
+    this.drawWaxBtn(
+      c,
+      'b:play',
+      launch.phase === 'idle' ? t('shell.play') : launch.phase === 'launching' ? t('shell.cancel') : t('shell.stop'),
+      x,
+      y,
+      268,
+      78,
+      hits,
+      async () => {
+        if (launch.phase === 'launching') void launch.cancel();
+        else if (launch.phase === 'running') void launch.stop();
+        else {
+          if (!selected) await builds.select(ver).catch(() => {});
+          void launch.start();
+        }
+      },
+      false,
+      launch.phase === 'idle'
+    );
+    if (!selected) {
+      this.drawStampBtn(c, 'b:sel', t('build.select_for_launch'), x + 288, y + 10, 58, hits, async () => {
+        try {
+          await builds.select(ver);
+          toasts.show(t('shell.build_selected', { ver }));
+          this.dirtyL = true;
+        } catch (e) {
+          toasts.show(t('shell.select_failed'), formatError(e, 'settings').description);
+        }
+      });
+    }
+    y += 108;
+    y = this.drawRule(c, x, y, w);
+
+    BUILD_TABS.forEach((id, i) => {
+      y = this.drawTocItem(c, `bt:${id}`, ROMAN[i], t(TAB_LABELS[id]), this.buildTab === id, x, y, w, hits, () => {
+        if (this.buildTab === id) return;
+        const dir: 1 | -1 = BUILD_TABS.indexOf(id) >= BUILD_TABS.indexOf(this.buildTab) ? 1 : -1;
+        this.buildTab = id;
+        this.scrollY.right = 0;
+        this.subTabReveal = 0;
+        playPageFlip(dir);
+        void build.loadTab(id).then(() => { this.dirtyR = true; });
+        this.markDirty();
+      });
+    });
+
+    if (builds.list.length > 1) {
+      y += 22;
+      let bx = x;
+      for (const item of builds.list) {
+        const bw = this.drawStampBtn(
+          c,
+          `bver:${item.id}`,
+          item.id,
+          bx,
+          y,
+          50,
+          hits,
+          () => {
+            if (item.id === ver) return;
+            this.currentVer = item.id;
+            build.open(item.id);
+            router.go(buildRoute(item.id));
+            void build.loadBasics().then(() => this.markDirty());
+            void build.loadTab(this.buildTab).then(() => { this.dirtyR = true; });
+          },
+          { active: item.id === ver }
+        );
+        bx += bw + 14;
+      }
+      y += 60;
+    }
+    return y;
+  }
+
+  private drawBuildsRight(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
+    y = this.drawSecTitle(c, t(TAB_LABELS[this.buildTab]), x, y, w);
+    if (this.buildTab === 'mods') {
+      y = this.drawInput(c, 'mods_q', this.modsQ, t('build.mods_search'), x, y, w, 66, hits, { search: true }) + 18;
+      let tx = x;
+      tx += this.drawStampBtn(c, 'mf:all', t('build.filter_all'), tx, y, 52, hits, () => { this.modsFilter = 'all'; this.dirtyR = true; }, { active: this.modsFilter === 'all' }) + 12;
+      tx += this.drawStampBtn(c, 'mf:on', t('build.filter_on'), tx, y, 52, hits, () => { this.modsFilter = 'on'; this.dirtyR = true; }, { active: this.modsFilter === 'on' }) + 16;
+      this.drawStampBtn(c, 'mf:add', t('build.add_mod'), tx, y, 52, hits, async () => {
+        try {
+          const jars = (await pickFiles({ title: t('build.add_mod'), filterName: t('build.filter_mods'), extensions: ['jar'] })).filter((p) => /\.jar$/i.test(p));
+          if (jars.length) toasts.show(tn('build.mods_added', await build.addMods(jars)));
+          this.dirtyR = true;
+        } catch (e) {
+          toasts.show(t('build.pick_failed'), formatError(e, 'mods').description);
+        }
+      });
+      y += 74;
+
+      const needle = this.modsQ.trim().toLowerCase();
+      const list = (build.mods ?? []).filter(
+        (m) => (this.modsFilter === 'all' || m.enabled) && (!needle || `${m.name} ${m.description} ${m.file_name}`.toLowerCase().includes(needle))
+      );
+      if (build.mods === null) return this.drawEmpty(c, t('build.loading'), '', x, y, w);
+      if (!list.length) return this.drawEmpty(c, build.mods.length ? t('build.mods_none_found') : t('build.mods_empty'), build.mods.length ? t('build.mods_none_found_hint') : t('build.mods_drop_hint'), x, y, w);
+
+      for (const m of list) {
+        const rowH = 104;
+        if (m.icon) {
+          const img = this.getDecodedImage(m.icon, 'right');
+          if (img) c.drawImage(img, x, y + 18, 64, 64);
+        } else {
+          c.strokeStyle = RULE;
+          c.lineWidth = 2;
+          rr(c, x, y + 18, 64, 64, 6);
+          c.stroke();
+          c.fillStyle = INK_3;
+          c.font = `700 28px ${FONT}`;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText((m.name || 'M')[0].toUpperCase(), x + 32, y + 51);
+        }
+        const tagW = m.is_pack_mod ? 156 : 0;
+        const textW = w - 82 - tagW - 64;
+        c.textAlign = 'left';
+        c.textBaseline = 'top';
+        c.fillStyle = INK;
+        c.font = `700 29px ${FONT}`;
+        c.fillText(clipText(c, m.name, textW), x + 82, y + 16);
+        c.fillStyle = INK_2;
+        c.font = `italic 24px ${FONT}`;
+        c.fillText(clipText(c, [m.version, m.description].filter(Boolean).join(', '), textW), x + 82, y + 56);
+        if (m.is_pack_mod) {
+          c.strokeStyle = 'rgba(78, 48, 22, 0.34)';
+          c.lineWidth = 1.5;
+          rr(c, x + w - 210, y + 32, 144, 38, 3);
+          c.stroke();
+          c.fillStyle = INK_2;
+          c.font = `italic 21px ${FONT}`;
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(clipText(c, t('build.from_pack'), 132), x + w - 138, y + 52);
+        }
+        this.drawCheckbox(c, `mt:${m.file_name}`, m.enabled, x + w - 46, y + 28, 44, hits, () => { void this.toggleMod(m); }, this.modsBusy.has(m.file_name));
+        c.strokeStyle = RULE_DOT;
+        c.save();
+        c.setLineDash([3, 6]);
+        c.beginPath();
+        c.moveTo(x, y + rowH);
+        c.lineTo(x + w, y + rowH);
+        c.stroke();
+        c.restore();
+        y += rowH;
+      }
+      return y + 24;
+    }
+
+    if (this.buildTab === 'worlds') {
+      const list = build.worlds ?? [];
+      if (build.worlds === null) return this.drawEmpty(c, t('build.loading'), '', x, y, w);
+      if (!list.length) return this.drawEmpty(c, t('build.worlds_empty'), t('build.worlds_empty_hint'), x, y, w);
+      for (const wd of list) {
+        c.textAlign = 'left';
+        c.textBaseline = 'top';
+        c.fillStyle = INK;
+        c.font = `700 30px ${FONT}`;
+        c.fillText(clipText(c, wd.display_name, w - 160), x, y + 18);
+        c.fillStyle = INK_2;
+        c.font = `italic 24px ${FONT}`;
+        c.fillText(`${wd.game_mode} · ${formatBytes(wd.size_bytes)}`, x, y + 58);
+        y += 104;
+      }
+      return y;
+    }
+
+    if (this.buildTab === 'packs' || this.buildTab === 'shaders') {
+      const isP = this.buildTab === 'packs';
+      const list = isP ? build.packs : build.shaders;
+      const folder = () => {
+        const dir = build.instanceDir();
+        if (dir) void call('workshop_open_path', { path: `${dir}/${isP ? 'resourcepacks' : 'shaderpacks'}` }).catch(() => {});
+      };
+      let bx = x;
+      bx += this.drawStampBtn(c, 'pk:dir', t(isP ? 'build.packs_folder' : 'build.shaders_folder'), bx, y, 54, hits, folder) + 14;
+      this.drawStampBtn(c, 'pk:add', t(isP ? 'build.add_pack' : 'build.add_shader'), bx, y, 54, hits, async () => {
+        try {
+          const files = await pickFiles({ title: t(isP ? 'build.add_pack' : 'build.add_shader'), filterName: 'ZIP', extensions: ['zip'] });
+          for (const f of files) {
+            await call('workshop_add_pack_file', { version: build.version, kind: isP ? 'resource_pack' : 'shader_pack', filePath: f });
+          }
+          if (isP) await build.loadPacks();
+          else await build.loadShaders();
+          this.dirtyR = true;
+        } catch (e) {
+          toasts.show(t('build.pick_failed'), formatError(e, 'workshop').description);
+        }
+      });
+      y += 76;
+      if (list === null) return this.drawEmpty(c, t('build.loading'), '', x, y, w);
+      if (!list.length) return this.drawEmpty(c, t(isP ? 'build.packs_empty' : 'build.shaders_off'), t(isP ? 'build.packs_drop_hint' : 'build.shaders_drop_hint'), x, y, w);
+      for (const pk of list) {
+        c.textAlign = 'left';
+        c.textBaseline = 'top';
+        c.fillStyle = INK;
+        c.font = `700 28px ${FONT}`;
+        c.fillText(clipText(c, pk.name, w - 80), x, y + 14);
+        c.fillStyle = INK_2;
+        c.font = `italic 23px ${FONT}`;
+        c.fillText(clipText(c, pk.description || formatBytes(pk.size_bytes), w - 80), x, y + 52);
+        this.drawCheckbox(c, `pk:${pk.file_name}`, !!(pk.is_enabled ?? pk.is_active), x + w - 46, y + 22, 42, hits, async () => {
+          await call(isP ? 'workshop_toggle_resource_pack' : 'workshop_toggle_shader_pack', { version: build.version, fileName: pk.file_name }).catch(() => {});
+          if (isP) await build.loadPacks();
+          else await build.loadShaders();
+          this.dirtyR = true;
+        });
+        y += 96;
+      }
+      return y;
+    }
+
+    if (this.buildTab === 'shots') {
+      this.drawStampBtn(c, 'sh:dir', t('build.shots_folder'), x, y, 54, hits, () => {
+        const dir = build.instanceDir();
+        if (dir) void call('workshop_open_path', { path: `${dir}/screenshots` }).catch(() => {});
+      });
+      y += 76;
+      if (build.shots === null) return this.drawEmpty(c, t('build.loading'), '', x, y, w);
+      if (!build.shots.length) return this.drawEmpty(c, t('build.shots_empty'), t('build.shots_empty_hint'), x, y, w);
+      for (const sh of build.shots) {
+        c.fillStyle = INK;
+        c.font = `700 28px ${FONT}`;
+        c.textAlign = 'left';
+        c.fillText(clipText(c, sh.file_name, w - 160), x, y + 12);
+        c.fillStyle = INK_2;
+        c.font = `italic 23px ${FONT}`;
+        c.fillText(`${sh.created_at ? formatDate(sh.created_at) : ''} · ${formatBytes(sh.size_bytes)}`, x, y + 48);
+        y += 88;
+      }
+      return y;
+    }
+
+    if (this.buildTab === 'backups') {
+      if (build.worlds && !build.worlds.length) return this.drawEmpty(c, t('build.backups_need_world'), t('build.backups_empty_hint'), x, y, w);
+      if (build.backups === null) return this.drawEmpty(c, t('build.loading'), '', x, y, w);
+      if (!build.backups.length) return this.drawEmpty(c, t('build.backups_empty'), t('build.backups_empty_hint'), x, y, w);
+      for (const bk of build.backups) {
+        c.fillStyle = INK;
+        c.font = `700 27px ${FONT}`;
+        c.textAlign = 'left';
+        c.fillText(clipText(c, bk.file_name, w - 180), x, y + 14);
+        c.fillStyle = INK_2;
+        c.font = `italic 22px ${FONT}`;
+        c.fillText(formatBytes(bk.size_bytes), x, y + 48);
+        y += 86;
+      }
+      return y;
+    }
+
+    // Build Settings tab
+    const totalGb = this.optSettings && Number(this.optSettings.total_memory_mb) > 0 ? Math.floor(Number(this.optSettings.total_memory_mb) / 1024) : 16;
+    const maxGb = totalGb > 4 ? Math.min(16, totalGb) : 16;
+    c.textAlign = 'left';
+    c.textBaseline = 'top';
+    c.fillStyle = INK;
+    c.font = `700 31px ${FONT}`;
+    c.fillText(t('build.memory'), x, y);
+    c.fillStyle = CRIMSON;
+    c.textAlign = 'right';
+    c.fillText(t('shell.gb', { n: this.optMemGb }), x + w, y);
+    y += 42;
+    c.textAlign = 'left';
+    y = this.drawSub(c, t('build.memory_shared'), x, y, w) + 14;
+    y = this.drawSlider(c, 'bs:ram', x, y, w, 2, maxGb, this.optMemGb, hits, (v) => {
+      if (v !== this.optMemGb) {
+        this.optMemGb = v;
+        void this.saveSetting({ ram_mb: v * 1024 });
+        this.dirtyR = true;
+      }
+    }) + 32;
+
+    c.fillStyle = INK;
+    c.font = `700 31px ${FONT}`;
+    c.fillText('Java', x, y);
+    y += 46;
+    let jx = x;
+    jx += this.drawStampBtn(c, 'bs:ja', t('build.java_builtin_auto'), jx, y, 52, hits, () => { this.buildJavaMode = 'auto'; void this.saveBuildJava(); }, { active: this.buildJavaMode === 'auto' }) + 12;
+    this.drawStampBtn(c, 'bs:jc', t('build.java_custom'), jx, y, 52, hits, () => { this.buildJavaMode = 'custom'; void this.saveBuildJava(); }, { active: this.buildJavaMode === 'custom' });
+    y += 70;
+    if (this.buildJavaMode === 'custom') {
+      y = this.drawInput(c, 'java_path', this.buildJavaPath, 'C:\\...\\javaw.exe', x, y, w, 62, hits) + 18;
+    }
+    let ax = x;
+    ax += this.drawStampBtn(c, 'bs:dir', t('build.folder'), ax, y, 56, hits, () => {
+      const dir = build.instanceDir();
+      if (dir) void call('workshop_open_path', { path: dir }).catch(() => {});
+    }) + 14;
+    this.drawStampBtn(c, 'bs:ver', this.buildVerifying ? (this.buildVerifyText || t('build.verify_running')) : t('build.verify_action'), ax, y, 56, hits, async () => {
+      if (this.buildVerifying) return;
+      this.buildVerifying = true;
+      this.dirtyR = true;
+      try {
+        const r = await call<{ status_message: string }>('verify_game_files', { version: build.version });
+        toasts.show(t('build.verify_done'), r.status_message);
+      } catch (e) {
+        const f = formatError(e, 'install');
+        toasts.show(f.title, f.description);
+      } finally {
+        this.buildVerifying = false;
+        this.dirtyR = true;
+      }
+    });
+    return y + 90;
+  }
+
+  private async toggleMod(m: ModEntry) {
+    this.modsBusy.add(m.file_name);
+    this.dirtyR = true;
+    try {
+      await build.toggleMod(m);
+    } catch (e) {
+      const f = formatError(e, 'mods');
+      toasts.show(f.title, f.description);
+    } finally {
+      this.modsBusy.delete(m.file_name);
+      this.dirtyR = true;
+    }
+  }
+
+  // ---- CHAPTER II: SERVERS ----
+  private drawServersLeft(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
+    y = this.drawEyebrow(c, 'Глава II', x, y);
+    y = this.drawTitle(c, t('shell.nav_servers'), x, y, w);
+    y = this.drawSub(c, t('servers2.subtitle', { ver: builds.selectedId }), x, y, w) + 32;
+    this.drawWaxBtn(c, 'srv:add', t('servers2.add'), x, y, 360, 78, hits, () => {
+      this.srvEditing = 'new';
+      this.srvName = '';
+      this.srvAddr = '';
+      this.srvRemoveArmed = false;
+      this.dirtyR = true;
+      this.focusInput('srv_name');
+    });
+    return y + 100;
+  }
+
+  private drawServersRight(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
+    y = this.drawSecTitle(c, t('shell.nav_servers'), x, y, w);
+    if (this.srvEditing) {
+      c.fillStyle = INK;
+      c.font = `700 32px ${FONT}`;
+      c.textAlign = 'left';
+      c.fillText(this.srvEditing === 'new' ? t('servers2.add') : t('servers2.edit'), x, y);
+      y += 56;
+      c.fillStyle = INK_2;
+      c.font = `italic 25px ${FONT}`;
+      c.fillText(t('servers2.name'), x, y);
+      y = this.drawInput(c, 'srv_name', this.srvName, 'My Server', x, y + 34, w, 64, hits) + 26;
+      c.fillStyle = INK_2;
+      c.font = `italic 25px ${FONT}`;
+      c.fillText(t('servers2.address'), x, y);
+      y = this.drawInput(c, 'srv_addr', this.srvAddr, 'play.example.com', x, y + 34, w, 64, hits) + 36;
+      let bx = x;
+      this.drawWaxBtn(c, 'srv:save', t('servers2.save_btn'), bx, y, 240, 68, hits, () => void this.saveServer(), this.srvSaving);
+      bx += 258;
+      bx += this.drawStampBtn(c, 'srv:cancel', t('common.cancel'), bx, y + 6, 56, hits, () => { this.srvEditing = null; this.blurInput(); this.dirtyR = true; }) + 16;
+      if (this.srvEditing !== 'new') {
+        this.drawStampBtn(c, 'srv:del', this.srvRemoveArmed ? t('build.press_again') : t('servers2.remove'), bx, y + 6, 56, hits, () => void this.removeServer(), { danger: true });
+      }
+      return y + 100;
+    }
+
+    if (this.servers === null) return this.drawEmpty(c, t('build.loading'), '', x, y, w);
+    if (!this.servers.length) return this.drawEmpty(c, t('servers2.empty'), t('servers2.empty_hint'), x, y, w);
+    for (const s of this.servers) {
+      const p = this.pings[s.address];
+      const info = !p ? t('servers2.pinging') : !p.ok ? t('home.server_no_answer') : [p.online !== undefined ? `${p.online}/${p.max ?? '?'}` : '', p.ms !== undefined ? `${p.ms} мс` : ''].filter(Boolean).join(' · ');
+      c.textAlign = 'left';
+      c.textBaseline = 'top';
+      c.fillStyle = INK;
+      c.font = `700 31px ${FONT}`;
+      c.fillText(clipText(c, s.name, w - 310), x, y + 14);
+      c.fillStyle = INK_2;
+      c.font = `italic 24px ${FONT}`;
+      c.fillText(clipText(c, `${s.address} · ${info}`, w - 310), x, y + 54);
+      const jw = this.drawStampBtn(c, `srj:${s.address}`, t('home.join'), x + w - 260, y + 22, 50, hits, () => {
+        router.go('home');
+        void launch.start(s.address);
+      }, { active: true });
+      this.drawStampBtn(c, `sre:${s.address}`, '✎', x + w - 260 + jw + 10, y + 22, 50, hits, () => {
+        this.srvEditing = s;
+        this.srvName = s.name;
+        this.srvAddr = s.address;
+        this.srvRemoveArmed = false;
+        this.dirtyR = true;
+      });
+      y += 108;
+    }
+    return y;
+  }
+
+  // ---- CHAPTER III: FRIENDS ----
+  private drawFriendsLeft(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
+    y = this.drawEyebrow(c, 'Глава III', x, y);
+    y = this.drawTitle(c, t('shell.nav_friends'), x, y, w);
+    y = this.drawSub(c, t('friends2.subtitle'), x, y, w) + 22;
+    const tabs: Array<['friends' | 'rooms' | 'server' | 'cloud', string]> = [
+      ['friends', 'friends2.tab_friends'],
+      ['rooms', 'friends2.tab_rooms'],
+      ['server', 'friends2.tab_server'],
+      ['cloud', 'friends2.tab_cloud'],
+    ];
+    tabs.forEach(([id, label], i) => {
+      y = this.drawTocItem(c, `ft:${id}`, ROMAN[i], t(label), this.friendsTab === id, x, y, w, hits, () => {
+        if (this.friendsTab === id) return;
+        const dir: 1 | -1 = i >= tabs.findIndex((it) => it[0] === this.friendsTab) ? 1 : -1;
+        this.friendsTab = id;
+        this.scrollY.right = 0;
+        this.subTabReveal = 0;
+        playPageFlip(dir);
+        if (id === 'rooms') {
+          void rooms.refreshLan().then(() => { this.dirtyR = true; });
+          void rooms.refreshOpen().then(() => { this.dirtyR = true; });
+        }
+        this.markDirty();
+      });
+    });
+    return y + 20;
+  }
+
+  private drawFriendsRight(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
+    if (this.friendsTab === 'rooms') {
+      y = this.drawSecTitle(c, t('friends2.tab_rooms'), x, y, w);
+      c.fillStyle = INK;
+      c.font = `700 28px ${FONT}`;
+      c.textAlign = 'left';
+      c.fillText(t('lobby.title_connect'), x, y);
+      y += 42;
+      this.drawInput(c, 'room_code', this.roomCode, t('lobby.code_placeholder'), x, y, w - 210, 62, hits);
+      this.drawWaxBtn(c, 'rm:join', t('lobby.enter_btn'), x + w - 192, y, 192, 62, hits, () => void rooms.join(this.roomCode), !this.roomCode.trim() || rooms.joining);
+      y += 96;
+      c.fillStyle = INK;
+      c.font = `700 28px ${FONT}`;
+      c.fillText(t('rooms.open_world'), x, y);
+      this.drawStampBtn(c, 'rm:lan', t('lobby.refresh'), x + w - 180, y - 6, 46, hits, () => void rooms.refreshLan().then(() => { this.dirtyR = true; }));
+      y += 52;
+      if (!rooms.lan.length) {
+        y = this.drawSub(c, `${t('lobby.no_lan_worlds_title')}. ${t('rooms.open_world_hint')}`, x, y, w) + 26;
+      } else {
+        for (const lw of rooms.lan) {
+          c.fillStyle = INK;
+          c.font = `700 27px ${FONT}`;
+          c.fillText(clipText(c, lw.motd, w - 220), x, y);
+          this.drawStampBtn(c, `rml:${lw.address}`, t('lobby.connect_btn'), x + w - 180, y - 4, 46, hits, () => void rooms.connectLan(lw.address));
+          y += 64;
+        }
+      }
+      c.fillStyle = INK;
+      c.font = `700 28px ${FONT}`;
+      c.fillText(t('rooms.open_rooms'), x, y);
+      this.drawStampBtn(c, 'rm:opn', t('lobby.refresh'), x + w - 180, y - 6, 46, hits, () => void rooms.refreshOpen().then(() => { this.dirtyR = true; }));
+      y += 52;
+      if (rooms.openError) y = this.drawSub(c, `${t('lobby.cloud_error_title')}. ${rooms.openError}`, x, y, w) + 20;
+      else if (!rooms.open?.length) y = this.drawSub(c, `${t('lobby.no_open_rooms')}. ${t('rooms.no_open_hint')}`, x, y, w) + 20;
+      if (rooms.error) y = this.drawSub(c, rooms.error, x, y, w) + 12;
+      return y + 20;
+    }
+
+    if (this.friendsTab === 'server') {
+      y = this.drawSecTitle(c, t('friends2.tab_server'), x, y, w);
+      return this.drawEmpty(c, t('friends2.tab_server'), t('own.intro'), x, y, w);
+    }
+    if (this.friendsTab === 'cloud') {
+      y = this.drawSecTitle(c, t('friends2.tab_cloud'), x, y, w);
+      return this.drawEmpty(c, t('friends2.tab_cloud'), t('cloud.unavailable_d'), x, y, w);
+    }
+
+    y = this.drawSecTitle(c, t('shell.nav_friends'), x, y, w);
+    const notice = describeConnection(this.frConn);
+    if (notice) {
+      y = this.drawEmpty(c, notice.title, notice.text, x, y, w) - 10;
+      const bx = x + w / 2 - 110;
+      if (notice.retry) {
+        this.drawStampBtn(c, 'fr:retry', t('common.retry'), bx, y, 54, hits, () => void friendsLive.retry(), { minW: 220 });
+        y += 76;
+      } else {
+        this.drawStampBtn(c, 'fr:rooms', t('friends2.tab_rooms'), bx, y, 54, hits, () => { this.friendsTab = 'rooms'; this.dirtyL = true; this.dirtyR = true; void rooms.refreshLan(); void rooms.refreshOpen(); }, { minW: 220 });
+        y += 76;
+      }
+      return y;
+    }
+    // Signed in
+    if (this.frConn.friend_code) {
+      c.fillStyle = INK_2;
+      c.font = `italic 25px ${FONT}`;
+      c.textAlign = 'left';
+      c.fillText(`${t('friends2.your_code')}: ${this.frConn.friend_code}`, x, y);
+      y += 48;
+    }
+    this.drawInput(c, 'fr_add', this.frAddCode, t('friends2.add_placeholder'), x, y, w - 200, 60, hits);
+    this.drawWaxBtn(c, 'fr:add', t('friends2.add'), x + w - 184, y, 184, 60, hits, () => void this.addFriend(), this.frBusy || !this.frAddCode.trim());
+    y += 88;
+    for (const f of this.frList) {
+      c.fillStyle = INK;
+      c.font = `700 29px ${FONT}`;
+      c.fillText(clipText(c, f.nick, w - 180), x, y + 8);
+      c.fillStyle = f.status === 'offline' ? INK_3 : GREEN;
+      c.font = `italic 24px ${FONT}`;
+      c.fillText(f.status === 'offline' ? t('shell.offline') : t('home.friend_online'), x, y + 44);
+      y += 86;
+    }
+    return y;
+  }
+
+  // ---- CHAPTER IV: WARDROBE ----
+  private drawWardrobeLeft(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
+    const slim = wardrobe.state.model === 'Slim';
+    const skinLabel = wardrobe.state.skin_base64 ? wardrobe.state.skin_name || t('wardrobe2.skin') : t('wardrobe2.default_skin');
+    y = this.drawEyebrow(c, 'Глава IV', x, y);
+    y = this.drawTitle(c, t('shell.nav_wardrobe'), x, y, w);
+    const tabs: Array<['skins' | 'capes' | 'profile', string]> = [
+      ['skins', 'wardrobe2.tab_skins'],
+      ['capes', 'wardrobe2.tab_capes'],
+      ['profile', 'wardrobe2.tab_profile'],
+    ];
+    tabs.forEach(([id, label], i) => {
+      y = this.drawTocItem(c, `wt:${id}`, ROMAN[i], t(label), this.wardrobeTab === id, x, y, w, hits, () => {
+        if (this.wardrobeTab === id) return;
+        const prevIdx = tabs.findIndex((it) => it[0] === this.wardrobeTab);
+        this.wardrobeTab = id;
+        this.scrollY.right = 0;
+        this.subTabReveal = 0;
+        playPageFlip(i >= prevIdx ? 1 : -1);
+        this.markDirty();
+      });
+    });
+    y = this.drawRule(c, x, y + 12, w) + 8;
+
+    let tx = x;
+    tx += this.drawStampBtn(c, 'wd:l', '↺', tx, y, 56, hits, () => { this.wdAuto = false; this.wdTurn -= 90; worldCharacter.turnDeg = this.wdTurn; }, { minW: 66 }) + 12;
+    tx += this.drawStampBtn(c, 'wd:r', '↻', tx, y, 56, hits, () => { this.wdAuto = false; this.wdTurn += 90; worldCharacter.turnDeg = this.wdTurn; }, { minW: 66 }) + 12;
+    tx += this.drawStampBtn(c, 'wd:a', '⟳', tx, y, 56, hits, () => {
+      this.wdAuto = !this.wdAuto;
+      if (this.wdAuto) this.startWdAutoTurn();
+      this.dirtyL = true;
+    }, { active: this.wdAuto, minW: 66 }) + 18;
+    c.fillStyle = INK_2;
+    c.font = `italic 700 28px ${FONT}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillText(clipText(c, skinLabel, w - (tx - x)), tx, y + 29);
+    y += 88;
+
+    c.textBaseline = 'top';
+    c.fillStyle = INK;
+    c.font = `700 30px ${FONT}`;
+    c.fillText(t('wardrobe2.arms'), x, y);
+    y += 38;
+    y = this.drawSub(c, t('wardrobe2.arms_d'), x, y, w) + 18;
+    let mx = x;
+    mx += this.drawStampBtn(c, 'wd:cl', t('wardrobe2.model_wide'), mx, y, 54, hits, () => {
+      if (slim) {
+        worldCharacter.slim = false;
+        void wardrobe.apply({ model: 'Classic' }).then(() => this.markDirty());
+      }
+    }, { active: !slim }) + 14;
+    this.drawStampBtn(c, 'wd:sl', t('wardrobe2.model_slim'), mx, y, 54, hits, () => {
+      if (!slim) {
+        worldCharacter.slim = true;
+        void wardrobe.apply({ model: 'Slim' }).then(() => this.markDirty());
+      }
+    }, { active: slim });
+    return y + 80;
+  }
+
+  private drawWardrobeRight(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
+    const slim = wardrobe.state.model === 'Slim';
+    const skinLabel = wardrobe.state.skin_base64 ? wardrobe.state.skin_name || t('wardrobe2.skin') : t('wardrobe2.default_skin');
+    if (this.wardrobeTab === 'skins') {
+      y = this.drawSecTitle(c, t('wardrobe2.tab_skins'), x, y, w);
+      this.drawWaxBtn(c, 'wd:up', t('wardrobe2.upload'), x, y, w, 84, hits, async () => {
+        const file = await pickImageFile();
+        if (!file) return;
+        try {
+          const raw = await fileToBase64(file);
+          const img = await loadImage(`data:image/png;base64,${raw}`);
+          if (img.width !== 64 || (img.height !== 64 && img.height !== 32)) {
+            toasts.show(t('wardrobe2.bad_size', { w: img.width, h: img.height }));
+            return;
+          }
+          const b64 = await wardrobe.prepareSkin(raw);
+          const cv = toSkinCanvas(await loadImage(`data:image/png;base64,${b64}`));
+          const ctx = cv.getContext('2d');
+          const model = ctx && looksSlim(ctx) ? 'Slim' : 'Classic';
+          worldCharacter.skinBase64 = b64;
+          worldCharacter.slim = model === 'Slim';
+          await wardrobe.apply({ skin_base64: b64, skin_name: safeName(file.name), model });
+          void wardrobe.loadSaved();
+          this.markDirty();
+        } catch (e) {
+          toasts.show(t('wardrobe2.bad_skin'), formatError(e, 'general').description);
+        }
+      });
+      y += 116;
+
+      const cards: Array<{ key: string; name: string; b64: string | null; slim: boolean; worn: boolean; onClick: () => void }> = [];
+      if (!wardrobe.saved.some((s) => s.base64 && s.base64 === wardrobe.state.skin_base64)) {
+        cards.push({ key: `cur:${wardrobe.state.skin_name}:${slim}`, name: skinLabel, b64: wardrobe.state.skin_base64, slim, worn: true, onClick: () => {} });
+      }
+      for (const s of wardrobe.saved) {
+        const worn = !!s.base64 && s.base64 === wardrobe.state.skin_base64;
+        cards.push({
+          key: `sv:${s.id}`,
+          name: s.name,
+          b64: s.base64,
+          slim: s.model === 'Slim',
+          worn,
+          onClick: () => {
+            if (s.base64) {
+              worldCharacter.skinBase64 = s.base64;
+              worldCharacter.slim = s.model === 'Slim';
+              void wardrobe.apply({ skin_base64: s.base64, skin_name: s.name, model: s.model }).then(() => this.markDirty());
+            }
+          },
+        });
+      }
+      const cols = 2;
+      const gap = 24;
+      const cw = (w - gap) / cols;
+      const ch = 286;
+      cards.forEach((cd, i) => {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const cx = x + col * (cw + gap);
+        const cy = y + row * (ch + gap);
+        c.save();
+        c.fillStyle = cd.worn ? 'rgba(127, 36, 28, 0.06)' : 'transparent';
+        rr(c, cx, cy, cw, ch, 2);
+        c.fill();
+        c.strokeStyle = cd.worn ? CRIMSON : 'rgba(78, 48, 22, 0.32)';
+        c.lineWidth = cd.worn ? 3 : 2;
+        if (!cd.worn) c.setLineDash([7, 6]);
+        rr(c, cx, cy, cw, ch, 2);
+        c.stroke();
+        c.restore();
+        const th = this.getSkinThumb(cd.key, cd.b64, cd.slim, 'right');
+        if (th) {
+          c.save();
+          c.imageSmoothingEnabled = false;
+          c.drawImage(th, cx + cw / 2 - 44, cy + 20, 88, 176);
+          c.restore();
+        }
+        c.textAlign = 'center';
+        c.textBaseline = 'top';
+        c.fillStyle = INK;
+        c.font = `700 26px ${FONT}`;
+        c.fillText(clipText(c, cd.name, cw - 24), cx + cw / 2, cy + 208);
+        c.fillStyle = cd.worn ? GREEN : INK_2;
+        c.font = `${cd.worn ? '700' : 'italic'} 23px ${FONT}`;
+        c.fillText(cd.worn ? `● ${t('wardrobe2.worn')}` : cd.slim ? t('wardrobe2.model_slim') : t('wardrobe2.model_wide'), cx + cw / 2, cy + 244);
+        hits.push({ id: `sk:${cd.key}`, x: cx, y: cy, w: cw, h: ch, cursor: 'pointer', onClick: cd.onClick });
+      });
+      return y + Math.ceil(cards.length / cols) * (ch + gap);
+    }
+
+    if (this.wardrobeTab === 'capes') {
+      y = this.drawSecTitle(c, t('wardrobe2.tab_capes'), x, y, w);
+      const customOn = wardrobe.state.cape_id === 'custom';
+      const uploadCape = async () => {
+        const file = await pickImageFile();
+        if (!file) return;
+        const b64 = await fileToBase64(file);
+        const img = await loadImage(`data:image/png;base64,${b64}`);
+        if (!isCapeSize(img.width, img.height)) {
+          toasts.show(t('wardrobe2.bad_cape', { w: img.width, h: img.height }));
+          return;
+        }
+        await wardrobe.apply({ cape_id: 'custom', cape_name: safeName(file.name), cape_base64: b64 });
+        worldCharacter.capeBase64 = b64;
+        this.wdTurn = 180;
+        worldCharacter.turnDeg = 180;
+        this.markDirty();
+      };
+      const items = [
+        { id: 'cp:own', title: t('wardrobe2.cape_own'), desc: wardrobe.state.cape_base64 ? wardrobe.state.cape_name || t('wardrobe2.cape_loaded') : t('wardrobe2.cape_upload'), on: customOn, run: () => { if (wardrobe.state.cape_base64) { worldCharacter.capeBase64 = wardrobe.state.cape_base64; void wardrobe.apply({ cape_id: 'custom' }).then(() => this.markDirty()); } else void uploadCape(); } },
+        { id: 'cp:none', title: t('wardrobe2.cape_none'), desc: t('wardrobe2.cape_none_d'), on: !customOn, run: () => { worldCharacter.capeBase64 = null; void wardrobe.apply({ cape_id: 'none', cape_name: '' }).then(() => this.markDirty()); } },
+      ];
+      for (const it of items) {
+        c.save();
+        c.strokeStyle = it.on ? CRIMSON : 'rgba(78, 48, 22, 0.34)';
+        c.lineWidth = it.on ? 3 : 2;
+        if (!it.on) c.setLineDash([7, 6]);
+        rr(c, x, y, w, 128, 2);
+        c.stroke();
+        c.restore();
+        c.textAlign = 'left';
+        c.textBaseline = 'top';
+        c.fillStyle = INK;
+        c.font = `700 31px ${FONT}`;
+        c.fillText(it.title, x + 36, y + 26);
+        c.fillStyle = it.on ? GREEN : INK_2;
+        c.font = `italic 25px ${FONT}`;
+        c.fillText(it.on ? `● ${it.desc}` : it.desc, x + 36, y + 70);
+        hits.push({ id: it.id, x, y, w, h: 128, cursor: 'pointer', onClick: it.run });
+        y += 148;
+      }
+      if (wardrobe.state.cape_base64) {
+        this.drawWaxBtn(c, 'cp:rep', t('wardrobe2.cape_replace'), x, y, w, 68, hits, () => void uploadCape());
+        y += 92;
+      }
+      return this.drawSub(c, t('wardrobe2.cape_hint'), x, y, w) + 20;
+    }
+
+    y = this.drawSecTitle(c, t('wardrobe2.tab_profile'), x, y, w);
+    c.fillStyle = INK_2;
+    c.font = `700 28px ${FONT}`;
+    c.textAlign = 'left';
+    c.fillText(t('wardrobe2.nick'), x, y);
+    y = this.drawInput(c, 'wd_nick', this.wdNick, 'Steve', x, y + 40, w, 64, hits) + 16;
+    const ok = NICK_RE.test(this.wdNick);
+    c.fillStyle = ok ? INK_2 : CRIMSON;
+    c.font = `italic 24px ${FONT}`;
+    c.fillText(ok ? t('wardrobe2.nick_hint') : t('wardrobe2.nick_bad'), x, y);
+    y += 56;
+    if (this.achievements.length) {
+      const done = this.achievements.filter((a) => a.unlocked).length;
+      this.drawStampBtn(c, 'wd:ach', `${t('wardrobe2.achievements')} · ${done}/${this.achievements.length}`, x, y, 56, hits, () => {
+        this.wdShowAch = !this.wdShowAch;
+        this.dirtyR = true;
+      });
+      y += 78;
+      if (this.wdShowAch) {
+        for (const a of this.achievements) {
+          c.fillStyle = a.unlocked ? GREEN : INK;
+          c.font = `700 26px ${FONT}`;
+          c.fillText(`${a.unlocked ? '✓ ' : ''}${a.title}`, x, y);
+          c.fillStyle = INK_2;
+          c.font = `italic 22px ${FONT}`;
+          c.fillText(clipText(c, a.description, w), x, y + 32);
+          y += 74;
+        }
+      }
+    }
+    return y + 20;
+  }
+
+  // ---- CHAPTER V: OPTIONS ----
+  private drawOptionsLeft(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
+    y = this.drawEyebrow(c, 'Глава V', x, y);
+    y = this.drawTitle(c, t('shell.nav_options'), x, y, w);
+    y = this.drawSub(c, t('settings2.subtitle'), x, y, w) + 20;
+    y = this.drawInput(c, 'opt_q', this.optQ, t('settings2.search'), x, y, w, 62, hits, { search: true }) + 20;
+    OPT_SECS.forEach((sec, i) => {
+      y = this.drawTocItem(c, `os:${sec}`, ROMAN[i], t(OPT_SEC_LABELS[sec]), this.optSec === sec, x, y, w, hits, () => {
+        if (this.optSec === sec) return;
+        const prevIdx = OPT_SECS.indexOf(this.optSec);
+        this.optSec = sec;
+        this.optQ = '';
+        this.scrollY.right = 0;
+        this.subTabReveal = 0;
+        playPageFlip(i >= prevIdx ? 1 : -1);
+        this.markDirty();
+      });
+    });
+    return y + 16;
+  }
+
+  private drawOptionsRight(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
+    const s = this.optSettings;
+    const on = (k: string) => !!s?.[k];
+    const flip = (k: string) => {
+      const now = !on(k);
+      void this.saveSetting({ [k]: now });
+      if (k === 'friend_notifications') friendsLive.setNotificationsEnabled(now);
+    };
+    const row = (id: string, title: string, desc: string, checked: boolean, toggle: () => void) => {
+      c.textAlign = 'left';
+      c.textBaseline = 'top';
+      c.fillStyle = INK;
+      c.font = `700 29px ${FONT}`;
+      c.fillText(clipText(c, title, w - 76), x, y + 12);
+      c.fillStyle = INK_2;
+      c.font = `italic 23px ${FONT}`;
+      c.fillText(clipText(c, desc, w - 76), x, y + 48);
+      this.drawCheckbox(c, id, checked, x + w - 48, y + 22, 46, hits, toggle);
+      y += 98;
+    };
+
+    y = this.drawSecTitle(c, t(OPT_SEC_LABELS[this.optSec]), x, y, w);
+
+    if (this.optSec === 'accounts') {
+      for (const a of accounts.list) {
+        const active = a.id === accounts.activeId;
+        c.fillStyle = INK;
+        c.font = `700 30px ${FONT}`;
+        c.textAlign = 'left';
+        c.fillText(a.name, x, y + 10);
+        c.fillStyle = INK_2;
+        c.font = `italic 24px ${FONT}`;
+        c.fillText(a.kind === 'microsoft' ? t('acc.kind_microsoft') : t('acc.kind_offline'), x, y + 48);
+        let ax = x + w - 160;
+        if (!active) {
+          ax -= this.drawStampBtn(c, `ac:${a.id}`, t('acc.use'), ax - 120, y + 16, 48, hits, () => void accounts.switchTo(a.id)) + 12;
+        }
+        this.drawStampBtn(c, `ao:${a.id}`, this.optSignOutArmed === a.id ? t('build.press_again') : t('acc.sign_out'), x + w - 150, y + 16, 48, hits, () => {
+          if (this.optSignOutArmed !== a.id) { this.optSignOutArmed = a.id; this.dirtyR = true; return; }
+          this.optSignOutArmed = null;
+          void accounts.signOut(a.id);
+        }, { danger: true });
+        y += 96;
+      }
+      this.drawWaxBtn(c, 'ac:add', t('acc.add_btn'), x, y + 10, 260, 64, hits, () => openSignIn('choose'));
+      return y + 100;
+    }
+
+    if (this.optSec === 'game') {
+      const totalMb = s && Number(s.total_memory_mb) > 0 ? Number(s.total_memory_mb) : 0;
+      const totalGb = Math.round(totalMb / 1024);
+      const maxGb = totalGb > 4 ? Math.min(totalGb - 2, 32) : 16;
+      c.fillStyle = INK;
+      c.font = `700 31px ${FONT}`;
+      c.textAlign = 'left';
+      c.fillText(t('build.memory'), x, y);
+      c.fillStyle = CRIMSON;
+      c.textAlign = 'right';
+      c.fillText(t('shell.gb', { n: this.optMemGb }), x + w, y);
+      y += 42;
+      c.textAlign = 'left';
+      y = this.drawSub(c, t('build.memory_shared'), x, y, w) + 18;
+      y = this.drawSlider(c, 'op:ram', x, y, w, 2, maxGb, this.optMemGb, hits, (v) => {
+        if (v !== this.optMemGb) {
+          this.optMemGb = v;
+          void this.saveSetting({ ram_mb: v * 1024 });
+          this.dirtyR = true;
+        }
+      });
+      return y + 40;
+    }
+
+    if (this.optSec === 'gfx') {
+      const cols = 2;
+      const gap = 22;
+      const cw = (w - gap) / cols;
+      const ch = 136;
+      PRESETS.forEach(([val, label], i) => {
+        const cx = x + (i % cols) * (cw + gap);
+        const cy = y + Math.floor(i / cols) * (ch + gap);
+        const act = s?.graphics_preset === val;
+        c.save();
+        if (act) {
+          c.fillStyle = 'rgba(127, 36, 28, 0.08)';
+          rr(c, cx, cy, cw, ch, 3);
+          c.fill();
+        }
+        c.strokeStyle = act ? CRIMSON : 'rgba(78, 48, 22, 0.34)';
+        c.lineWidth = act ? 3 : 2;
+        if (!act) c.setLineDash([6, 5]);
+        rr(c, cx, cy, cw, ch, 3);
+        c.stroke();
+        c.restore();
+        // Signal bars
+        for (let b = 0; b < 4; b++) {
+          const bh = 14 + b * 9;
+          c.fillStyle = b <= i ? (act ? CRIMSON : '#59381d') : 'rgba(78, 48, 22, 0.18)';
+          c.fillRect(cx + cw / 2 - 36 + b * 20, cy + 62 - bh, 12, bh);
+        }
+        c.fillStyle = act ? CRIMSON : INK;
+        c.font = `700 28px ${FONT}`;
+        c.textAlign = 'center';
+        c.fillText(t(label), cx + cw / 2, cy + 84);
+        hits.push({ id: `gx:${val}`, x: cx, y: cy, w: cw, h: ch, cursor: 'pointer', onClick: () => void this.saveSetting({ graphics_preset: val }) });
+      });
+      return this.drawSub(c, t('settings2.preset_hint'), x, y + 2 * (ch + gap) + 8, w) + 20;
+    }
+
+    if (this.optSec === 'look') {
+      c.fillStyle = INK;
+      c.font = `700 29px ${FONT}`;
+      c.textAlign = 'left';
+      c.fillText(t('settings2.theme'), x, y);
+      y += 46;
+      let tx = x;
+      for (const [val, label] of [['auto', 'settings2.theme_system'], ['light', 'settings2.theme_light'], ['dark', 'settings2.theme_dark']] as const) {
+        tx += this.drawStampBtn(c, `th:${val}`, t(label), tx, y, 52, hits, () => void this.saveSetting({ appearance: val }), { active: (s?.appearance ?? 'auto') === val }) + 12;
+      }
+      y += 82;
+      c.fillStyle = INK;
+      c.font = `700 29px ${FONT}`;
+      c.fillText(t('settings2.language'), x, y);
+      y += 46;
+      let lx = x;
+      lx += this.drawStampBtn(c, 'lg:ru', t('settings2.lang_ru'), lx, y, 52, hits, () => void this.saveSetting({ language: 'ru' }), { active: (s?.language ?? 'ru') === 'ru' }) + 12;
+      this.drawStampBtn(c, 'lg:en', t('settings2.lang_en'), lx, y, 52, hits, () => void this.saveSetting({ language: 'en' }), { active: s?.language === 'en' });
+      y += 86;
+      row('lk:mot', t('settings2.motion'), t('settings2.motion_d'), !theme.motionReduced, () => {
+        const en = theme.motionReduced;
+        theme.setMotionEnabled(en);
+        void this.saveSetting({ reduce_motion: !en });
+      });
+      row('lk:tr', t('settings2.transparency'), t('settings2.transparency_d'), on('reduce_transparency'), () => flip('reduce_transparency'));
+      row('lk:em', t('settings2.enchant_mode'), t('settings2.enchant_mode_d'), bookPrefs.enchantMode, () => { bookPrefs.setEnchantMode(!bookPrefs.enchantMode); this.markDirty(); });
+      row('lk:sd', t('settings2.book_sounds'), t('settings2.book_sounds_d'), bookPrefs.sounds, () => { bookPrefs.setSounds(!bookPrefs.sounds); this.markDirty(); });
+      return y + 20;
+    }
+
+    if (this.optSec === 'launcher') {
+      row('ln:tr', t('settings2.tray'), t('settings2.tray_d'), on('minimize_to_tray'), () => flip('minimize_to_tray'));
+      row('ln:fj', t('settings.fast_launch_title'), t('settings.fast_launch_subtitle'), on('fast_start_jvm'), () => flip('fast_start_jvm'));
+      row('ln:pw', t('settings2.prewarm'), t('settings2.prewarm_d'), on('fast_launch'), () => flip('fast_launch'));
+      row('ln:dr', t('settings2.discord'), t('settings2.discord_d'), on('discord_rpc'), () => flip('discord_rpc'));
+      row('ln:fn', t('settings.notify_friends_title'), t('settings2.friends_d'), on('friend_notifications'), () => flip('friend_notifications'));
+      y += 14;
+      this.drawStampBtn(c, 'ln:upd', this.optChecking ? t('build.loading') : t('settings2.check'), x, y, 54, hits, async () => {
+        this.optChecking = true;
+        this.dirtyR = true;
+        try {
+          const r = await call<{ update_available: boolean; current_version: string; latest_version?: string | null }>('updater_check', { manifestUrl: null });
+          this.optVersion = r.current_version || this.optVersion;
+          this.optUpdateText = r.update_available ? t('settings2.update_available', { version: r.latest_version ?? '' }) : t('settings2.update_latest');
+        } catch (e) {
+          this.optUpdateText = formatError(e, 'general').title;
+        } finally {
+          this.optChecking = false;
+          this.dirtyR = true;
+        }
+      });
+      y += 70;
+      if (this.optUpdateText || this.optVersion) y = this.drawSub(c, this.optUpdateText || `v${this.optVersion}`, x, y, w);
+      return y + 20;
+    }
+
+    if (this.optSec === 'data') {
+      let dx = x;
+      dx += this.drawStampBtn(c, 'dt:dir', t('build.folder'), dx, y, 56, hits, () => void call('open_data_dir').catch(() => {})) + 14;
+      this.drawStampBtn(c, 'dt:clr', this.optCleaning ? t('build.loading') : t('settings2.clear'), dx, y, 56, hits, async () => {
+        this.optCleaning = true;
+        this.dirtyR = true;
+        try {
+          await call('clear_storage_cache');
+          await this.loadOptExtras();
+        } finally {
+          this.optCleaning = false;
+          this.dirtyR = true;
+        }
+      }, { disabled: this.optCleaning || this.optCacheBytes === 0 });
+      y += 76;
+      if (this.optCacheText) y = this.drawSub(c, this.optCacheText, x, y, w) + 22;
+      this.drawStampBtn(c, 'dt:onb', t('settings2.k_onboarding'), x, y, 54, hits, () => this.onOpenOnboarding());
+      y += 80;
+      this.drawStampBtn(c, 'dt:rst', this.optResetArmed ? t('build.press_again') : t('settings2.reset'), x, y, 54, hits, async () => {
+        if (!this.optResetArmed) { this.optResetArmed = true; this.dirtyR = true; return; }
+        this.optResetArmed = false;
+        const fresh = await call<LauncherSettings>('reset_settings').catch(() => null);
+        if (fresh) {
+          this.optSettings = fresh;
+          builds.applySettings(fresh);
+          applyLook(fresh);
+          if (typeof fresh.ram_mb === 'number') this.optMemGb = Math.round(fresh.ram_mb / 1024);
+        }
+        this.markDirty();
+      }, { danger: true });
+      return y + 80;
+    }
+
+    // Hotkeys
+    for (const [labelK, kbdK] of HOTKEYS) {
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillStyle = INK;
+      c.font = `700 28px ${FONT}`;
+      c.fillText(t(labelK), x, y + 26);
+      c.strokeStyle = 'rgba(78, 48, 22, 0.44)';
+      c.lineWidth = 2;
+      c.font = `700 23px ${FONT}`;
+      const kt = t(kbdK);
+      const kw = Math.max(76, Math.ceil(c.measureText(kt).width) + 28);
+      rr(c, x + w - kw, y + 4, kw, 44, 3);
+      c.stroke();
+      c.textAlign = 'center';
+      c.fillText(kt, x + w - kw / 2, y + 27);
+      y += 76;
+    }
+    return y + 20;
+  }
+
+  dispose() {
+    this.disposed = true;
+    if (this.wdAutoRaf) cancelAnimationFrame(this.wdAutoRaf);
+    if (this.nickTimer) clearTimeout(this.nickTimer);
+    this.unsubs.forEach((fn) => fn());
+    this.hiddenInput.remove();
+    this.book.setOnFlipEnd(null);
+  }
+}
