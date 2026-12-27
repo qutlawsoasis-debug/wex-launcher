@@ -1115,10 +1115,9 @@
     gap: 14px;
     padding: 6px 8px 6px 14px;
     border-radius: 999px;
-    background: linear-gradient(155deg, rgba(16, 20, 30, 0.78), rgba(9, 11, 16, 0.84));
+    background: linear-gradient(155deg, rgba(14, 17, 24, 0.90), rgba(9, 11, 16, 0.94));
     border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
-    backdrop-filter: blur(12px);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
   }
   .live-meta {
     display: flex;
@@ -1139,16 +1138,14 @@
     max-height: 100%;
     overflow-y: auto;
     padding: 14px 16px 18px;
-    background: linear-gradient(155deg, rgba(16, 20, 30, 0.82), rgba(9, 11, 16, 0.88));
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 18px;
-    backdrop-filter: blur(16px);
+    background: linear-gradient(160deg, rgba(14, 17, 24, 0.90), rgba(9, 11, 16, 0.94));
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    border-radius: 16px;
     box-shadow:
-      0 26px 60px rgba(0, 0, 0, 0.48),
-      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      0 24px 54px rgba(0, 0, 0, 0.50),
+      inset 0 1px 0 rgba(255, 255, 255, 0.10);
     transform-origin: right center;
-    transform: rotateY(calc(-7deg + var(--tx, 0) * 2deg)) rotateX(calc(1.1deg - var(--ty, 0) * 1.4deg));
-    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform: rotateY(-4deg);
   }
   :global([data-reduce-motion="true"]) .wd-panel.wd-float {
     transform: none !important;

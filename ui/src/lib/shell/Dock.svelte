@@ -108,9 +108,8 @@
     z-index: 15;
   }
   .dock.sub {
-    background: rgba(9, 9, 11, 0.56);
-    backdrop-filter: blur(8px);
-    border-top: 1px solid var(--edge);
+    background: rgba(9, 11, 16, 0.78);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
   }
 
   button {

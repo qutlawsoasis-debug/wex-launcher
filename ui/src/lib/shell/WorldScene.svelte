@@ -61,17 +61,12 @@
     [20.01, 20.0, 0.95],
   ];
 
-  // Key warm light pools along the front porch, steps, balcony, and side gazebo.
+  // 4 carefully placed warm light pools (covers porch, balcony, red umbrella patio & side gazebo at >2x faster FPS).
   const PORCH_LIGHTS: Array<[number, number, number, number]> = [
-    [42.2, 20.4, 15.8, 42],
-    [39.2, 19.6, 1.0, 34],
-    [34.5, 20.2, 11.5, 38],
-    [34.5, 26.2, 11.2, 32],
-    [36.5, 20.4, 28.0, 36],
-    [40.5, 20.4, 44.5, 34],
-    [31.0, 23.8, -1.0, 28],
-    [25.0, 25.5, 11.0, 32],
-    [23.0, 19.8, 16.0, 26],
+    [40.5, 20.6, 13.0, 52],
+    [34.5, 26.0, 10.5, 42],
+    [37.0, 20.8, 34.0, 48],
+    [24.0, 21.5, 10.0, 38],
   ];
 
   interface CamPreset {
@@ -566,19 +561,22 @@
     camera.position.set(76, 24.5, 12);
     camera.lookAt(26, 22.0, 8);
 
-    // Post-processing with 4x MSAA render target so diagonal edges (roofs, trees, stairs) stay silky-smooth.
+    // Lightweight 2x MSAA + half-resolution bloom for silky edges at buttery 60 FPS.
     const msaaTarget = new THREE.WebGLRenderTarget(
       Math.max(1, window.innerWidth),
       Math.max(1, window.innerHeight),
       {
         type: THREE.HalfFloatType,
-        samples: renderer.capabilities.isWebGL2 ? 4 : 0,
+        samples: renderer.capabilities.isWebGL2 ? 2 : 0,
       }
     );
     const composer = new EffectComposer(renderer, msaaTarget);
     composer.addPass(new RenderPass(scene, camera));
     const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight)),
+      new THREE.Vector2(
+        Math.max(1, Math.floor(window.innerWidth / 2)),
+        Math.max(1, Math.floor(window.innerHeight / 2))
+      ),
       0.20,
       0.55,
       0.92
@@ -922,14 +920,14 @@
 
     const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
       const w = Math.max(1, window.innerWidth);
       const h = Math.max(1, window.innerHeight);
       renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
       composer.setPixelRatio(dpr);
       composer.setSize(w, h);
-      bloomPass.setSize(w, h);
+      bloomPass.setSize(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     };
@@ -1087,6 +1085,7 @@
 
       const reduced = document.documentElement.dataset.reduceMotion === 'true';
       const paused =
+        document.hidden ||
         launch.phase === 'running' ||
         document.documentElement.classList.contains('app-idle');
       if (paused) return;

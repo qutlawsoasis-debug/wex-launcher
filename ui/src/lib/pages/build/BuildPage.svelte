@@ -153,15 +153,14 @@
 
 <style>
   .build-shell {
-    max-width: 760px;
-    padding: 20px 24px 22px;
-    border-radius: 18px;
-    background: linear-gradient(155deg, rgba(16, 20, 30, 0.82), rgba(9, 11, 16, 0.88));
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    backdrop-filter: blur(16px);
+    max-width: 640px;
+    padding: 20px 22px 22px;
+    border-radius: 16px;
+    background: linear-gradient(160deg, rgba(14, 17, 24, 0.90), rgba(9, 11, 16, 0.94));
+    border: 1px solid rgba(255, 255, 255, 0.11);
     box-shadow:
-      0 26px 60px rgba(0, 0, 0, 0.45),
-      inset 0 1px 0 rgba(255, 255, 255, 0.10);
+      0 22px 54px rgba(0, 0, 0, 0.50),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
     display: flex;
     flex-direction: column;
     gap: 14px;
