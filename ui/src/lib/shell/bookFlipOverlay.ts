@@ -1,16 +1,28 @@
+import { getBookParchmentDataUrl, type BookChapter } from './Book3D';
+
 /**
  * Real-content single-leaf 3D book page-flip engine.
  *
  * Renders the turning parchment leaf as a SINGLE spine-hinged 520x654 sheet
- * aligned pixel-for-pixel with the real 3D book's resting pages (Book3D's
- * redundant WebGL flipGroup is hidden while this sheet sweeps across).
- *
- * Uses generous perspective(3600px) so the outer edge lifts gracefully with
- * authentic 3D depth instead of ballooning past the book cover edges.
+ * textured with Book3D's EXACT parchment canvas (tooth, foxing, double ink
+ * frame, filigree corners, chapter watermark, page numbers & spine AO) so it
+ * blends seamlessly with the real 3D book's resting pages instead of looking
+ * like a flat CSS card pasted on top.
  */
+
+function routeToChapter(route: string | null | undefined): BookChapter {
+  if (!route) return 'builds';
+  if (route.startsWith('build-')) return 'builds';
+  if (route === 'servers' || route === 'friends' || route === 'wardrobe' || route === 'options') {
+    return route;
+  }
+  return 'builds';
+}
 
 interface FlipSnapshot {
   dir: 1 | -1;
+  fromCh: BookChapter;
+  toCh: BookChapter | null;
   oldLeftSheet: HTMLElement;
   oldRightSheet: HTMLElement;
   newLeftSheet: HTMLElement | null;
@@ -66,11 +78,13 @@ function cloneColContent(src: HTMLElement): HTMLElement {
   return clone;
 }
 
-/** Wraps a cloned `.book-col` inside an exact 520x654 spine-hinged parchment sheet. */
-function makePageSheet(side: 'left' | 'right', colSrc: HTMLElement): HTMLElement {
+/** Wraps a cloned `.book-col` inside an exact 520x654 spine-hinged parchment sheet textured from Book3D. */
+function makePageSheet(side: 'left' | 'right', colSrc: HTMLElement, chapter: BookChapter): HTMLElement {
   const sheet = document.createElement('div');
   sheet.className = `book-flip-sheet sheet-${side}`;
   sheet.setAttribute('aria-hidden', 'true');
+  sheet.style.backgroundImage = `url("${getBookParchmentDataUrl(side, chapter)}")`;
+  sheet.dataset.tex = 'true';
 
   const inner = cloneColContent(colSrc);
   sheet.appendChild(inner);
@@ -116,11 +130,15 @@ export function captureBookFlip(dir: 1 | -1 = 1): void {
     col.style.visibility = '';
   });
 
-  const oldLeftSheet = makePageSheet('left', cols[0]);
-  const oldRightSheet = makePageSheet('right', cols[1]);
+  const fromSpread = host.querySelector<HTMLElement>('.book-spread');
+  const fromCh = routeToChapter(fromSpread?.dataset.route);
+  const oldLeftSheet = makePageSheet('left', cols[0], fromCh);
+  const oldRightSheet = makePageSheet('right', cols[1], fromCh);
 
   snapshot = {
     dir,
+    fromCh,
+    toCh: null,
     oldLeftSheet,
     oldRightSheet,
     newLeftSheet: null,
@@ -177,9 +195,9 @@ function clearFlipStyles(host: HTMLElement | null): void {
   });
 }
 
-function easeCubicInOut(t: number): number {
+function easeSineInOut(t: number): number {
   const x = Math.max(0, Math.min(1, t));
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  return 0.5 - 0.5 * Math.cos(Math.PI * x);
 }
 
 /** Called every animation frame from bindBookOverlay in lockstep with Book3D.ts. */
@@ -218,12 +236,15 @@ export function updateBookFlipVisual(
   if ((!snapshot.newLeftSheet || !snapshot.newRightSheet) && flipProgress >= 0.04) {
     // Temporarily clear visibility on live columns so we never clone style="visibility: hidden"
     // onto the incoming page sheet (which produced a blank turning/resting leaf!).
+    const toSpread = host.querySelector<HTMLElement>('.book-spread');
+    const toCh = routeToChapter(toSpread?.dataset.route);
+    snapshot.toCh = toCh;
     const prevVisL = liveL.style.visibility;
     const prevVisR = liveR.style.visibility;
     liveL.style.visibility = '';
     liveR.style.visibility = '';
-    snapshot.newLeftSheet = makePageSheet('left', liveL);
-    snapshot.newRightSheet = makePageSheet('right', liveR);
+    snapshot.newLeftSheet = makePageSheet('left', liveL, toCh);
+    snapshot.newRightSheet = makePageSheet('right', liveR, toCh);
     liveL.style.visibility = prevVisL;
     liveR.style.visibility = prevVisR;
     snapshot.newLeftSheet.style.display = 'none';
@@ -244,18 +265,21 @@ export function updateBookFlipVisual(
   // Generous 11000px perspective keeps outer edges crisp & strictly inside the 42px leather cover rim
   // (at 90deg max flare is ~16px instead of 44px, so turning sheets NEVER overlap the top bookmark ribbons!).
   const P = 11000;
-  const eased = easeCubicInOut(flipProgress);
+  const eased = easeSineInOut(flipProgress);
   const w = wingDeg.toFixed(2);
 
-  // Reset per-frame visibility & shading
+  // Calibrated directly against ACES-tonemapped 3D resting parchment (#cac2ab vs raw #f3e7c8 -> 0.835)!
+  const baseBright = 0.835;
+  const baseSat = 0.92;
+  const restFilter = `brightness(${baseBright}) saturate(${baseSat})`;
   oldL.style.display = 'none';
   oldR.style.display = 'none';
   if (newL) newL.style.display = 'none';
   if (newR) newR.style.display = 'none';
-  oldL.style.filter = '';
-  oldR.style.filter = '';
-  if (newL) newL.style.filter = '';
-  if (newR) newR.style.filter = '';
+  oldL.style.filter = restFilter;
+  oldR.style.filter = restFilter;
+  if (newL) newL.style.filter = restFilter;
+  if (newR) newR.style.filter = restFilter;
   oldL.style.boxShadow = '';
   oldR.style.boxShadow = '';
   if (newL) newL.style.boxShadow = '';
@@ -268,7 +292,7 @@ export function updateBookFlipVisual(
     if (eased <= 0.5) {
       const k = eased * 2;
       const deg = k * 90;
-      const shade = 1 - k * 0.14;
+      const shade = baseBright - k * 0.155;
 
       // Left resting page = OLD left
       oldL.style.display = 'block';
@@ -278,18 +302,18 @@ export function updateBookFlipVisual(
       // Right resting page = NEW right revealed underneath receding shadow
       liveR.style.visibility = 'visible';
       shadeLeftEl.style.opacity = '0';
-      shadeRightEl.style.opacity = ((1 - k) * 0.30).toFixed(3);
+      shadeRightEl.style.opacity = ((1 - k) * 0.34).toFixed(3);
 
       // Turning leaf = OLD right lifting up from spine
       oldR.style.display = 'block';
       oldR.style.zIndex = '6';
       oldR.style.transform = `perspective(${P}px) rotateY(-${deg.toFixed(2)}deg)`;
-      oldR.style.filter = `brightness(${shade.toFixed(3)})`;
-      oldR.style.boxShadow = '8px 0 20px rgba(32, 16, 6, 0.24)';
+      oldR.style.filter = `brightness(${shade.toFixed(3)}) saturate(${baseSat})`;
+      oldR.style.boxShadow = '10px 0 24px rgba(28, 14, 4, 0.28)';
     } else {
       const k = (eased - 0.5) * 2;
       const deg = (1 - k) * 90;
-      const shade = 0.86 + k * 0.14;
+      const shade = baseBright - (1 - k) * 0.155;
 
       // Right resting page = NEW right cleanly revealed
       liveR.style.visibility = 'visible';
@@ -300,15 +324,15 @@ export function updateBookFlipVisual(
       oldL.style.transform = `perspective(${P}px) rotateY(${w}deg)`;
 
       shadeRightEl.style.opacity = '0';
-      shadeLeftEl.style.opacity = ((1 - k) * 0.26).toFixed(3);
+      shadeLeftEl.style.opacity = ((1 - k) * 0.30).toFixed(3);
 
       // Turning leaf back = NEW left swinging down cleanly to cover OLD left
       if (newL) {
         newL.style.display = 'block';
         newL.style.zIndex = '6';
         newL.style.transform = `perspective(${P}px) rotateY(${deg.toFixed(2)}deg)`;
-        newL.style.filter = `brightness(${shade.toFixed(3)})`;
-        newL.style.boxShadow = '-8px 0 20px rgba(32, 16, 6, 0.22)';
+        newL.style.filter = `brightness(${shade.toFixed(3)}) saturate(${baseSat})`;
+        newL.style.boxShadow = '-10px 0 24px rgba(28, 14, 4, 0.26)';
       }
     }
   } else {
@@ -316,7 +340,7 @@ export function updateBookFlipVisual(
     if (eased <= 0.5) {
       const k = eased * 2;
       const deg = k * 90;
-      const shade = 1 - k * 0.14;
+      const shade = baseBright - k * 0.155;
 
       // Right resting page = OLD right
       oldR.style.display = 'block';
@@ -326,18 +350,18 @@ export function updateBookFlipVisual(
       // Left resting page = NEW left revealed underneath receding shadow
       liveL.style.visibility = 'visible';
       shadeRightEl.style.opacity = '0';
-      shadeLeftEl.style.opacity = ((1 - k) * 0.30).toFixed(3);
+      shadeLeftEl.style.opacity = ((1 - k) * 0.34).toFixed(3);
 
       // Turning leaf = OLD left lifting up from spine
       oldL.style.display = 'block';
       oldL.style.zIndex = '6';
       oldL.style.transform = `perspective(${P}px) rotateY(${deg.toFixed(2)}deg)`;
-      oldL.style.filter = `brightness(${shade.toFixed(3)})`;
-      oldL.style.boxShadow = '-8px 0 20px rgba(32, 16, 6, 0.24)';
+      oldL.style.filter = `brightness(${shade.toFixed(3)}) saturate(${baseSat})`;
+      oldL.style.boxShadow = '-10px 0 24px rgba(28, 14, 4, 0.28)';
     } else {
       const k = (eased - 0.5) * 2;
       const deg = (1 - k) * 90;
-      const shade = 0.86 + k * 0.14;
+      const shade = baseBright - (1 - k) * 0.155;
 
       liveL.style.visibility = 'visible';
 
@@ -346,14 +370,14 @@ export function updateBookFlipVisual(
       oldR.style.transform = `perspective(${P}px) rotateY(-${w}deg)`;
 
       shadeLeftEl.style.opacity = '0';
-      shadeRightEl.style.opacity = ((1 - k) * 0.26).toFixed(3);
+      shadeRightEl.style.opacity = ((1 - k) * 0.30).toFixed(3);
 
       if (newR) {
         newR.style.display = 'block';
         newR.style.zIndex = '6';
         newR.style.transform = `perspective(${P}px) rotateY(-${deg.toFixed(2)}deg)`;
-        newR.style.filter = `brightness(${shade.toFixed(3)})`;
-        newR.style.boxShadow = '8px 0 20px rgba(32, 16, 6, 0.22)';
+        newR.style.filter = `brightness(${shade.toFixed(3)}) saturate(${baseSat})`;
+        newR.style.boxShadow = '10px 0 24px rgba(28, 14, 4, 0.26)';
       }
     }
   }

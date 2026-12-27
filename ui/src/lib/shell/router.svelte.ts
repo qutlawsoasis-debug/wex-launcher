@@ -83,10 +83,16 @@ class Router {
     // snapshot would freeze over the page until the window is drawn again.
     const idle = typeof document !== 'undefined' && document.documentElement.classList.contains('app-idle');
     if (doc?.startViewTransition && !motionReduced() && !idle) {
-      doc.startViewTransition(async () => {
+      try {
+        const vt = doc.startViewTransition(async () => {
+          apply();
+          await tick();
+        }) as { ready?: Promise<unknown>; finished?: Promise<unknown> } | undefined;
+        vt?.ready?.catch(() => {});
+        vt?.finished?.catch(() => {});
+      } catch {
         apply();
-        await tick();
-      });
+      }
     } else {
       apply();
     }

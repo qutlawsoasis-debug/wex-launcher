@@ -13,7 +13,8 @@
   import { builds } from '../../shell/builds.svelte';
   import { toasts } from '../../shell/toast.svelte';
   import { indicator } from '../../shell/indicator';
-  import { bindBookOverlay, captureBookFlip, triggerPageFlip } from '../../shell/bookBridge';
+  import { bindBookOverlay } from '../../shell/bookBridge';
+  import { playPageFlip } from '../../shell/bookAudio';
   import { pickImageFile } from '../../shell/filePick';
   import { formatError } from '../../design/errors';
   import { theme } from '../../design/theme.svelte';
@@ -406,9 +407,9 @@
   function selectTab(next: Tab) {
     if (next === tab) return;
     const dir: 1 | -1 = TAB_ORDER.indexOf(next) >= TAB_ORDER.indexOf(tab) ? 1 : -1;
-    captureBookFlip(dir);
+    // Left table of contents stays calm & still; only the right page updates smoothly!
     tab = next;
-    triggerPageFlip(dir);
+    playPageFlip(dir);
   }
 </script>
 

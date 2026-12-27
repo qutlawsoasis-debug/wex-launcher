@@ -10,7 +10,7 @@
   import { launch, readiness } from '../../shell/launch.svelte';
   import { toasts } from '../../shell/toast.svelte';
   import { indicator } from '../../shell/indicator';
-  import { captureBookFlip, triggerPageFlip } from '../../shell/bookBridge';
+  import { playPageFlip } from '../../shell/bookAudio';
   import { formatError } from '../../design/errors';
   import { motionReduced, WexMotion } from '../../design/wex-tokens';
   import { t, tn } from '../../i18n';
@@ -79,9 +79,9 @@
   function selectTab(next: BuildTab) {
     if (next === tab) return;
     const dir: 1 | -1 = BUILD_TABS.indexOf(next) >= BUILD_TABS.indexOf(tab) ? 1 : -1;
-    captureBookFlip(dir);
+    // Left table of contents stays calm & still; only the right page updates smoothly!
     tab = next;
-    triggerPageFlip(dir);
+    playPageFlip(dir);
   }
 
   function onTabKey(e: KeyboardEvent) {

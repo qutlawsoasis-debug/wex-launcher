@@ -35,8 +35,8 @@ export const SPREAD_H = PAGE_H;
 
 const COVER_PAD_X = 0.056;
 const COVER_PAD_Y = 0.050;
-const COVER_T = 0.024;
-const MAX_STACK_T = 0.068;
+const COVER_T = 0.032;
+const MAX_STACK_T = 0.118;
 
 function mulberry32(seed: number) {
   let a = seed >>> 0;
@@ -254,15 +254,16 @@ function makeParchmentCanvas(side: 'left' | 'right', chapter: BookChapter, detai
   const c = cv.getContext('2d')!;
   const meta = CHAPTER_META[chapter];
 
-  // Warm cream vellum parchment base with realistic deep spine gully AO!
+  // Warm cream vellum parchment base with deep realistic spine gully AO & deckled rim!
   const g = c.createLinearGradient(side === 'left' ? 0 : W, 0, side === 'left' ? W : 0, 0);
-  g.addColorStop(0.0, '#dcc699');   // slightly aged outer deckled rim
-  g.addColorStop(0.05, '#ebdbb6');
-  g.addColorStop(0.18, '#f5ebd1');
-  g.addColorStop(0.70, '#f3e7c8');
-  g.addColorStop(0.86, '#e2cd9e');
-  g.addColorStop(0.95, '#be9f6c');
-  g.addColorStop(1.0, '#7c5c34');   // realistic bound spine gutter shadow!
+  g.addColorStop(0.0, '#cbb07e');   // aged deckled outer edge
+  g.addColorStop(0.04, '#e5d1a6');
+  g.addColorStop(0.16, '#f4ead0');
+  g.addColorStop(0.68, side === 'left' ? '#f3e7c8' : '#efe2c0');
+  g.addColorStop(0.84, '#d9bf8e');
+  g.addColorStop(0.93, '#a4814e');
+  g.addColorStop(0.98, '#5f401f');
+  g.addColorStop(1.0, '#3a220e');   // deep bound spine crease shadow!
   c.fillStyle = g;
   c.fillRect(0, 0, W, H);
 
@@ -373,6 +374,24 @@ function makeParchmentCanvas(side: 'left' | 'right', chapter: BookChapter, detai
   }
 
   return cv;
+}
+
+const parchmentDataUrlCache = new Map<string, string>();
+
+/**
+ * Returns a cached data URL matching Book3D's exact resting parchment canvas
+ * (paper tooth, foxing, double ink frame, filigree corners, chapter watermark,
+ * page number & spine gutter AO) so turning DOM leaves are visually seamless
+ * with the real 3D book underneath.
+ */
+export function getBookParchmentDataUrl(side: 'left' | 'right', chapter: BookChapter): string {
+  const key = `${side}:${chapter}`;
+  let url = parchmentDataUrlCache.get(key);
+  if (!url) {
+    url = makeParchmentCanvas(side, chapter, false).toDataURL('image/jpeg', 0.90);
+    parchmentDataUrlCache.set(key, url);
+  }
+  return url;
 }
 
 function makeSwallowtailRibbonGeo(w: number, h: number, notchDepth: number): THREE.ExtrudeGeometry {
@@ -507,7 +526,7 @@ export class Book3D {
   private flipping = false;
   private flipT = 0;
   private flipDir: 1 | -1 = 1;
-  private flipDuration = 0.32;
+  private flipDuration = 0.56;
   private pendingChapter: BookChapter = 'builds';
   private settleFade = 1;
 
@@ -546,11 +565,11 @@ export class Book3D {
     });
     this.spineMat = this.leatherMat.clone();
     const brassMat = new THREE.MeshStandardMaterial({
-      color: 0xdfb259,
-      roughness: 0.30,
-      metalness: 0.84,
-      emissive: new THREE.Color('#4a3410'),
-      emissiveIntensity: 0.10,
+      color: 0xc9963e,
+      roughness: 0.56,
+      metalness: 0.42,
+      emissive: new THREE.Color('#382208'),
+      emissiveIntensity: 0.06,
       fog: false,
     });
     this.edgeMat = new THREE.MeshStandardMaterial({
@@ -631,12 +650,36 @@ export class Book3D {
 
     for (const bandY of [-0.30, -0.15, 0, 0.15, 0.30]) {
       const band = new THREE.Mesh(
-        new THREE.BoxGeometry(0.072, 0.018, 0.012),
+        new THREE.BoxGeometry(0.072, 0.018, 0.014),
         leatherMat
       );
-      band.position.set(0, bandY, -0.036);
+      band.position.set(0, bandY, -0.038);
       this.group.add(band);
     }
+
+    // Woven crimson-gold cloth headbands crowning top & bottom of the spine cylinder
+    const headBandMat = new THREE.MeshStandardMaterial({
+      color: '#7c241d',
+      roughness: 0.90,
+      emissive: '#2c0b08',
+      emissiveIntensity: 0.08,
+      fog: false,
+    });
+    for (const sy of [-1, 1] as const) {
+      const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.064, 10), headBandMat);
+      hb.rotation.z = Math.PI / 2;
+      hb.position.set(0, sy * (PAGE_H / 2 + 0.008), 0.006);
+      this.group.add(hb);
+    }
+
+    // Contact AO drop shadows cast by the thick page blocks onto the inner leather boards
+    const boardAoMat = new THREE.MeshBasicMaterial({
+      color: 0x120803,
+      transparent: true,
+      opacity: 0.52,
+      depthWrite: false,
+      fog: false,
+    });
 
     // Left cover wing (pivots around spine x=0)
     this.group.add(this.leftWing);
@@ -646,6 +689,9 @@ export class Book3D {
     );
     lCover.position.set(-(PAGE_W + COVER_PAD_X) / 2, 0, -COVER_T / 2);
     this.leftWing.add(lCover);
+    const lAo = new THREE.Mesh(new THREE.PlaneGeometry(PAGE_W + 0.024, PAGE_H + 0.024), boardAoMat);
+    lAo.position.set(-PAGE_W / 2 - 0.004, -0.004, 0.001);
+    this.leftWing.add(lAo);
     this.addCornerClasps(this.leftWing, -1, brassMat);
 
     // Right cover wing (pivots around spine x=0)
@@ -656,6 +702,9 @@ export class Book3D {
     );
     rCover.position.set((PAGE_W + COVER_PAD_X) / 2, 0, -COVER_T / 2);
     this.rightWing.add(rCover);
+    const rAo = new THREE.Mesh(new THREE.PlaneGeometry(PAGE_W + 0.024, PAGE_H + 0.024), boardAoMat);
+    rAo.position.set(PAGE_W / 2 + 0.004, -0.004, 0.001);
+    this.rightWing.add(rAo);
     this.addCornerClasps(this.rightWing, 1, brassMat);
 
     // Dynamic layered page-edge blocks (inset slightly so top resting leaves overlap cleanly)
@@ -675,7 +724,7 @@ export class Book3D {
         // which otherwise produces negative sin() and NaN in Math.pow(..., 0.78).
         const u = THREE.MathUtils.clamp((x + PAGE_W / 2) / PAGE_W, 0, 1);
         const spineU = side === 'left' ? 1 - u : u;
-        const arch = Math.pow(Math.max(0, Math.sin(spineU * Math.PI)), 0.78) * 0.020;
+        const arch = Math.pow(Math.max(0, Math.sin(spineU * Math.PI)), 0.78) * 0.036;
         pos.setZ(i, arch);
       }
       geo.computeVertexNormals();
@@ -714,12 +763,12 @@ export class Book3D {
         new THREE.MeshStandardMaterial({
           color: col,
           emissive: col,
-          emissiveIntensity: 0.12,
-          roughness: 0.88,
+          emissiveIntensity: 0.06,
+          roughness: 0.92,
           fog: false,
         })
       );
-      rm.position.set(0.14 + i * 0.095, PAGE_H / 2 - 0.022, 0.008);
+      rm.position.set(0.14 + i * 0.095, PAGE_H / 2 - 0.022, 0.012);
       this.rightWing.add(rm);
       this.ribbonMeshes.push(rm);
     });
@@ -1007,7 +1056,8 @@ export class Book3D {
       this.tmpGoalPos.set(this.tableAnchor.x + 0.40, this.tableAnchor.y + 0.46 + bob, this.tableAnchor.z - 0.15);
       this.tmpGoalQuat.copy(camera.quaternion);
       const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.12);
-      this.tmpGoalQuat.multiply(tilt);
+      const pitch = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.075);
+      this.tmpGoalQuat.multiply(tilt).multiply(pitch);
       const dist = Math.max(0.8, this.tmpGoalPos.distanceTo(camera.position));
       const baseW = (SPREAD_W / dist) * focalPx;
       const baseH = (SPREAD_H / dist) * focalPx;
@@ -1015,9 +1065,12 @@ export class Book3D {
       return { focalPx, tgtScale: fit, isWard: true, rotYDeg: 6.8 };
     }
 
-    // Front & center directly hovering above the real vanilla Enchanting Table!
+    // Front & center directly hovering above the real vanilla Enchanting Table, gently pitched so thick
+    // stacked page edges, leather bevels & binding cords read in real 3D instead of a flat square!
     this.tmpGoalPos.set(this.tableAnchor.x, this.tableAnchor.y + 0.45 + bob, this.tableAnchor.z);
     this.tmpGoalQuat.copy(camera.quaternion);
+    const pitch = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.075);
+    this.tmpGoalQuat.multiply(pitch);
     const dist = Math.max(0.8, this.tmpGoalPos.distanceTo(camera.position));
     const baseW = (SPREAD_W / dist) * focalPx;
     const baseH = (SPREAD_H / dist) * focalPx;
@@ -1113,8 +1166,8 @@ export class Book3D {
     this.tailRibbon.visible = showOrnaments;
     this.shadowPlane.visible = showOrnaments;
 
-    // Subtle open-V resting book angle (0.045 rad ~2.6°) so physical depth pops while ink stays sharp!
-    const restWing = 0.045;
+    // Sculpted open-V resting book angle (~5.4°) so pages dip convincingly into the central spine valley!
+    const restWing = 0.095;
     const closedAngle = (1 - this.openAmt) * (Math.PI * 0.47) + this.openAmt * restWing;
     this.leftWing.rotation.y = closedAngle;
     this.rightWing.rotation.y = -closedAngle;
@@ -1125,8 +1178,8 @@ export class Book3D {
     // Dynamic page-stack thickness reflecting chapter position
     const chIdx = CHAPTER_ORDER.indexOf(this.pendingChapter);
     const ratio = chIdx / Math.max(1, CHAPTER_ORDER.length - 1);
-    const lThick = 0.016 + ratio * (MAX_STACK_T - 0.016);
-    const rThick = 0.016 + (1 - ratio) * (MAX_STACK_T - 0.016);
+    const lThick = 0.032 + ratio * (MAX_STACK_T - 0.032);
+    const rThick = 0.032 + (1 - ratio) * (MAX_STACK_T - 0.032);
     this.leftStack.scale.z = lThick;
     this.leftStack.position.set(-PAGE_W / 2 + 0.002, 0, lThick / 2);
     this.rightStack.scale.z = rThick;

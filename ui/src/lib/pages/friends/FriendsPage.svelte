@@ -16,7 +16,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { indicator } from '../../shell/indicator';
-  import { captureBookFlip, triggerPageFlip } from '../../shell/bookBridge';
+  import { playPageFlip } from '../../shell/bookAudio';
   import { toasts } from '../../shell/toast.svelte';
   import { call } from '../../shell/ipc';
   import { formatError } from '../../design/errors';
@@ -136,9 +136,9 @@
   function selectTab(next: 'friends' | 'rooms' | 'server' | 'cloud') {
     if (next === tab) return;
     const dir: 1 | -1 = FR_TABS.indexOf(next) >= FR_TABS.indexOf(tab) ? 1 : -1;
-    captureBookFlip(dir);
+    // Left table of contents stays calm & still; only the right page updates smoothly!
     tab = next;
-    triggerPageFlip(dir);
+    playPageFlip(dir);
   }
 
   async function join(f: FriendItem) {

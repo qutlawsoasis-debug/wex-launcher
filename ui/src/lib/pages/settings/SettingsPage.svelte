@@ -11,7 +11,7 @@
   import { builds, type LauncherSettings } from '../../shell/builds.svelte';
   import { launch } from '../../shell/launch.svelte';
   import { indicator } from '../../shell/indicator';
-  import { captureBookFlip, triggerPageFlip } from '../../shell/bookBridge';
+  import { playPageFlip } from '../../shell/bookAudio';
   import { call } from '../../shell/ipc';
   import { theme } from '../../design/theme.svelte';
   import { toasts } from '../../shell/toast.svelte';
@@ -250,9 +250,9 @@
     q = '';
     if (id === current) return;
     const dir: 1 | -1 = SEC_IDS.indexOf(id) >= SEC_IDS.indexOf(current) ? 1 : -1;
-    captureBookFlip(dir);
+    // Left table of contents stays calm & still; only the right page updates smoothly!
     current = id;
-    triggerPageFlip(dir);
+    playPageFlip(dir);
   }
 
   const on = (k: string) => !!s?.[k];

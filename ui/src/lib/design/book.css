@@ -93,15 +93,15 @@
   scrollbar-color: rgba(94, 60, 28, 0.28) transparent;
 }
 
-/* Match 3D open-V page wings & subtle spine gully shading so ink belongs to curved paper */
+/* Match sculpted open-V page wings & deeper spine valley shading so ink sits inside curved paper */
 .book-spread > .book-col:nth-of-type(1),
 .book-spread > .set2 > .book-col:nth-of-type(1) {
   transform-origin: right center;
-  transform: perspective(var(--book-persp, 1200px)) rotateY(var(--wing-deg, 2.5deg));
+  transform: perspective(var(--book-persp, 1200px)) rotateY(var(--wing-deg, 5.4deg));
   background: linear-gradient(
     to left,
-    rgba(84, 52, 22, 0.085) 0%,
-    rgba(84, 52, 22, 0.025) 14%,
+    rgba(56, 30, 10, 0.14) 0%,
+    rgba(72, 42, 16, 0.045) 14%,
     transparent 34%
   );
   padding-right: 12px;
@@ -110,11 +110,11 @@
 .book-spread > .book-col:nth-of-type(2),
 .book-spread > .set2 > .book-col:nth-of-type(2) {
   transform-origin: left center;
-  transform: perspective(var(--book-persp, 1200px)) rotateY(calc(-1 * var(--wing-deg, 2.5deg)));
+  transform: perspective(var(--book-persp, 1200px)) rotateY(calc(-1 * var(--wing-deg, 5.4deg)));
   background: linear-gradient(
     to right,
-    rgba(84, 52, 22, 0.085) 0%,
-    rgba(84, 52, 22, 0.025) 14%,
+    rgba(56, 30, 10, 0.14) 0%,
+    rgba(72, 42, 16, 0.045) 14%,
     transparent 34%
   );
   padding-left: 12px;
@@ -690,12 +690,29 @@
   transition: none !important;
 }
 
-/* The 3D turning leaf itself is the transition; disable inner fade-from-0 animations
-   inside the book so right-page content never blinks blank right as the leaf lands! */
-.book-overlay .btab-anim,
-.book-overlay .ftab-anim,
-.book-overlay .tab-anim,
-.book-overlay .sgroup {
+/* Sub-tabs keep the left table of contents calm and swap ONLY the right page smoothly (no blank 0-opacity blink!). */
+@keyframes bookRightReveal {
+  from {
+    opacity: 0.32;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.book-overlay:not([data-flipping='true']) .btab-anim,
+.book-overlay:not([data-flipping='true']) .ftab-anim,
+.book-overlay:not([data-flipping='true']) .tab-anim,
+.book-overlay:not([data-flipping='true']) .sgroup:not([hidden]) {
+  animation: bookRightReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+}
+
+.book-overlay[data-flipping='true'] .btab-anim,
+.book-overlay[data-flipping='true'] .ftab-anim,
+.book-overlay[data-flipping='true'] .tab-anim,
+.book-overlay[data-flipping='true'] .sgroup {
   animation: none !important;
 }
 
@@ -706,13 +723,15 @@
   z-index: 4;
 }
 
-/* Exact 520x654 spine-hinged full-page parchment sheet (0px shift vs resting pages!) */
+/* Exact 520x654 spine-hinged full-page parchment sheet textured directly from Book3D! */
 .book-flip-sheet {
   position: absolute;
   top: 0;
   width: 520px;
   height: 654px;
   overflow: hidden;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   pointer-events: none;
@@ -722,35 +741,19 @@
 .book-flip-sheet.sheet-left {
   left: 0;
   transform-origin: right center;
-  background: linear-gradient(
-    to left,
-    #9f8054 0%,
-    #cbb080 5%,
-    #e9d8b3 16%,
-    #f4e8ca 72%,
-    #e3cea1 95%,
-    #d8c295 100%
-  );
-  border-left: 1px solid rgba(92, 58, 26, 0.35);
+  background-color: #f3e7c8;
+  border-radius: 3px 34px 34px 3px / 2px 6px 6px 2px;
 }
 
 .book-flip-sheet.sheet-right {
   left: 520px;
   transform-origin: left center;
-  background: linear-gradient(
-    to right,
-    #9f8054 0%,
-    #cbb080 5%,
-    #e9d8b3 16%,
-    #f4e8ca 72%,
-    #e3cea1 95%,
-    #d8c295 100%
-  );
-  border-right: 1px solid rgba(92, 58, 26, 0.35);
+  background-color: #f3e7c8;
+  border-radius: 34px 3px 3px 34px / 6px 2px 2px 6px;
 }
 
-/* Subtle double-ruled manuscript ink frame matching Book3D resting pages */
-.book-flip-sheet::before {
+/* Fallback double-ruled border only when parchment canvas data URL isn't attached */
+.book-flip-sheet:not([data-tex='true'])::before {
   content: '';
   position: absolute;
   top: 22px;
@@ -759,12 +762,12 @@
   pointer-events: none;
 }
 
-.book-flip-sheet.sheet-left::before {
+.book-flip-sheet.sheet-left:not([data-tex='true'])::before {
   left: 22px;
   right: 17px;
 }
 
-.book-flip-sheet.sheet-right::before {
+.book-flip-sheet.sheet-right:not([data-tex='true'])::before {
   left: 17px;
   right: 22px;
 }
