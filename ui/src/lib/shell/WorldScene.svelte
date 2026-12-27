@@ -811,29 +811,41 @@
       return sp;
     });
 
-    // Subtle glowing fireflies drifting across lawn & porch.
-    const flyCount = 64;
-    const flyPos = new Float32Array(flyCount * 3);
-    const flyBase = new Float32Array(flyCount * 3);
-    for (let i = 0; i < flyCount; i++) {
-      const x = 20 + Math.random() * 40;
-      const y = 16.5 + Math.random() * 8.5;
-      const z = -20 + Math.random() * 52;
-      flyPos[i * 3 + 0] = flyBase[i * 3 + 0] = x;
-      flyPos[i * 3 + 1] = flyBase[i * 3 + 1] = y;
-      flyPos[i * 3 + 2] = flyBase[i * 3 + 2] = z;
-    }
-    const flyGeo = new THREE.BufferGeometry();
-    flyGeo.setAttribute('position', new THREE.BufferAttribute(flyPos, 3));
-    const flyMat = new THREE.PointsMaterial({
-      color: 0xffd27a,
-      size: 0.42,
-      transparent: true,
-      opacity: 0.85,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
+    // Delicate soft glowing bokeh fireflies (radial sprites, individual twinkle, zero blocky squares!)
+    const flyCv = document.createElement('canvas');
+    flyCv.width = 64;
+    flyCv.height = 64;
+    const fCtx = flyCv.getContext('2d')!;
+    const fGrad = fCtx.createRadialGradient(32, 32, 0.5, 32, 32, 30);
+    fGrad.addColorStop(0.0, 'rgba(255, 244, 198, 1.0)');
+    fGrad.addColorStop(0.18, 'rgba(255, 210, 118, 0.78)');
+    fGrad.addColorStop(0.45, 'rgba(255, 168, 64, 0.24)');
+    fGrad.addColorStop(1.0, 'rgba(255, 130, 32, 0.0)');
+    fCtx.fillStyle = fGrad;
+    fCtx.fillRect(0, 0, 64, 64);
+    const flyTex = new THREE.CanvasTexture(flyCv);
+    flyTex.colorSpace = THREE.SRGBColorSpace;
+    let curFireflyAlpha = 0.0;
+
+    const flyCount = 34;
+    const fireflies = Array.from({ length: flyCount }, (_, i) => {
+      const mat = new THREE.SpriteMaterial({
+        map: flyTex,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const sp = new THREE.Sprite(mat);
+      const bx = 20 + Math.random() * 40;
+      const by = 16.5 + Math.random() * 8.0;
+      const bz = -18 + Math.random() * 48;
+      sp.position.set(bx, by, bz);
+      const size = 0.34 + Math.random() * 0.32;
+      sp.scale.set(size, size, 1);
+      scene.add(sp);
+      return { sp, mat, bx, by, bz, size, phase: i * 1.9 + Math.random() * 3.1, speed: 0.7 + Math.random() * 0.8 };
     });
-    scene.add(new THREE.Points(flyGeo, flyMat));
 
     // Key lights driven dynamically by local clock.
     const hemi = new THREE.HemisphereLight(0x4e6ca8, 0x181d2b, 0.44);
@@ -901,7 +913,7 @@
       starMat.opacity = m.starAlpha;
       cloudMat.color.copy(m.cloudColor);
       cloudMat.opacity = m.starAlpha > 0.5 ? 0.20 : 0.44;
-      flyMat.opacity = m.fireflyAlpha;
+      curFireflyAlpha = m.fireflyAlpha;
       curLanternFactor = m.lanternFactor;
 
       const isDay = hour >= 5.5 && hour <= 19.5;
@@ -1269,17 +1281,18 @@
         if (ch.position.x > 160) ch.position.x = -120;
       }
 
-      const fAttr = flyGeo.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < flyCount; i++) {
-        const phase = i * 1.7;
-        fAttr.setXYZ(
-          i,
-          flyBase[i * 3 + 0] + Math.sin(t * 0.45 + phase) * 1.4,
-          flyBase[i * 3 + 1] + Math.sin(t * 0.65 + phase * 1.3) * 0.75,
-          flyBase[i * 3 + 2] + Math.cos(t * 0.38 + phase) * 1.4
+      for (let i = 0; i < fireflies.length; i++) {
+        const f = fireflies[i];
+        f.sp.position.set(
+          f.bx + Math.sin(t * 0.36 + f.phase) * 1.4,
+          f.by + Math.sin(t * 0.52 + f.phase * 1.3) * 0.65,
+          f.bz + Math.cos(t * 0.32 + f.phase) * 1.4
         );
+        const twinkle = Math.pow(0.5 + 0.5 * Math.sin(t * f.speed + f.phase), 1.8);
+        f.mat.opacity = curFireflyAlpha * twinkle * 0.72;
+        const s = f.size * (0.78 + twinkle * 0.38);
+        f.sp.scale.set(s, s, 1);
       }
-      fAttr.needsUpdate = true;
 
       // Flickering warm porch lights + volumetric lantern halos scaled by time of day.
       for (let i = 0; i < porchLights.length; i++) {
@@ -1331,9 +1344,12 @@
       }
 
       const enchantOpen = bookPrefs.enchantMode && router.route !== 'home';
+      const enchantPeek = bookPrefs.enchantMode && router.route === 'home' && worldCharacter.enchantHover;
       enchantTable.group.visible = bookPrefs.enchantMode;
       enchantTable.setOpen(enchantOpen);
+      enchantTable.setHover(enchantPeek);
       enchantTable.update(dt);
+      book.setHoverPeek(enchantPeek);
 
       const bf = book.update(dt, camera, window.innerWidth, window.innerHeight);
       diegeticUI.update(dt, activeBuildId());
@@ -1358,6 +1374,7 @@
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
       glowTex.dispose();
+      flyTex.dispose();
       haloMat.dispose();
       composer.renderTarget1?.dispose();
       composer.renderTarget2?.dispose();

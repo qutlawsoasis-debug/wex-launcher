@@ -68,6 +68,25 @@ function makeContactShadowTex(): THREE.CanvasTexture {
   return tex;
 }
 
+function makeArcaneFloorTex(): THREE.CanvasTexture {
+  const cv = document.createElement('canvas');
+  cv.width = 256;
+  cv.height = 256;
+  const c = cv.getContext('2d')!;
+  const g = c.createRadialGradient(128, 128, 14, 128, 128, 126);
+  g.addColorStop(0.0, 'rgba(130, 248, 255, 0.82)');
+  g.addColorStop(0.28, 'rgba(72, 214, 248, 0.44)');
+  g.addColorStop(0.62, 'rgba(42, 138, 210, 0.14)');
+  g.addColorStop(1.0, 'rgba(30, 90, 170, 0.0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  return tex;
+}
+
 interface RuneParticle {
   sprite: THREE.Sprite;
   angle: number;
@@ -80,6 +99,7 @@ export class EnchantingTable3D {
   readonly group = new THREE.Group();
 
   private tableGlow: THREE.PointLight;
+  private floorAuraMat: THREE.MeshBasicMaterial;
   private topMat: THREE.MeshStandardMaterial;
   private sideMat: THREE.MeshStandardMaterial;
   private bottomMat: THREE.MeshStandardMaterial;
@@ -87,6 +107,8 @@ export class EnchantingTable3D {
   private ownedTextures: THREE.Texture[] = [];
   private targetOpen = false;
   private openAmt = 0;
+  private targetHover = false;
+  private hoverAmt = 0;
   private clockT = 0;
   private disposed = false;
 
@@ -192,8 +214,23 @@ export class EnchantingTable3D {
     shDisc.position.y = 0.012;
     this.group.add(shDisc);
 
+    // Soft arcane cyan ground aura right under the pedestal — gently wakes up on hover!
+    const auraTex = makeArcaneFloorTex();
+    this.ownedTextures.push(auraTex);
+    this.floorAuraMat = new THREE.MeshBasicMaterial({
+      map: auraTex,
+      transparent: true,
+      opacity: 0.08,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const auraDisc = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 3.1), this.floorAuraMat);
+    auraDisc.rotation.x = -Math.PI / 2;
+    auraDisc.position.y = 0.02;
+    this.group.add(auraDisc);
+
     // Soft cyan enchanting light hugging the pedestal diamonds
-    this.tableGlow = new THREE.PointLight(0x6fe8ff, 0.65, 4.2, 1.8);
+    this.tableGlow = new THREE.PointLight(0x6fe8ff, 0.65, 5.2, 1.6);
     this.tableGlow.position.set(0, 1.05, 0);
     this.group.add(this.tableGlow);
 
@@ -268,25 +305,33 @@ export class EnchantingTable3D {
     this.targetOpen = open;
   }
 
+  setHover(hover: boolean) {
+    this.targetHover = hover;
+  }
+
   update(dt: number) {
     this.clockT += dt;
     const tgt = this.targetOpen ? 1 : 0;
     this.openAmt += (tgt - this.openAmt) * Math.min(1, 5.8 * dt);
+    const hTgt = this.targetHover && !this.targetOpen ? 1 : 0;
+    this.hoverAmt += (hTgt - this.hoverAmt) * Math.min(1, 6.2 * dt);
 
-    const pulse = Math.sin(this.clockT * 2.8) * 0.08;
-    this.topMat.emissiveIntensity = THREE.MathUtils.lerp(0.36, 0.68, this.openAmt) + pulse * 0.4;
-    this.sideMat.emissiveIntensity = THREE.MathUtils.lerp(0.30, 0.56, this.openAmt) + pulse * 0.35;
-    this.tableGlow.intensity = THREE.MathUtils.lerp(0.45, 1.05, this.openAmt) + pulse;
+    const energy = Math.min(1, this.openAmt + this.hoverAmt * 0.92);
+    const pulse = Math.sin(this.clockT * (2.8 + this.hoverAmt * 2.2)) * (0.08 + this.hoverAmt * 0.06);
+    this.topMat.emissiveIntensity = THREE.MathUtils.lerp(0.36, 0.95, energy) + pulse * 0.45;
+    this.sideMat.emissiveIntensity = THREE.MathUtils.lerp(0.30, 0.78, energy) + pulse * 0.35;
+    this.tableGlow.intensity = THREE.MathUtils.lerp(0.45, 2.35, energy) + pulse * 1.1;
+    this.floorAuraMat.opacity = Math.max(0, THREE.MathUtils.lerp(0.06, 0.56, this.hoverAmt) + this.openAmt * 0.22 + pulse * 0.14);
 
     for (const r of this.runes) {
-      r.angle += dt * r.speed * (1 + this.openAmt * 0.75);
-      const rad = r.radius * THREE.MathUtils.lerp(1.0, 1.32, this.openAmt);
-      const cycle = (this.clockT * 0.20 + r.heightPhase) % 0.92;
-      const hy = 0.82 + cycle;
+      r.angle += dt * r.speed * (1 + energy * 1.15);
+      const rad = r.radius * THREE.MathUtils.lerp(1.0, 1.38, energy);
+      const cycle = (this.clockT * (0.20 + this.hoverAmt * 0.14) + r.heightPhase) % 0.92;
+      const hy = 0.82 + cycle * (1 + this.hoverAmt * 0.35);
       r.sprite.position.set(Math.cos(r.angle) * rad, hy, Math.sin(r.angle) * rad);
       const fade = Math.sin((cycle / 0.92) * Math.PI);
       const mat = r.sprite.material as THREE.SpriteMaterial;
-      mat.opacity = Math.max(0, fade) * THREE.MathUtils.lerp(0.52, 0.88, this.openAmt);
+      mat.opacity = Math.max(0, fade) * THREE.MathUtils.lerp(0.50, 0.96, energy);
     }
   }
 

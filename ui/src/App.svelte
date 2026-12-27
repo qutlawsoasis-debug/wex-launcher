@@ -99,6 +99,11 @@
     if (mainEl) mainEl.scrollTop = 0;
   });
 
+  // Clear enchanting-table hover state when leaving Home.
+  $effect(() => {
+    if (router.route !== 'home') worldCharacter.enchantHover = false;
+  });
+
 
   $effect(() => {
     friendsLive.setSessionContext({ playerName: builds.playerName, gameVersion: launch.version ?? builds.selectedId, lobby: rooms.active });
@@ -433,14 +438,17 @@
       class="enchant-hotspot"
       aria-label={t('shell.builds')}
       bind:this={closedBookEl}
+      onpointerenter={() => (worldCharacter.enchantHover = true)}
+      onpointerleave={() => (worldCharacter.enchantHover = false)}
+      onfocus={() => (worldCharacter.enchantHover = true)}
+      onblur={() => (worldCharacter.enchantHover = false)}
       onclick={() => {
+        worldCharacter.enchantHover = false;
         const target = builds.selectedId || builds.list[0]?.id;
         if (target) router.go(buildRoute(target));
         else router.go('servers');
       }}
-    >
-      <span class="eh-tip">{t('shell.builds')}</span>
-    </button>
+    ></button>
   {/if}
 
   {#if router.route !== 'home' && router.route !== 'wardrobe'}
@@ -551,32 +559,11 @@
     cursor: pointer;
     opacity: 0;
     pointer-events: none;
-    display: grid;
-    place-items: start center;
-    transition: opacity 160ms ease;
+    outline: none;
   }
-  .enchant-hotspot:hover {
-    box-shadow: 0 0 0 1.5px rgba(124, 246, 244, 0.55), 0 0 28px rgba(75, 227, 223, 0.25);
-  }
-  .eh-tip {
-    margin-top: -30px;
-    padding: 3px 10px;
-    border-radius: 3px;
-    background: rgba(24, 15, 9, 0.88);
-    border: 1px solid rgba(218, 174, 96, 0.55);
-    color: #f7eedb;
-    font-family: Georgia, Cambria, serif;
-    font-size: 12.5px;
-    font-style: italic;
-    white-space: nowrap;
-    opacity: 0;
-    transform: translateY(4px);
-    transition: opacity 140ms ease, transform 140ms ease;
-    pointer-events: none;
-  }
-  .enchant-hotspot:hover .eh-tip {
-    opacity: 1;
-    transform: translateY(0);
+  .enchant-hotspot:focus-visible {
+    outline: 1.5px solid rgba(164, 244, 255, 0.5);
+    outline-offset: 4px;
   }
   .container {
     max-width: var(--container-max, 1320px);

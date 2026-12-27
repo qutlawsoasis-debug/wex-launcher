@@ -553,6 +553,12 @@ export class Book3D {
   private tableAnchor = new THREE.Vector3(50.8, 16.25, 3.9);
   private idleSpin = 0.55;
   private openAmt = 0;
+  private hoverPeek = false;
+  private peekAmt = 0;
+  private blankLeftBase: HTMLCanvasElement;
+  private blankRightBase: HTMLCanvasElement;
+  private blankLeftTex: THREE.CanvasTexture;
+  private blankRightTex: THREE.CanvasTexture;
   private curWorldPos = new THREE.Vector3(50.8, 16.68, 3.9);
   private curWorldQuat = new THREE.Quaternion();
   private curX = 0;
@@ -776,6 +782,11 @@ export class Book3D {
     this.rightLiveTex = makeLiveTex(this.rightCanvas);
     this.flipFrontLiveTex = makeLiveTex(this.flipFrontCanvas);
     this.flipBackLiveTex = makeLiveTex(this.flipBackCanvas);
+    // Clean parchment shown when hovering the Enchanting Table (vanilla Minecraft peek-open with ZERO menu text until clicked!)
+    this.blankLeftBase = makeParchmentCanvas('left', 'builds', false);
+    this.blankRightBase = makeParchmentCanvas('right', 'builds', false);
+    this.blankLeftTex = makeLiveTex(this.blankLeftBase);
+    this.blankRightTex = makeLiveTex(this.blankRightBase);
 
     const makeRestingPage = (side: 'left' | 'right') => {
       const geo = new THREE.PlaneGeometry(PAGE_W, PAGE_H, 32, 1);
@@ -991,6 +1002,10 @@ export class Book3D {
     return this.flipping;
   }
 
+  setHoverPeek(hover: boolean) {
+    this.hoverPeek = hover;
+  }
+
   getOpenAmount(): number {
     return this.openAmt;
   }
@@ -1152,11 +1167,22 @@ export class Book3D {
     const bob = Math.sin(this.clockT * 2.2) * (this.isOpen ? 0.004 : 0.042);
 
     if (!this.isOpen) {
-      // Closed & gently spinning directly over the vanilla Enchanting Table pedestal!
-      this.tmpGoalPos.set(this.tableAnchor.x, this.tableAnchor.y + 0.44 + bob, this.tableAnchor.z);
-      this.tmpEuler.set(-1.12, this.idleSpin, 0, 'YXZ');
-      this.tmpGoalQuat.setFromEuler(this.tmpEuler);
-      return { focalPx, tgtScale: 0.36, isWard: false, rotYDeg: 0, rotXDeg: 0 };
+      // Closed & gently spinning over pedestal; on hover rises, faces camera & peeks open like vanilla Minecraft!
+      this.tmpGoalPos.set(
+        this.tableAnchor.x,
+        this.tableAnchor.y + 0.44 + this.peekAmt * 0.14 + bob,
+        this.tableAnchor.z
+      );
+      if (this.peekAmt > 0.02) {
+        this.tmpEuler.set(-1.12, this.idleSpin, 0, 'YXZ');
+        const idleQ = new THREE.Quaternion().setFromEuler(this.tmpEuler);
+        const faceQ = camera.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.42));
+        this.tmpGoalQuat.copy(idleQ).slerp(faceQ, this.peekAmt);
+      } else {
+        this.tmpEuler.set(-1.12, this.idleSpin, 0, 'YXZ');
+        this.tmpGoalQuat.setFromEuler(this.tmpEuler);
+      }
+      return { focalPx, tgtScale: 0.36 + this.peekAmt * 0.12, isWard: false, rotYDeg: 0, rotXDeg: 0 };
     }
 
     // Open: hover directly above the table (or slide gently forward-left on Wardrobe beside Steve)
@@ -1215,13 +1241,29 @@ export class Book3D {
 
   update(dt: number, camera: THREE.PerspectiveCamera, vw: number, vh: number): BookFrameInfo {
     this.clockT += dt;
-    this.idleSpin = (this.idleSpin + dt * 0.72 * (1 - this.openAmt)) % (Math.PI * 2);
+    const pTgt = !this.isOpen && this.hoverPeek ? 1 : 0;
+    this.peekAmt += (pTgt - this.peekAmt) * (1 - Math.exp(-7.2 * dt));
+    this.idleSpin = (this.idleSpin + dt * 0.72 * (1 - this.openAmt) * (1 - this.peekAmt)) % (Math.PI * 2);
 
     const kOpen = 1 - Math.exp(-9.5 * dt);
     const kMove = 1 - Math.exp(-7.8 * dt);
 
     const tgtOpen = this.isOpen ? 1 : 0;
     this.openAmt += (tgtOpen - this.openAmt) * kOpen;
+
+    // Show clean blank parchment during hover peek-open; reveal live UI pages ONLY once clicked open!
+    const lMat = this.leftPage.material as THREE.MeshStandardMaterial;
+    const rMat = this.rightPage.material as THREE.MeshStandardMaterial;
+    const wantLeftTex = this.isOpen || this.openAmt > 0.35 ? this.leftLiveTex : this.blankLeftTex;
+    const wantRightTex = this.isOpen || this.openAmt > 0.35 ? this.rightLiveTex : this.blankRightTex;
+    if (lMat.map !== wantLeftTex) {
+      lMat.map = lMat.emissiveMap = wantLeftTex;
+      lMat.needsUpdate = true;
+    }
+    if (rMat.map !== wantRightTex) {
+      rMat.map = rMat.emissiveMap = wantRightTex;
+      rMat.needsUpdate = true;
+    }
 
     let focalPx = (vh / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
     let activeRotYDeg = 0;
@@ -1278,9 +1320,10 @@ export class Book3D {
     this.tailRibbon.visible = showOrnaments;
     this.shadowPlane.visible = showOrnaments;
 
-    // Sculpted open-V resting book angle (~5.4°) so pages dip convincingly into the central spine valley!
+    // Sculpted open-V resting book angle (~5.4°); on Home hover peek spreads partway open like vanilla Minecraft!
     const restWing = 0.095;
-    const closedAngle = (1 - this.openAmt) * (Math.PI * 0.47) + this.openAmt * restWing;
+    const effectiveOpen = Math.max(this.openAmt, this.peekAmt * 0.88);
+    const closedAngle = (1 - effectiveOpen) * (Math.PI * 0.47) + effectiveOpen * restWing;
     this.leftWing.rotation.y = closedAngle;
     this.rightWing.rotation.y = -closedAngle;
 
@@ -1379,6 +1422,8 @@ export class Book3D {
     this.rightLiveTex.dispose();
     this.flipFrontLiveTex.dispose();
     this.flipBackLiveTex.dispose();
+    this.blankLeftTex.dispose();
+    this.blankRightTex.dispose();
     this.extraTextures.forEach((t) => t.dispose());
     this.restTexCache.forEach((t) => t.dispose());
     this.turnTexCache.forEach((t) => t.dispose());

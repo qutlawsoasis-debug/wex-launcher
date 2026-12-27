@@ -32,8 +32,27 @@
     return true;
   });
 
+  let verDir = $state<1 | -1>(1);
+  let verListEl: HTMLElement | undefined = $state();
+  let indLeft = $state(0);
+  let indWidth = $state(0);
+
+  $effect(() => {
+    const id = builds.selectedId;
+    void builds.list.length;
+    if (!verListEl) return;
+    const btn = verListEl.querySelector<HTMLButtonElement>(`[data-ver="${id}"]`);
+    if (btn) {
+      indLeft = btn.offsetLeft;
+      indWidth = btn.offsetWidth;
+    }
+  });
+
   async function choose(b: Build) {
     if (launch.busy || b.id === builds.selectedId) return;
+    const i0 = builds.list.findIndex((x) => x.id === builds.selectedId);
+    const i1 = builds.list.findIndex((x) => x.id === b.id);
+    verDir = i1 >= i0 ? 1 : -1;
     try {
       await builds.select(b.id);
     } catch (e) {
@@ -59,11 +78,12 @@
 <div class="stage">
   <div class="center">
     {#if builds.list.length > 1}
-      <div class="versions" role="tablist" aria-label={t('shell.builds')}>
+      <div class="versions" role="tablist" aria-label={t('shell.builds')} bind:this={verListEl}>
         {#each builds.list as b (b.id)}
           <button
             type="button"
             role="tab"
+            data-ver={b.id}
             aria-selected={b.id === builds.selectedId}
             class:active={b.id === builds.selectedId}
             disabled={launch.busy}
@@ -72,16 +92,29 @@
             {b.id}
           </button>
         {/each}
+        {#if indWidth > 0}
+          <span
+            class="ver-ind"
+            aria-hidden="true"
+            style="transform: translateX({indLeft}px); width: {indWidth}px;"
+          ></span>
+        {/if}
       </div>
     {/if}
 
-    <h1>{activeBuild ? activeBuild.id : 'Wex'}</h1>
+    <div class="ver-title-wrap">
+      {#key activeBuild ? activeBuild.id : 'Wex'}
+        <h1 class="ver-roll" class:down={verDir < 0}>{activeBuild ? activeBuild.id : 'Wex'}</h1>
+      {/key}
+    </div>
 
     {#if statusLine}
-      <p class="status">
-        <span class="dot" class:ok={activeBuild?.installed} aria-hidden="true"></span>
-        <span>{statusLine}</span>
-      </p>
+      {#key statusLine}
+        <p class="status status-fade">
+          <span class="dot" class:ok={activeBuild?.installed} aria-hidden="true"></span>
+          <span>{statusLine}</span>
+        </p>
+      {/key}
     {/if}
 
     <button
@@ -153,10 +186,24 @@
   }
 
   .versions {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 20px;
     pointer-events: auto;
+    padding-bottom: 4px;
+  }
+
+  .ver-ind {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, #e6aa52, #f5cf84);
+    box-shadow: 0 0 10px rgba(230, 170, 82, 0.55);
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), width 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
   }
 
   .versions button {
@@ -166,22 +213,40 @@
     font: inherit;
     font-size: 13px;
     font-weight: 500;
-    color: rgba(255, 255, 255, 0.72);
+    color: rgba(255, 255, 255, 0.70);
     text-shadow: 0 1px 8px rgba(0, 0, 0, 0.65);
     cursor: pointer;
-    border-bottom: 1.5px solid transparent;
-    transition: color var(--dur-micro), border-color var(--dur-micro);
+    transition: color 200ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .versions button:hover:not(:disabled) {
-    color: rgba(255, 255, 255, 0.94);
+    color: rgba(255, 255, 255, 0.96);
+    transform: translateY(-1px);
   }
   .versions button.active {
     color: #f7f1e6;
-    border-bottom-color: #e6aa52;
+    font-weight: 700;
   }
   .versions button:disabled {
     opacity: 0.45;
     cursor: default;
+  }
+
+  .ver-title-wrap {
+    overflow: hidden;
+    padding: 4px 10px;
+  }
+
+  @keyframes verRollUp {
+    0% { opacity: 0; transform: translateY(34%) scale(0.95); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes verRollDown {
+    0% { opacity: 0; transform: translateY(-34%) scale(0.95); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes statusFade {
+    0% { opacity: 0; transform: translateY(8px); }
+    100% { opacity: 1; transform: translateY(0); }
   }
 
   h1 {
@@ -194,6 +259,13 @@
     text-shadow: 0 5px 28px rgba(10, 8, 6, 0.62);
   }
 
+  h1.ver-roll {
+    animation: verRollUp 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  h1.ver-roll.down {
+    animation-name: verRollDown;
+  }
+
   .status {
     margin: 0;
     display: inline-flex;
@@ -202,6 +274,9 @@
     font-size: 14px;
     color: rgba(247, 241, 230, 0.92);
     text-shadow: 0 1px 10px rgba(10, 8, 6, 0.70);
+  }
+  .status.status-fade {
+    animation: statusFade 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 
   .dot {

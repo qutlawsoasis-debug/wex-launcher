@@ -11,9 +11,12 @@ export const worldCharacter = $state<{
   capeBase64: string | null;
   /** True when the user picked the Slim (Alex, 3px arms) model. */
   slim: boolean;
+  /** True while hovering the Enchanting Table hotspot on Home (triggers vanilla glow + book peek-open). */
+  enchantHover: boolean;
 }>({
   turnDeg: 0,
   skinBase64: null,
   capeBase64: null,
   slim: false,
+  enchantHover: false,
 });
