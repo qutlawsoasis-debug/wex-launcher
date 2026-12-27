@@ -91,12 +91,13 @@ pub fn get_bundled_release_notes() -> Vec<ReleaseNoteVersion> {
             version: format!("v{}", env!("CARGO_PKG_VERSION")),
             internal_version: env!("CARGO_PKG_VERSION").to_string(),
             date_text: "27 декабря 2026".to_string(),
-            short_title: "Сглаживание 4× MSAA, мипмапы и естественный свет".to_string(),
+            short_title: "3D-меню под углом, живой персонаж и быстрый запуск".to_string(),
             is_current: true,
             items: vec![
-                ReleaseNoteItem::parse("[Исправлено] Добавлен 4× MSAA render target для EffectComposer — пропали лесенки на крышах, деревьях и лестницах"),
-                ReleaseNoteItem::parse("[Улучшено] Включены мипмапы и анизотропная фильтрация до 8× для гладких текстур на расстоянии без ряби"),
-                ReleaseNoteItem::parse("[Улучшено] Более мягкий естественный bloom и ореолы фонарей, контактная тень под Стивом и лёгкое дыхание камеры/персонажа"),
+                ReleaseNoteItem::parse("[Новое] Все подстраницы оформлены как парящие 3D-панели с наклоном и параллаксом от мыши; гардероб больше не обрезает вкладки"),
+                ReleaseNoteItem::parse("[Новое] Живой объёмный персонаж с суставами, всеми внешними слоями скина, плащом, дыханием и портретной подсветкой"),
+                ReleaseNoteItem::parse("[Улучшено] Перенастроены все 6 камер (Друзья — столик с красным зонтом, Серверы — вид по дороге, Настройки — панорама усадьбы)"),
+                ReleaseNoteItem::parse("[Улучшено] Быстрый запуск: убран второй сплэш-экран, таймаут Wex.exe снижен до 2с, тени обновляются только по событиям"),
             ],
         },
         ReleaseNoteVersion {

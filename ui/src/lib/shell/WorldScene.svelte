@@ -335,6 +335,7 @@
   let targetCamName = CAMERA_FOR_ROUTE.home;
   let onTargetChanged: (() => void) | null = null;
   let onSkinChanged: ((b64: string | null, slim: boolean) => void) | null = null;
+  let onCapeChanged: ((b64: string | null) => void) | null = null;
 
   $effect(() => {
     const next = activeCamName;
@@ -348,6 +349,11 @@
     const b64 = worldCharacter.skinBase64;
     const slim = worldCharacter.slim;
     onSkinChanged?.(b64, slim);
+  });
+
+  $effect(() => {
+    const cb64 = worldCharacter.capeBase64;
+    onCapeChanged?.(cb64);
   });
 
   /** Create a UV-mapped cuboid for a standard Minecraft 64x64 skin atlas. */
@@ -397,29 +403,104 @@
     const g = new THREE.Group();
     const bodyMat = new THREE.MeshStandardMaterial({
       map: tex,
-      roughness: 0.9,
+      roughness: 0.84,
       metalness: 0,
     });
     const outerMat = new THREE.MeshStandardMaterial({
       map: tex,
-      roughness: 0.9,
+      roughness: 0.84,
       metalness: 0,
       alphaTest: 0.45,
       transparent: false,
       side: THREE.DoubleSide,
     });
     const armW = slim ? 3 : 4;
-    const armOffset = (4 + armW / 2) / 16;
+    const shoulderX = (4 + armW / 2) / 16;
+
+    // Upper body pivot (subtle breathing bob)
+    const torsoPivot = new THREE.Group();
+    torsoPivot.name = 'Rig_Torso';
+    torsoPivot.position.set(0, 12 / 16, 0);
+    g.add(torsoPivot);
+
+    const body = mcBox(8, 12, 4, 16, 16, 64, 64, bodyMat);
+    body.position.set(0, 6 / 16, 0);
+    torsoPivot.add(body);
+
+    const jacket = mcBox(8, 12, 4, 16, 32, 64, 64, outerMat, 0.25);
+    jacket.position.set(0, 6 / 16, 0);
+    torsoPivot.add(jacket);
+
+    // Neck pivot (head + hat outer layer, lifelike gaze)
+    const neckPivot = new THREE.Group();
+    neckPivot.name = 'Rig_Neck';
+    neckPivot.position.set(0, 12 / 16, 0);
+    torsoPivot.add(neckPivot);
 
     const head = mcBox(8, 8, 8, 0, 0, 64, 64, bodyMat);
-    head.position.set(0, 28 / 16, 0);
-    head.name = 'Rig_Head';
-    g.add(head);
+    head.position.set(0, 4 / 16, 0);
+    neckPivot.add(head);
 
-    const hat = mcBox(8, 8, 8, 32, 0, 64, 64, outerMat, 0.45);
-    hat.position.set(0, 28 / 16, 0);
-    hat.name = 'Rig_Hat';
-    g.add(hat);
+    const hat = mcBox(8, 8, 8, 32, 0, 64, 64, outerMat, 0.48);
+    hat.position.set(0, 4 / 16, 0);
+    neckPivot.add(hat);
+
+    // Shoulder pivots with BOTH inner arm AND outer sleeve overlay layers!
+    const rArmPivot = new THREE.Group();
+    rArmPivot.name = 'Rig_ArmR';
+    rArmPivot.position.set(-shoulderX, 11 / 16, 0);
+    torsoPivot.add(rArmPivot);
+    const rArm = mcBox(armW, 12, 4, 40, 16, 64, 64, bodyMat);
+    rArm.position.set(0, -5 / 16, 0);
+    rArmPivot.add(rArm);
+    const rSleeve = mcBox(armW, 12, 4, 40, 32, 64, 64, outerMat, 0.25);
+    rSleeve.position.set(0, -5 / 16, 0);
+    rArmPivot.add(rSleeve);
+
+    const lArmPivot = new THREE.Group();
+    lArmPivot.name = 'Rig_ArmL';
+    lArmPivot.position.set(shoulderX, 11 / 16, 0);
+    torsoPivot.add(lArmPivot);
+    const lArm = mcBox(armW, 12, 4, 32, 48, 64, 64, bodyMat);
+    lArm.position.set(0, -5 / 16, 0);
+    lArmPivot.add(lArm);
+    const lSleeve = mcBox(armW, 12, 4, 48, 48, 64, 64, outerMat, 0.25);
+    lSleeve.position.set(0, -5 / 16, 0);
+    lArmPivot.add(lSleeve);
+
+    // Cape anchor at back of shoulders (populated dynamically when cape_base64 is worn)
+    const capePivot = new THREE.Group();
+    capePivot.name = 'Rig_Cape';
+    capePivot.position.set(0, 11.5 / 16, -2.2 / 16);
+    capePivot.rotation.x = 0.08;
+    torsoPivot.add(capePivot);
+
+    // Hip pivots with slight natural relaxed stance + outer pants layers!
+    const rLegPivot = new THREE.Group();
+    rLegPivot.name = 'Rig_LegR';
+    rLegPivot.position.set(-2.15 / 16, 12 / 16, 0);
+    rLegPivot.rotation.z = -0.025;
+    rLegPivot.rotation.x = -0.02;
+    g.add(rLegPivot);
+    const rLeg = mcBox(4, 12, 4, 0, 16, 64, 64, bodyMat);
+    rLeg.position.set(0, -6 / 16, 0);
+    rLegPivot.add(rLeg);
+    const rPants = mcBox(4, 12, 4, 0, 32, 64, 64, outerMat, 0.25);
+    rPants.position.set(0, -6 / 16, 0);
+    rLegPivot.add(rPants);
+
+    const lLegPivot = new THREE.Group();
+    lLegPivot.name = 'Rig_LegL';
+    lLegPivot.position.set(2.15 / 16, 12 / 16, 0);
+    lLegPivot.rotation.z = 0.025;
+    lLegPivot.rotation.x = 0.02;
+    g.add(lLegPivot);
+    const lLeg = mcBox(4, 12, 4, 16, 48, 64, 64, bodyMat);
+    lLeg.position.set(0, -6 / 16, 0);
+    lLegPivot.add(lLeg);
+    const lPants = mcBox(4, 12, 4, 0, 48, 64, 64, outerMat, 0.25);
+    lPants.position.set(0, -6 / 16, 0);
+    lLegPivot.add(lPants);
 
     // Subtle soft contact shadow disc right under the player's shoes so he feels grounded.
     const shCv = document.createElement('canvas');
@@ -427,14 +508,14 @@
     shCv.height = 64;
     const shCtx = shCv.getContext('2d')!;
     const shGrad = shCtx.createRadialGradient(32, 32, 4, 32, 32, 30);
-    shGrad.addColorStop(0.0, 'rgba(0, 0, 0, 0.46)');
+    shGrad.addColorStop(0.0, 'rgba(0, 0, 0, 0.48)');
     shGrad.addColorStop(0.55, 'rgba(0, 0, 0, 0.22)');
     shGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
     shCtx.fillStyle = shGrad;
     shCtx.fillRect(0, 0, 64, 64);
     const shTex = new THREE.CanvasTexture(shCv);
     const shDisc = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.15, 0.85),
+      new THREE.PlaneGeometry(1.22, 0.90),
       new THREE.MeshBasicMaterial({
         map: shTex,
         transparent: true,
@@ -444,30 +525,6 @@
     shDisc.rotation.x = -Math.PI / 2;
     shDisc.position.set(0, 0.015, 0);
     g.add(shDisc);
-
-    const body = mcBox(8, 12, 4, 16, 16, 64, 64, bodyMat);
-    body.position.set(0, 18 / 16, 0);
-    g.add(body);
-
-    const jacket = mcBox(8, 12, 4, 16, 32, 64, 64, outerMat, 0.25);
-    jacket.position.set(0, 18 / 16, 0);
-    g.add(jacket);
-
-    const rArm = mcBox(armW, 12, 4, 40, 16, 64, 64, bodyMat);
-    rArm.position.set(-armOffset, 18 / 16, 0);
-    g.add(rArm);
-
-    const lArm = mcBox(armW, 12, 4, 32, 48, 64, 64, bodyMat);
-    lArm.position.set(armOffset, 18 / 16, 0);
-    g.add(lArm);
-
-    const rLeg = mcBox(4, 12, 4, 0, 16, 64, 64, bodyMat);
-    rLeg.position.set(-2 / 16, 6 / 16, 0);
-    g.add(rLeg);
-
-    const lLeg = mcBox(4, 12, 4, 16, 48, 64, 64, bodyMat);
-    lLeg.position.set(2 / 16, 6 / 16, 0);
-    g.add(lLeg);
 
     return g;
   }
@@ -481,6 +538,9 @@
         worldCharacter.skinBase64 = wardrobe.state.skin_base64;
         worldCharacter.slim = wardrobe.state.model === 'Slim';
       }
+      if (!worldCharacter.capeBase64 && wardrobe.state.cape_id === 'custom' && wardrobe.state.cape_base64) {
+        worldCharacter.capeBase64 = wardrobe.state.cape_base64;
+      }
     });
 
     const renderer = new THREE.WebGLRenderer({
@@ -493,6 +553,9 @@
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Huge FPS & launch boost: re-render shadow map only when GLB loads, lighting ticks, or skin changes.
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
 
     const scene = new THREE.Scene();
     const fog = new THREE.FogExp2(0x151f3a, 0.0115);
@@ -684,6 +747,16 @@
       return { pl, baseIntensity: baseIntensity * 0.72 };
     });
 
+    // Dedicated soft portrait light for Steve in Wardrobe (illuminates face, hair & layered outfit).
+    const wardrobeLight = new THREE.PointLight(0xfff1dc, 0, 12, 1.35);
+    wardrobeLight.position.set(53.4, 17.8, 3.8);
+    scene.add(wardrobeLight);
+
+    // Subtle cool rim behind Steve so his silhouette pops cleanly off the porch.
+    const wardrobeRim = new THREE.PointLight(0xaad0ff, 0, 10, 1.4);
+    wardrobeRim.position.set(49.2, 17.9, 0.2);
+    scene.add(wardrobeRim);
+
     let curLanternFactor = 1.0;
     const applyTimeOfDay = (hour: number) => {
       const m = sampleMood(hour);
@@ -724,6 +797,7 @@
         skyUniforms.uSunDir.value.copy(dir);
         sun.position.copy(sun.target.position).addScaledVector(dir, 95);
       }
+      renderer.shadowMap.needsUpdate = true;
     };
     applyTimeOfDay(currentLocalHour());
     const todTimer = window.setInterval(() => applyTimeOfDay(currentLocalHour()), 30000);
@@ -733,6 +807,41 @@
     const playerBaseRotY = Math.PI / 2;
     let customRig: THREE.Group | null = null;
     let lastSkinKey = '';
+
+    const applyCapeOnRig = (cb64: string | null) => {
+      if (!customRig) return;
+      const capePivot = customRig.getObjectByName('Rig_Cape');
+      if (!capePivot) return;
+      while (capePivot.children.length) {
+        const ch = capePivot.children[0];
+        capePivot.remove(ch);
+        if (ch instanceof THREE.Mesh) {
+          ch.geometry?.dispose();
+          const m = ch.material;
+          if (m instanceof THREE.Material) {
+            if ('map' in m && m.map instanceof THREE.Texture) m.map.dispose();
+            m.dispose();
+          }
+        }
+      }
+      if (!cb64) return;
+      const img = new Image();
+      img.onload = () => {
+        if (!alive || !customRig || worldCharacter.capeBase64 !== cb64) return;
+        const tex = new THREE.Texture(img);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestFilter;
+        tex.generateMipmaps = false;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+        const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, metalness: 0 });
+        const capeMesh = mcBox(10, 16, 1, 0, 0, 64, 32, mat);
+        capeMesh.position.set(0, -8 / 16, -0.5 / 16);
+        capePivot.add(capeMesh);
+      };
+      img.src = `data:image/png;base64,${cb64}`;
+    };
+    onCapeChanged = applyCapeOnRig;
 
     const setRigFromCanvas = (cv: HTMLCanvasElement, slim: boolean) => {
       if (!playerRoot) return;
@@ -759,6 +868,8 @@
       const rig = buildSkinRig(tex, slim);
       playerRoot.add(rig);
       customRig = rig;
+      applyCapeOnRig(worldCharacter.capeBase64);
+      renderer.shadowMap.needsUpdate = true;
     };
 
     const updateSkinOnScene = (b64: string | null, slim: boolean) => {
@@ -854,10 +965,14 @@
       }
     };
 
+    // Defer heavy GLB parse by 2 frames so the window & buttons show instantaneously!
     const loader = new GLTFLoader();
-    loader.load(
-      '/models/wex_scene.glb',
-      (gltf) => {
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (!alive) return;
+        loader.load(
+          '/models/wex_scene.glb',
+          (gltf) => {
         if (!alive) return;
         const root = gltf.scene;
         root.updateMatrixWorld(true);
@@ -948,10 +1063,13 @@
         targetCamName = activeCamName;
         applyTarget(true);
         loaded = true;
+        renderer.shadowMap.needsUpdate = true;
         renderSingleFrame();
       },
       undefined,
       () => {}
+        );
+      })
     );
 
     const parallaxOffset = new THREE.Vector3();
@@ -1037,18 +1155,40 @@
         haloSprites[i].scale.set(sc, sc, 1);
       }
 
+      const onWard = router.route === 'wardrobe';
+      // Smoothly fade in portrait key & rim lights when viewing Steve in Wardrobe.
+      wardrobeLight.intensity += ((onWard ? 20 : 0) - wardrobeLight.intensity) * Math.min(1, 5 * dt);
+      wardrobeRim.intensity += ((onWard ? 12 : 0) - wardrobeRim.intensity) * Math.min(1, 5 * dt);
+
       if (playerRoot) {
         playerRoot.visible = true;
         const wantY =
           playerBaseRotY +
-          ((router.route === 'wardrobe' ? worldCharacter.turnDeg : -18) * Math.PI) / 180;
+          ((onWard ? worldCharacter.turnDeg : -18) * Math.PI) / 180;
         playerRoot.rotation.y += (wantY - playerRoot.rotation.y) * Math.min(1, 8 * dt);
-        // Subtle lifelike idle head sway so the character feels alive.
-        const head = playerRoot.getObjectByName('Rig_Head');
-        const hat = playerRoot.getObjectByName('Rig_Hat');
-        const sway = Math.sin(t * 1.15) * 0.06;
-        if (head) head.rotation.y = sway;
-        if (hat) hat.rotation.y = sway;
+
+        // Lifelike idle breathing, natural arm stance/sway, head gaze & subtle cape flutter!
+        const torso = playerRoot.getObjectByName('Rig_Torso');
+        const neck = playerRoot.getObjectByName('Rig_Neck');
+        const rArm = playerRoot.getObjectByName('Rig_ArmR');
+        const lArm = playerRoot.getObjectByName('Rig_ArmL');
+        const cape = playerRoot.getObjectByName('Rig_Cape');
+        if (torso) torso.position.y = 12 / 16 + Math.sin(t * 2.1) * 0.012;
+        if (neck) {
+          neck.rotation.y = Math.sin(t * 0.85) * 0.09;
+          neck.rotation.x = Math.sin(t * 0.65) * 0.03;
+        }
+        if (rArm) {
+          rArm.rotation.z = -0.055 - Math.sin(t * 2.1) * 0.018;
+          rArm.rotation.x = Math.sin(t * 1.4) * 0.04;
+        }
+        if (lArm) {
+          lArm.rotation.z = 0.055 + Math.sin(t * 2.1) * 0.018;
+          lArm.rotation.x = -Math.sin(t * 1.4) * 0.04;
+        }
+        if (cape) {
+          cape.rotation.x = 0.09 + Math.sin(t * 1.8) * 0.045;
+        }
       }
 
       composer.render();
@@ -1061,6 +1201,7 @@
       window.clearInterval(todTimer);
       onTargetChanged = null;
       onSkinChanged = null;
+      onCapeChanged = null;
       cancelAnimationFrame(raf);
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('resize', resize);

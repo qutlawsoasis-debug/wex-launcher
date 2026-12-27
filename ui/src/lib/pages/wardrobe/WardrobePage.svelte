@@ -178,9 +178,10 @@
     if (!gl && rigEl && tex) buildRig(rigEl, tex, slim, cape);
   });
 
-  // Sync worn skin, arm model, and rotation to the live 3D character on the pedestal.
+  // Sync worn skin, cape, arm model, and rotation to the live 3D character on the plaza.
   $effect(() => {
     worldCharacter.skinBase64 = wardrobe.state.skin_base64 ?? null;
+    worldCharacter.capeBase64 = wardrobe.state.cape_id === 'custom' ? (wardrobe.state.cape_base64 ?? null) : null;
     worldCharacter.slim = slim;
   });
   $effect(() => {
@@ -1084,18 +1085,22 @@
   }
 
   .wd2-live {
+    flex: 1;
+    min-height: 0;
+    height: 100%;
     display: grid;
     grid-template-columns: minmax(0, 1fr) 340px;
-    gap: 20px;
-    align-items: end;
-    min-height: calc(100vh - 150px);
+    gap: 24px;
+    align-items: stretch;
   }
   .live-stage {
     position: relative;
-    height: calc(100vh - 150px);
+    height: 100%;
+    min-height: 0;
     display: flex;
     align-items: flex-end;
     justify-content: flex-start;
+    padding-bottom: 4px;
     cursor: grab;
     user-select: none;
     touch-action: pan-y;
@@ -1107,12 +1112,13 @@
   .live-hud {
     display: inline-flex;
     align-items: center;
-    gap: 16px;
-    padding: 8px 12px 8px 16px;
+    gap: 14px;
+    padding: 6px 8px 6px 14px;
     border-radius: 999px;
-    background: rgba(9, 9, 11, 0.72);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    backdrop-filter: blur(8px);
+    background: linear-gradient(155deg, rgba(16, 20, 30, 0.78), rgba(9, 11, 16, 0.84));
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+    backdrop-filter: blur(12px);
   }
   .live-meta {
     display: flex;
@@ -1120,30 +1126,42 @@
     gap: 8px;
   }
   .live-meta b {
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
-    color: var(--label);
+    color: #fff;
   }
   .live-meta span {
-    font-size: 12px;
-    color: var(--label-3);
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.56);
   }
   .wd-panel.wd-float {
-    align-self: start;
-    max-height: calc(100vh - 150px);
+    align-self: center;
+    max-height: 100%;
     overflow-y: auto;
-    background: rgba(10, 12, 18, 0.86);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: var(--r-l);
-    backdrop-filter: blur(12px);
-    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.32);
+    padding: 14px 16px 18px;
+    background: linear-gradient(155deg, rgba(16, 20, 30, 0.82), rgba(9, 11, 16, 0.88));
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 18px;
+    backdrop-filter: blur(16px);
+    box-shadow:
+      0 26px 60px rgba(0, 0, 0, 0.48),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    transform-origin: right center;
+    transform: rotateY(calc(-7deg + var(--tx, 0) * 2deg)) rotateX(calc(1.1deg - var(--ty, 0) * 1.4deg));
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  :global([data-reduce-motion="true"]) .wd-panel.wd-float {
+    transform: none !important;
   }
   @media (max-width: 820px) {
     .wd2-live {
       grid-template-columns: 1fr;
     }
     .live-stage {
-      height: 240px;
+      height: 220px;
+    }
+    .wd-panel.wd-float {
+      transform: none;
     }
   }
 </style>

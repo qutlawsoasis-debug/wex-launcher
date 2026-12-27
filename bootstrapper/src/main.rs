@@ -237,7 +237,7 @@ impl WexApp {
         if let Some(state) = preview_state {
             app.apply_preview(&state);
         } else {
-            let timeout = if mode == AppMode::Splash { 6 } else { 15 };
+            let timeout = if mode == AppMode::Splash { 2 } else { 15 };
             std::thread::spawn(move || {
                 let _ = tx.send(WorkerMsg::ManifestLoaded(fetch_release_info(timeout)));
             });
@@ -347,7 +347,7 @@ impl WexApp {
     fn schedule_launch(&mut self, version: String) {
         self.stage = Stage::SplashLaunching { version };
         // Keep the splash visible briefly so it never flickers harshly.
-        let min_elapsed = Duration::from_millis(550);
+        let min_elapsed = Duration::from_millis(180);
         let elapsed = self.started_at.elapsed();
         let delay = if elapsed < min_elapsed {
             min_elapsed - elapsed

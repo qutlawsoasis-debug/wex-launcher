@@ -49,8 +49,10 @@
 
   let SplashScreen = $state<any>(null);
 
-  let isStartingUp = $state(true);
+  let isStartingUp = $state(false);
   let showOnboarding = $state(false);
+  let tiltX = $state(0);
+  let tiltY = $state(0);
   let crashSheetOpen = $state(false);
   let crashDiagnosis = $state<CrashDiagnosisDto | null>(null);
   let deepLinkModalOpen = $state(false);
@@ -291,6 +293,16 @@
 
     stops.push(initIdleManager() ?? (() => {}));
 
+    // Verify directories silently in the background (no blocking second splash window).
+    void call('startup_verify_directories').catch(() => {});
+
+    const onPointerTilt = (e: MouseEvent) => {
+      tiltX = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
+      tiltY = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+    };
+    window.addEventListener('mousemove', onPointerTilt, { passive: true });
+    stops.push(() => window.removeEventListener('mousemove', onPointerTilt));
+
     stops.push(
       on<CrashDiagnosisDto>('game-crash', (d) => {
         crashDiagnosis = d;
@@ -334,22 +346,31 @@
   <WorldScene />
   <TopNav />
 
-  <main class="main" class:home-main={router.route === 'home'} bind:this={mainEl}>
+  <main
+    class="main"
+    class:home-main={router.route === 'home'}
+    class:wardrobe-main={router.route === 'wardrobe'}
+    style:--tx={tiltX.toFixed(3)}
+    style:--ty={tiltY.toFixed(3)}
+    bind:this={mainEl}
+  >
     {#if router.route === 'home'}
       <HomePage />
+    {:else if router.route === 'wardrobe'}
+      <div class="wardrobe-shell">
+        <WardrobePage />
+      </div>
     {:else}
-      <div class="container">
+      <div class="container sub-3d">
         <div class="update-slot"><UpdateCard /></div>
         {#key router.version}
-          <div class="page wx" data-route={router.route} use:stagger>
+          <div class="page wx panel-3d" class:panel-compact={routeBuild !== null} data-route={router.route} use:stagger>
             {#if routeBuild}
               <BuildPage version={routeBuild} />
             {:else if router.route === 'servers'}
               <ServersPage />
             {:else if router.route === 'friends'}
               <FriendsPage />
-            {:else if router.route === 'wardrobe'}
-              <WardrobePage />
             {:else if router.route === 'options'}
               <SettingsPage onopenonboarding={() => (showOnboarding = true)} />
             {/if}
@@ -418,10 +439,55 @@
     flex-direction: column;
     overflow: hidden;
   }
+  .main.wardrobe-main {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .wardrobe-shell {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 12px 28px 16px;
+    overflow: hidden;
+    perspective: 1300px;
+  }
+  .container.sub-3d {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 20px 28px 28px;
+    perspective: 1500px;
+  }
+  /* Sleek floating 3D angled panel for Builds / Servers / Friends / Settings */
+  .panel-3d {
+    max-width: 780px;
+    padding: 22px 24px 24px;
+    border-radius: 18px;
+    background: linear-gradient(155deg, rgba(16, 20, 30, 0.80), rgba(9, 11, 16, 0.84));
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow:
+      0 26px 60px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    backdrop-filter: blur(16px);
+    transform-origin: left center;
+    transform: rotateY(calc(3.2deg + var(--tx, 0) * 1.6deg)) rotateX(calc(0.8deg - var(--ty, 0) * 1.2deg));
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .panel-3d.panel-compact {
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
   .container {
     max-width: var(--container-max, 1320px);
     margin: 0 auto;
     padding: 24px 28px 36px;
+  }
+  :global([data-reduce-motion="true"]) .panel-3d {
+    transform: none !important;
   }
   .update-slot:empty {
     display: none;

@@ -5,12 +5,15 @@
 export const worldCharacter = $state<{
   /** Extra Y rotation in degrees applied when dragging or clicking ±90° in Wardrobe. */
   turnDeg: number;
-  /** Currently worn skin PNG as base64 (null = keep default Blender character look). */
+  /** Currently worn skin PNG as base64 (null = render default Steve/Alex). */
   skinBase64: string | null;
+  /** Currently worn cape PNG as base64 (null = no cape). */
+  capeBase64: string | null;
   /** True when the user picked the Slim (Alex, 3px arms) model. */
   slim: boolean;
 }>({
   turnDeg: 0,
   skinBase64: null,
+  capeBase64: null,
   slim: false,
 });
