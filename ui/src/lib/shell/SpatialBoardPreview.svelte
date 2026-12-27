@@ -1,7 +1,8 @@
 <!--
-  Lightweight boxless floating 3D board shown at each world-space anchor when
-  that tab is NOT currently focused. Clicking it flies the camera straight there.
-  Zero extra IPC requests, zero timers, zero backdrop-filter.
+  Physical dark-slate notice board face shown on each wooden Minecraft board
+  in the courtyard when that tab is NOT currently focused. Matches the exact
+  unscaled pixel dimensions of Wex_Screen_* in wex_scene.glb; clicking flies
+  the camera straight to that board.
 -->
 <script lang="ts">
   import { builds } from './builds.svelte';
@@ -24,16 +25,16 @@
       return {
         eyebrow: t('shell.builds'),
         title: activeBuild ? `Wex ${activeBuild.id}` : 'Wex',
-        tabs: [t('build.tab_mods'), t('build.tab_worlds'), t('build.tab_shaders')],
         line: activeBuild?.installed ? t('shell.play') : t('home.not_installed_short'),
+        cta: t('shell.play'),
       };
     }
     if (kind === 'servers') {
       return {
         eyebrow: activeBuild ? `WEX ${activeBuild.id}` : 'WEX',
         title: t('shell.nav_servers'),
-        tabs: [],
         line: t('servers2.subtitle', { ver: activeBuild?.id ?? '' }),
+        cta: t('home.join'),
       };
     }
     if (kind === 'friends') {
@@ -41,23 +42,23 @@
       return {
         eyebrow: t('friends2.tab_rooms'),
         title: t('shell.nav_friends'),
-        tabs: [t('friends2.tab_friends'), t('friends2.tab_rooms'), t('friends2.tab_server')],
         line: online > 0 ? `${online} ${t('shell.online')}` : t('friends2.subtitle'),
+        cta: t('friends2.tab_friends'),
       };
     }
     if (kind === 'wardrobe') {
       return {
         eyebrow: builds.playerName || 'Player',
         title: t('shell.nav_wardrobe'),
-        tabs: [t('wardrobe2.tab_skins'), t('wardrobe2.tab_capes'), t('wardrobe2.tab_profile')],
-        line: t('wardrobe2.upload'),
+        line: t('wardrobe2.tab_skins') + ' · ' + t('wardrobe2.tab_capes'),
+        cta: t('wardrobe2.upload'),
       };
     }
     return {
       eyebrow: 'WEX',
       title: t('shell.nav_options'),
-      tabs: [t('acc.section'), t('settings2.sec_game'), t('settings2.sec_gfx')],
       line: t('settings2.subtitle'),
+      cta: t('settings2.sec_game'),
     };
   });
 
@@ -70,105 +71,100 @@
   }
 </script>
 
-<button type="button" class="board-ghost" class:align-right={kind === 'wardrobe'} onclick={open}>
-  <span class="eyebrow">{meta.eyebrow}</span>
-  <span class="title">{meta.title}</span>
-  {#if meta.tabs.length}
-    <span class="ghost-tabs">
-      {#each meta.tabs as label, i (label)}
-        <span class:on={i === 0}>{label}</span>
-      {/each}
-    </span>
-  {/if}
-  <span class="ghost-line">{meta.line}</span>
+<button type="button" class="slate-preview" class:portrait={kind === 'wardrobe'} class:wide={kind === 'options'} onclick={open}>
+  <span class="top-row">
+    <span class="eyebrow">{meta.eyebrow}</span>
+    <span class="lamp-dot" aria-hidden="true"></span>
+  </span>
+  <span class="big-title">{meta.title}</span>
+  <span class="sub">{meta.line}</span>
+  <span class="cta">{meta.cta} →</span>
 </button>
 
 <style>
-  .board-ghost {
-    position: relative;
+  .slate-preview {
+    width: 524px;
+    height: 340px;
+    padding: 34px 36px;
+    border: 0;
+    border-radius: 3px;
+    background: rgba(10, 13, 19, 0.72);
+    box-shadow: inset 0 1px 0 rgba(255, 214, 148, 0.22);
+    color: #fff;
+    font: inherit;
     display: flex;
     flex-direction: column;
+    justify-content: center;
     align-items: flex-start;
-    gap: 10px;
-    min-width: 280px;
-    max-width: 420px;
-    padding: 16px 24px 16px 22px;
-    border: 0;
-    background: transparent;
-    color: #fff;
     text-align: left;
+    gap: 14px;
     cursor: pointer;
-    font: inherit;
-    text-shadow:
-      0 4px 24px rgba(0, 0, 0, 0.72),
-      0 1px 4px rgba(0, 0, 0, 0.85);
-    transition: opacity 180ms ease;
+    transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
   }
-  .board-ghost::before {
-    content: '';
-    position: absolute;
-    inset: -52px -72px;
-    background: radial-gradient(ellipse at center, rgba(6, 8, 14, 0.50) 0%, rgba(6, 8, 14, 0.22) 48%, transparent 78%);
-    pointer-events: none;
-    z-index: -1;
+  .slate-preview.wide {
+    width: 540px;
+    height: 346px;
   }
-  .board-ghost::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 8%;
-    bottom: 8%;
-    width: 1px;
-    background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.55) 28%, rgba(255, 255, 255, 0.55) 72%, transparent);
-    pointer-events: none;
+  .slate-preview.portrait {
+    width: 320px;
+    height: 400px;
+    padding: 30px 26px;
+    align-items: center;
+    text-align: center;
   }
-  .board-ghost.align-right {
-    align-items: flex-end;
-    text-align: right;
-    padding: 16px 22px 16px 24px;
+  .slate-preview:hover {
+    background: rgba(16, 20, 30, 0.84);
+    box-shadow: inset 0 1px 0 rgba(255, 224, 168, 0.45);
   }
-  .board-ghost.align-right::after {
-    left: auto;
-    right: 0;
+  .slate-preview:hover .cta {
+    transform: translateX(4px);
+    color: #fff;
   }
-  .board-ghost:hover .title {
-    opacity: 1;
-    transform: translateX(3px);
+  .top-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
-  .board-ghost.align-right:hover .title {
-    transform: translateX(-3px);
+  .portrait .top-row {
+    justify-content: center;
+    gap: 8px;
   }
   .eyebrow {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.14em;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.65);
+    color: rgba(255, 206, 132, 0.88);
   }
-  .title {
-    font-size: 38px;
+  .lamp-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: #fbbf24;
+    box-shadow: 0 0 14px rgba(251, 191, 36, 0.85);
+  }
+  .big-title {
+    font-size: 56px;
     font-weight: 800;
     letter-spacing: -0.04em;
     line-height: 1;
     color: #fff;
-    transition: transform 160ms ease;
   }
-  .ghost-tabs {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    font-size: 13px;
-    color: rgba(255, 255, 255, 0.56);
-    padding-bottom: 6px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  .portrait .big-title {
+    font-size: 40px;
   }
-  .ghost-tabs .on {
-    color: #fff;
+  .sub {
+    font-size: 16px;
+    color: rgba(255, 255, 255, 0.68);
+    max-width: 400px;
+    line-height: 1.4;
+  }
+  .cta {
+    margin-top: 8px;
+    font-size: 15px;
     font-weight: 600;
-  }
-  .ghost-line {
-    font-size: 13px;
-    color: rgba(255, 255, 255, 0.72);
-    max-width: 340px;
+    color: rgba(255, 214, 148, 0.92);
+    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), color 180ms ease;
   }
 </style>

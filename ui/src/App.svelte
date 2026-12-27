@@ -515,6 +515,7 @@
     z-index: 35;
     pointer-events: auto;
   }
+  /* Diegetic board screens sit strictly INSIDE the real 3D wooden frames of wex_scene.glb! */
   .spatial-anchor {
     position: absolute;
     left: 50%;
@@ -525,64 +526,44 @@
     opacity: 0;
     pointer-events: none;
   }
-  /* Feather-edged atmospheric scrim + delicate floating light spine (zero card box!) */
-  .spatial-anchor.is-active::before {
-    content: '';
-    position: absolute;
-    inset: -72px -96px;
-    background: radial-gradient(
-      ellipse at center,
-      rgba(5, 7, 12, 0.62) 0%,
-      rgba(5, 7, 12, 0.34) 46%,
-      transparent 78%
-    );
-    pointer-events: none;
-    z-index: -1;
+  @keyframes boardSettle {
+    0% {
+      opacity: 0;
+      transform: translateY(10px) scale(0.97);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
   }
-  .spatial-anchor.is-active::after {
-    content: '';
-    position: absolute;
-    left: -18px;
-    top: 8%;
-    bottom: 8%;
-    width: 1px;
-    background: linear-gradient(
-      to bottom,
-      transparent,
-      rgba(255, 255, 255, 0.48) 22%,
-      rgba(255, 255, 255, 0.48) 78%,
-      transparent
-    );
-    pointer-events: none;
-  }
-  /* Open-air boxless floating 3D menu — matches Home's pure typographic language. */
+  /* Active board slate matches the exact unscaled aspect ratio of Wex_Screen_* in Blender. */
   .spatial-card {
-    width: min(560px, calc(100vw - 96px));
-    max-height: calc(100vh - 148px);
+    width: 524px;
+    height: 340px;
     overflow-y: auto;
     overflow-x: hidden;
-    padding: 8px 12px 14px 4px;
-    border-radius: 0;
-    background: transparent;
+    padding: 18px 22px 16px;
+    border-radius: 3px;
+    background: rgba(10, 13, 19, 0.78);
     border: 0;
-    box-shadow: none;
-    gap: 16px;
-    text-shadow:
-      0 3px 20px rgba(0, 0, 0, 0.72),
-      0 1px 4px rgba(0, 0, 0, 0.85);
-    scrollbar-width: none;
-  }
-  .spatial-card::-webkit-scrollbar {
-    display: none;
+    box-shadow: inset 0 1px 0 rgba(255, 214, 148, 0.24);
+    gap: 10px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+    animation: boardSettle 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   .spatial-card.spatial-wide {
-    width: min(640px, calc(100vw - 96px));
+    width: 540px;
+    height: 346px;
   }
   .spatial-card.spatial-flush {
-    width: min(590px, calc(100vw - 96px));
+    width: 524px;
+    height: 340px;
     padding: 0;
+    background: rgba(10, 13, 19, 0.78);
+    box-shadow: inset 0 1px 0 rgba(255, 214, 148, 0.24);
   }
-  /* Strip ALL nested dark rectangle boxes — pure open typography & hairline dividers only! */
+  /* Strip ALL nested dark rectangle boxes — pure clean slate typography & hairline dividers! */
   .spatial-card :global(.panel),
   .spatial-card :global(.form),
   .spatial-card :global(.tile),
@@ -606,10 +587,17 @@
   .spatial-card :global(.srow) {
     background: transparent !important;
     box-shadow: none !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.13);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
     border-radius: 0 !important;
-    padding-left: 0;
-    padding-right: 0;
+    padding-left: 2px;
+    padding-right: 2px;
+    transition: background-color 180ms ease;
+  }
+  .spatial-card :global(.lrow:hover),
+  .spatial-card :global(.prow:hover),
+  .spatial-card :global(.frow:hover),
+  .spatial-card :global(.srow:hover) {
+    background: rgba(255, 255, 255, 0.04) !important;
   }
   .spatial-card :global(.lrow:last-child),
   .spatial-card :global(.prow:last-child),
@@ -618,8 +606,9 @@
     border-bottom: 0;
   }
   .spatial-card :global(.empty) {
-    padding: 12px 0;
-    color: rgba(255, 255, 255, 0.80);
+    padding: 10px 0;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 13px;
   }
   .spatial-card :global(.empty b) {
     color: #fff;
@@ -629,16 +618,18 @@
   .spatial-card :global(.mini),
   .wardrobe-shell :global(.btn),
   .wardrobe-shell :global(.mini) {
-    background: rgba(255, 255, 255, 0.08);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.20);
     color: #fff;
     border-radius: 999px;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
   }
   .spatial-card :global(.btn:hover),
   .spatial-card :global(.mini:hover),
   .wardrobe-shell :global(.btn:hover),
   .wardrobe-shell :global(.mini:hover) {
     background: rgba(255, 255, 255, 0.18);
+    transform: translateY(-1px);
   }
   .spatial-card :global(.btn.blue),
   .spatial-card :global(.mini.blue),
@@ -647,31 +638,32 @@
     background: #fafafa;
     color: #09090b;
     font-weight: 600;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.30);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
     text-shadow: none;
   }
   .spatial-card :global(.btn.blue:hover),
   .spatial-card :global(.mini.blue:hover),
   .wardrobe-shell :global(.btn.blue:hover),
   .wardrobe-shell :global(.mini.blue:hover) {
-    background: #e4e4e7;
+    background: #fff;
+    transform: scale(1.03);
   }
   .spatial-card :global(.tabs) {
     margin-top: 0;
-    gap: 20px;
-    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.16);
+    gap: 16px;
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.14);
   }
   .spatial-card :global(.page-title h1) {
-    font-size: 40px;
+    font-size: 26px;
     font-weight: 800;
-    letter-spacing: -0.04em;
-    line-height: 1;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
     color: #fff;
   }
   .spatial-card :global(.page-title p) {
-    margin-top: 8px;
-    font-size: 13.5px;
-    color: rgba(255, 255, 255, 0.72);
+    margin-top: 4px;
+    font-size: 12px;
+    color: rgba(255, 214, 148, 0.80);
   }
   /* Borderless editorial bottom-line inputs (no clunky rounded gray boxes!) */
   .spatial-card :global(.search),

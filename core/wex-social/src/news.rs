@@ -91,13 +91,13 @@ pub fn get_bundled_release_notes() -> Vec<ReleaseNoteVersion> {
             version: format!("v{}", env!("CARGO_PKG_VERSION")),
             internal_version: env!("CARGO_PKG_VERSION").to_string(),
             date_text: "27 декабря 2026".to_string(),
-            short_title: "Открытые 3D-меню в мире и спокойная камера".to_string(),
+            short_title: "Физические 3D-доски в мире и плавные анимации".to_string(),
             is_current: true,
             items: vec![
-                ReleaseNoteItem::parse("[Новое] Все 5 меню постоянно парят на своих местах в 3D-мире и видны издалека — клик по любому меню подлетает камерой прямо к нему"),
-                ReleaseNoteItem::parse("[Улучшено] Полный редизайн подстраниц без тёмных коробок и рамок — открытая типографика, вкладки с подчёркиванием и компактные «Настройки» без боковой панели"),
-                ReleaseNoteItem::parse("[Исправлено] Убрана невидимая обрезка наклонённых меню под верхней шапкой окна"),
-                ReleaseNoteItem::parse("[Исправлено] Камера больше не двигается при движении мыши"),
+                ReleaseNoteItem::parse("[Новое] Построены 5 реальных деревянных 3D-досок прямо в Minecraft-сцене с крышей dark prismarine, каменными опорами и фонариками"),
+                ReleaseNoteItem::parse("[Новое] Все 5 меню точно привязаны угол-в-угол к экранам Wex_Screen_* в GLB с честной перспективой и видом с обратной стороны"),
+                ReleaseNoteItem::parse("[Улучшено] Перенастроены все 5 камер на уровне глаз с мягким кинематографичным пролётом"),
+                ReleaseNoteItem::parse("[Улучшено] Добавлены плавные spring-анимации появления досок, переключения вкладок и hover-отклик кнопок"),
             ],
         },
         ReleaseNoteVersion {

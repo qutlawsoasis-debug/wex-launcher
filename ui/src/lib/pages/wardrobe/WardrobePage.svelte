@@ -472,6 +472,8 @@
           {/each}
         </div>
         <div class="wd-body" role="tabpanel">
+          {#key tab}
+          <div class="tab-anim">
           {#if tab === 'skins'}
             <div class="upload-bar">
               <button type="button" class="btn blue upload-pill" onclick={uploadSkin} disabled={busy}>
@@ -568,6 +570,8 @@
               {/if}
             {/if}
           {/if}
+          </div>
+          {/key}
         </div>
       </section>
     </div>
@@ -1212,69 +1216,57 @@
     position: absolute;
     left: 50%;
     top: 50%;
-    width: min(336px, calc(100vw - 48px));
-    max-height: calc(100vh - 148px);
+    width: 320px;
+    height: 400px;
     will-change: transform, opacity;
     transform-origin: center center;
     visibility: hidden;
     opacity: 0;
     pointer-events: none;
   }
-  /* Invisible feathered atmospheric scrim + delicate right-edge spatial spine (zero box!) */
-  .wd-spatial-center::before {
-    content: '';
-    position: absolute;
-    inset: -72px -88px;
-    background: radial-gradient(
-      ellipse at center,
-      rgba(5, 7, 12, 0.58) 0%,
-      rgba(5, 7, 12, 0.28) 48%,
-      transparent 78%
-    );
-    pointer-events: none;
-    z-index: -1;
+  @keyframes wdSettle {
+    0% { opacity: 0; transform: translateY(10px) scale(0.97); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
   }
-  .wd-spatial-center::after {
-    content: '';
-    position: absolute;
-    right: -16px;
-    top: 8%;
-    bottom: 8%;
-    width: 1px;
-    background: linear-gradient(
-      to bottom,
-      transparent,
-      rgba(255, 255, 255, 0.48) 22%,
-      rgba(255, 255, 255, 0.48) 78%,
-      transparent
-    );
-    pointer-events: none;
+  @keyframes tabSlide {
+    0% { opacity: 0; transform: translateY(8px); }
+    100% { opacity: 1; transform: translateY(0); }
   }
-  /* Pure open-air floating Wardrobe menu — zero card box, zero dashed borders. */
-  .wd-panel.wd-float {
-    min-height: 0;
-    max-height: calc(100vh - 148px);
-    overflow-y: auto;
-    padding: 8px 4px 14px;
-    background: transparent;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
+  .tab-anim {
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    text-shadow:
-      0 3px 20px rgba(0, 0, 0, 0.72),
-      0 1px 4px rgba(0, 0, 0, 0.85);
-    scrollbar-width: none;
+    gap: 12px;
+    animation: tabSlide 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
-  .wd-panel.wd-float::-webkit-scrollbar {
-    display: none;
+  /* Fits corner-to-corner inside the real 3D wooden Wardrobe frame (320×400 = 1.92×2.40m). */
+  .wd-panel.wd-float {
+    width: 320px;
+    height: 400px;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 18px 18px 16px;
+    background: rgba(10, 13, 19, 0.78);
+    border: 0;
+    border-radius: 3px;
+    box-shadow: inset 0 1px 0 rgba(255, 214, 148, 0.24);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+    animation: wdSettle 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .wd-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
   .wd-title h1 {
-    font-size: 38px;
+    font-size: 24px;
     font-weight: 800;
-    letter-spacing: -0.04em;
+    letter-spacing: -0.03em;
     line-height: 1;
     color: #fff;
   }

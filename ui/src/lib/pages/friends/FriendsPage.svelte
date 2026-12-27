@@ -155,6 +155,8 @@
     <button type="button" role="tab" aria-selected={tab === 'cloud'} onclick={() => (tab = 'cloud')}>{t('friends2.tab_cloud')}</button>
   </div>
   <div class="body" role="tabpanel">
+    {#key tab}
+    <div class="ftab-anim">
     {#if tab === 'rooms'}
       <RoomsTab />
     {:else if tab === 'server'}
@@ -262,10 +264,19 @@
         <div class="panel"><p class="empty"><b>{t('friends2.none_yet')}</b> {t('friends2.none_yet_d')}</p></div>
       {/if}
     {/if}
+    </div>
+    {/key}
   </div>
 </div>
 
 <style>
+  @keyframes fTabSlide {
+    0% { opacity: 0; transform: translateY(8px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  .ftab-anim {
+    animation: fTabSlide 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
   .page-title h1 {
     font-size: var(--t-t1);
     font-weight: var(--w-display);

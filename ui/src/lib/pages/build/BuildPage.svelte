@@ -140,6 +140,8 @@
       {/each}
     </div>
     <div class="panel-body" id="bpanel" role="tabpanel" aria-labelledby="btab-{tab}">
+      {#key tab}
+      <div class="btab-anim">
       {#if tab === 'mods'}<ModsTab />
       {:else if tab === 'worlds'}<WorldsTab />
       {:else if tab === 'packs'}<PacksTab />
@@ -147,49 +149,53 @@
       {:else if tab === 'shots'}<ShotsTab />
       {:else if tab === 'backups'}<BackupsTab />
       {:else}<SettingsTab {version} />{/if}
+      </div>
+      {/key}
     </div>
   </div>
 </section>
 
 <style>
+  @keyframes bTabSlide {
+    0% { opacity: 0; transform: translateY(8px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  .btab-anim {
+    animation: bTabSlide 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
   .build-shell {
     width: 100%;
-    max-height: calc(100vh - 148px);
+    height: 100%;
     overflow-y: auto;
-    padding: 8px 12px 14px 4px;
-    border-radius: 0;
+    padding: 18px 22px 16px;
+    border-radius: 3px;
     background: transparent;
     border: 0;
     box-shadow: none;
     display: flex;
     flex-direction: column;
-    gap: 16px;
-    text-shadow:
-      0 3px 20px rgba(0, 0, 0, 0.72),
-      0 1px 4px rgba(0, 0, 0, 0.85);
-    scrollbar-width: none;
-  }
-  .build-shell::-webkit-scrollbar {
-    display: none;
+    gap: 10px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
   }
   .build-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: 12px;
     flex-wrap: wrap;
   }
   .build-id h1 {
-    font-size: 40px;
+    font-size: 26px;
     font-weight: 800;
-    letter-spacing: -0.04em;
-    line-height: 1;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
     color: #fff;
   }
   .build-meta {
-    margin: 8px 0 0;
-    font-size: 13px;
-    color: rgba(255, 255, 255, 0.74);
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: rgba(255, 214, 148, 0.80);
     display: flex;
     flex-wrap: wrap;
     gap: 6px;

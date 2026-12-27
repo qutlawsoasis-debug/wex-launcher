@@ -27,20 +27,22 @@
   import { toSkinCanvas } from '../pages/wardrobe/skinRig';
   import { wardrobe } from '../pages/wardrobe/wardrobe.svelte';
 
-  // World-space floating menu anchor specs relative to each destination Cam_*.
-  // ALL 5 menus stay permanently suspended in the 3D world simultaneously!
-  const SPATIAL_SPECS: Record<string, { cam: string; dist: number; side: number; up: number; yawDeg: number; pitchDeg?: number }> = {
-    builds:   { cam: 'Cam_Builds',   dist: 5.4, side: -1.10, up: -0.08, yawDeg: 13,  pitchDeg: 1.5 },
-    servers:  { cam: 'Cam_Servers',  dist: 5.6, side: -1.35, up: -0.06, yawDeg: 13,  pitchDeg: 1.5 },
-    friends:  { cam: 'Cam_Friends',  dist: 5.0, side: -1.10, up: -0.02, yawDeg: 14,  pitchDeg: 1 },
-    wardrobe: { cam: 'Cam_Wardrobe', dist: 4.9, side: 1.38,  up: 0.16,  yawDeg: -15, pitchDeg: 1 },
-    options:  { cam: 'Cam_Settings', dist: 5.8, side: -0.82, up: -0.10, yawDeg: 10,  pitchDeg: 1.5 },
+  // Natural unscaled DOM pixel sizes matching the EXACT aspect ratios of Wex_Screen_* in wex_scene.glb.
+  const BOARD_DOM_SIZE: Record<string, { domW: number; domH: number; fallbackW: number; fallbackH: number }> = {
+    builds:   { domW: 524, domH: 340, fallbackW: 3.05, fallbackH: 1.98 },
+    servers:  { domW: 524, domH: 340, fallbackW: 3.05, fallbackH: 1.98 },
+    friends:  { domW: 524, domH: 340, fallbackW: 2.98, fallbackH: 1.94 },
+    wardrobe: { domW: 320, domH: 400, fallbackW: 1.92, fallbackH: 2.40 },
+    options:  { domW: 540, domH: 346, fallbackW: 3.16, fallbackH: 2.02 },
   };
 
   interface SpatialAnchor {
     pos: THREE.Vector3;
     quat: THREE.Quaternion;
-    dist: number;
+    w: number;
+    h: number;
+    domW: number;
+    domH: number;
   }
 
   const CAMERA_FOR_ROUTE: Record<string, string> = {
@@ -825,6 +827,8 @@
     const tmpInvCam = new THREE.Quaternion();
     const tmpRelPos = new THREE.Vector3();
     const tmpRelQuat = new THREE.Quaternion();
+    const tmpNormal = new THREE.Vector3();
+    const tmpToBoard = new THREE.Vector3();
     const tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
     const RAD2DEG = 180 / Math.PI;
 
@@ -836,66 +840,65 @@
 
       tmpInvCam.copy(camera.quaternion).invert();
 
-      for (const key of Object.keys(SPATIAL_SPECS)) {
+      for (const key of Object.keys(BOARD_DOM_SIZE)) {
         const sink = getSpatialSink(key);
         if (!sink) continue;
         const anchor = spatialAnchors.get(key);
         const isActive = key === activeKey;
 
         if (!anchor) {
-          // Before GLB finishes streaming, keep only the active menu cleanly positioned.
-          if (isActive) {
-            const yaw = SPATIAL_SPECS[key].yawDeg;
-            const tx = key === 'wardrobe' ? vw * 0.20 : -vw * 0.12;
-            sink(
-              `translate3d(calc(-50% + ${tx.toFixed(0)}px), -50%, 0) perspective(${focalPx.toFixed(0)}px) rotateY(${yaw}deg)`,
-              1,
-              900,
-              true,
-              true
-            );
-          } else {
-            sink('translate3d(-50%, -50%, 0) scale(0.4)', 0, 1, false, false);
-          }
+          sink('translate3d(-50%, -50%, 0) scale(0.4)', 0, 1, false, false);
           continue;
         }
 
         tmpRelPos.copy(anchor.pos).sub(camera.position).applyQuaternion(tmpInvCam);
         const z = -tmpRelPos.z;
-        if (z <= 0.65) {
+        if (z <= 0.7) {
           sink('translate3d(-50%, -50%, 0) scale(0.4)', 0, 1, false, false);
           continue;
         }
+
         const sx = (tmpRelPos.x / z) * focalPx;
         const sy = (-tmpRelPos.y / z) * focalPx;
-
-        // Cull menus completely outside viewport margins so WebView2 skips painting them.
-        if (!isActive && (Math.abs(sx) > vw * 0.85 || Math.abs(sy) > vh * 0.85)) {
+        if (!isActive && (Math.abs(sx) > vw * 0.9 || Math.abs(sy) > vh * 0.9)) {
           sink('translate3d(-50%, -50%, 0) scale(0.4)', 0, 1, false, false);
           continue;
         }
 
-        const sc = Math.min(1.06, Math.max(isActive ? 0.36 : 0.26, anchor.dist / z));
         tmpRelQuat.copy(tmpInvCam).multiply(anchor.quat);
-        tmpEuler.setFromQuaternion(tmpRelQuat, 'YXZ');
+        // Hide UI if viewer is behind or almost edge-on to the wooden notice board!
+        tmpNormal.set(0, 0, 1).applyQuaternion(tmpRelQuat);
+        tmpToBoard.copy(tmpRelPos).normalize();
+        const facing = -tmpNormal.dot(tmpToBoard);
+        if (facing < 0.08) {
+          sink('translate3d(-50%, -50%, 0) scale(0.4)', 0, 1, false, false);
+          continue;
+        }
 
+        // Exact 1:1 perspective projection gluing HTML controls corner-to-corner inside the GLB wooden frame!
+        const pxPerMeter = focalPx / z;
+        const sc = Math.min(1.65, Math.max(0.08, ((anchor.w * pxPerMeter) / anchor.domW + (anchor.h * pxPerMeter) / anchor.domH) * 0.5));
+        const persp = Math.max(120, focalPx / sc);
+
+        tmpEuler.setFromQuaternion(tmpRelQuat, 'YXZ');
         const rx = -tmpEuler.x * RAD2DEG;
         const ry = tmpEuler.y * RAD2DEG;
         const rz = -tmpEuler.z * RAD2DEG;
 
-        // Distance fade: active menu shines crisply; distant menus float naturally in the world.
-        const distRatio = z / anchor.dist;
-        const opacity = isActive
-          ? distRatio > 2.6 ? Math.max(0.25, 1 - (distRatio - 2.6) / 1.5) : 1
-          : Math.max(0.32, Math.min(0.86, 1 - (z - anchor.dist) / 68));
+        // Crisp legibility up close; natural gentle dimming at distance & grazing angles.
+        const distFade = isActive
+          ? z > 18 ? Math.max(0.35, 1 - (z - 18) / 14) : 1
+          : Math.max(0.38, Math.min(0.92, 1 - (z - 8) / 52));
+        const angleFade = Math.min(1, Math.max(0, (facing - 0.08) / 0.28));
+        const opacity = distFade * angleFade;
         const zIndex = isActive ? 980 : Math.max(10, Math.round(900 - z * 10));
-        const interactive = isActive ? opacity > 0.35 : opacity > 0.25;
+        const interactive = isActive ? opacity > 0.35 : opacity > 0.2;
 
         sink(
-          `translate3d(calc(-50% + ${sx.toFixed(1)}px), calc(-50% + ${sy.toFixed(1)}px), 0) scale(${sc.toFixed(3)}) perspective(${focalPx.toFixed(0)}px) rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg)`,
+          `translate3d(calc(-50% + ${sx.toFixed(1)}px), calc(-50% + ${sy.toFixed(1)}px), 0) scale(${sc.toFixed(4)}) perspective(${persp.toFixed(0)}px) rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg)`,
           Math.min(1, Math.max(0, opacity)),
           zIndex,
-          true,
+          opacity > 0.04,
           interactive
         );
       }
@@ -1079,27 +1082,37 @@
         gltf.cameras.forEach(extractCamera);
         root.traverse(extractCamera);
 
-        // Build exact 3D world-space anchor planes for every subpage menu right in front of its camera!
-        const upAxis = new THREE.Vector3(0, 1, 0);
-        const rightAxis = new THREE.Vector3(1, 0, 0);
-        const yawQ = new THREE.Quaternion();
-        const pitchQ = new THREE.Quaternion();
-        for (const [key, spec] of Object.entries(SPATIAL_SPECS)) {
-          const p = presets.get(spec.cam);
-          if (!p) continue;
-          const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(p.quat);
-          const right = new THREE.Vector3(1, 0, 0).applyQuaternion(p.quat);
-          const up = new THREE.Vector3(0, 1, 0).applyQuaternion(p.quat);
-          const pos = p.pos
-            .clone()
-            .addScaledVector(fwd, spec.dist)
-            .addScaledVector(right, spec.side)
-            .addScaledVector(up, spec.up);
-          yawQ.setFromAxisAngle(upAxis, THREE.MathUtils.degToRad(spec.yawDeg));
-          pitchQ.setFromAxisAngle(rightAxis, THREE.MathUtils.degToRad(spec.pitchDeg ?? 0));
-          const quat = p.quat.clone().multiply(yawQ).multiply(pitchQ);
-          spatialAnchors.set(key, { pos, quat, dist: spec.dist });
-        }
+        // Extract EXACT physical 3D notice board screen transforms & sizes straight from wex_scene.glb!
+        // Verified against GLB binary: parent Wex_Board_* has +X right, +Y up, +Z straight out front;
+        // child Wex_Screen_* geometry lies in local XZ (width=X, height=Z) rotated +90° around X.
+        const tmpScale = new THREE.Vector3();
+        const tmpFwd = new THREE.Vector3();
+        root.traverse((obj) => {
+          if (!obj.name.startsWith('Wex_Screen_')) return;
+          const key = obj.name.slice('Wex_Screen_'.length);
+          const cfg = BOARD_DOM_SIZE[key];
+          if (!cfg) return;
+          const pos = new THREE.Vector3();
+          const quat = new THREE.Quaternion();
+          obj.matrixWorld.decompose(pos, quat, tmpScale);
+          if (obj.parent) {
+            obj.parent.getWorldQuaternion(quat);
+          }
+          let w = cfg.fallbackW;
+          let h = cfg.fallbackH;
+          if (obj instanceof THREE.Mesh && obj.geometry) {
+            obj.geometry.computeBoundingBox();
+            const bb = obj.geometry.boundingBox;
+            if (bb) {
+              w = Math.max(0.5, (bb.max.x - bb.min.x) * tmpScale.x);
+              h = Math.max(0.5, (bb.max.z - bb.min.z) * tmpScale.z);
+            }
+          }
+          // Sit 2cm in front of the recessed dark slate inside the 14cm spruce frame.
+          tmpFwd.set(0, 0, 1).applyQuaternion(quat);
+          pos.addScaledVector(tmpFwd, 0.025);
+          spatialAnchors.set(key, { pos, quat, w, h, domW: cfg.domW, domH: cfg.domH });
+        });
 
         root.traverse((obj) => {
           if (!(obj instanceof THREE.Mesh)) return;
@@ -1128,7 +1141,18 @@
               tex.needsUpdate = true;
             }
 
-            if (lower.includes('water')) {
+            if (lower.includes('wex_boardslate')) {
+              mat.color.set('#0b0e15');
+              mat.roughness = 0.78;
+              mat.metalness = 0.06;
+              obj.castShadow = false;
+            } else if (lower.includes('wex_lanternglow')) {
+              mat.color.set('#ffd284');
+              mat.emissive.set('#ffae38');
+              mat.emissiveIntensity = 2.4;
+              mat.roughness = 0.2;
+              obj.castShadow = false;
+            } else if (lower.includes('water')) {
               mat.transparent = true;
               mat.opacity = 0.72;
               mat.roughness = 0.14;
@@ -1211,7 +1235,7 @@
         return;
       }
 
-      const alpha = 1 - Math.exp(-3.4 * dt);
+      const alpha = 1 - Math.exp(-2.8 * dt);
       curPos.lerp(tgtPos, alpha);
       curQuat.slerp(tgtQuat, alpha);
       curFov += (tgtFov - curFov) * alpha;
