@@ -10,7 +10,7 @@
   import { launch, readiness } from '../../shell/launch.svelte';
   import { toasts } from '../../shell/toast.svelte';
   import { indicator } from '../../shell/indicator';
-  import { triggerPageFlip } from '../../shell/bookBridge';
+  import { captureBookFlip, triggerPageFlip } from '../../shell/bookBridge';
   import { formatError } from '../../design/errors';
   import { motionReduced, WexMotion } from '../../design/wex-tokens';
   import { t, tn } from '../../i18n';
@@ -79,6 +79,7 @@
   function selectTab(next: BuildTab) {
     if (next === tab) return;
     const dir: 1 | -1 = BUILD_TABS.indexOf(next) >= BUILD_TABS.indexOf(tab) ? 1 : -1;
+    captureBookFlip(dir);
     tab = next;
     triggerPageFlip(dir);
   }

@@ -26,7 +26,7 @@
   opacity: 0;
   pointer-events: none;
   background: transparent;
-  overflow: hidden;
+  overflow: visible;
   transition: opacity 150ms ease;
 
   /* Literary serif manuscript ink tokens (zero dark-UI leaks across all subtabs!) */
@@ -683,4 +683,75 @@
 /* Crisp serif scale inside Range sliders & Monograms */
 .book-overlay input[type='range'] {
   accent-color: #7f241c;
+}
+
+/* ---- Real-content 3D turning page overlay (synced 1:1 with Book3D flip curve) ---- */
+.book-overlay[data-flipping='true'] {
+  transition: none !important;
+}
+
+.book-overlay[data-flipping='true'] .btab-anim,
+.book-overlay[data-flipping='true'] .ftab-anim,
+.book-overlay[data-flipping='true'] .tab-anim,
+.book-overlay[data-flipping='true'] .sgroup {
+  animation: none !important;
+}
+
+.book-flip-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  transform-style: preserve-3d;
+}
+
+.book-flip-col {
+  position: absolute;
+  top: 50px;
+  bottom: 54px;
+  width: 428px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 2px 8px 6px;
+  border-radius: 2px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.book-flip-col.flip-left {
+  left: 56px;
+  padding-right: 12px;
+  transform-origin: right center;
+}
+
+.book-flip-col.flip-right {
+  right: 56px;
+  padding-left: 12px;
+  transform-origin: left center;
+}
+
+.book-flip-shade {
+  position: absolute;
+  top: 46px;
+  bottom: 50px;
+  width: 438px;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+}
+
+.book-flip-shade.shade-left {
+  left: 50px;
+  background: linear-gradient(to left, rgba(46, 26, 10, 0.58) 0%, rgba(46, 26, 10, 0.16) 45%, transparent 100%);
+}
+
+.book-flip-shade.shade-right {
+  right: 50px;
+  background: linear-gradient(to right, rgba(46, 26, 10, 0.58) 0%, rgba(46, 26, 10, 0.16) 45%, transparent 100%);
 }

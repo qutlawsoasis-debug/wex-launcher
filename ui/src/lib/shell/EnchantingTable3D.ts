@@ -273,10 +273,10 @@ export class EnchantingTable3D {
     const tgt = this.targetOpen ? 1 : 0;
     this.openAmt += (tgt - this.openAmt) * Math.min(1, 5.8 * dt);
 
-    const pulse = Math.sin(this.clockT * 2.8) * 0.10;
-    this.topMat.emissiveIntensity = THREE.MathUtils.lerp(0.55, 1.05, this.openAmt) + pulse * 0.5;
-    this.sideMat.emissiveIntensity = THREE.MathUtils.lerp(0.45, 0.85, this.openAmt) + pulse * 0.4;
-    this.tableGlow.intensity = THREE.MathUtils.lerp(0.55, 1.35, this.openAmt) + pulse;
+    const pulse = Math.sin(this.clockT * 2.8) * 0.08;
+    this.topMat.emissiveIntensity = THREE.MathUtils.lerp(0.36, 0.68, this.openAmt) + pulse * 0.4;
+    this.sideMat.emissiveIntensity = THREE.MathUtils.lerp(0.30, 0.56, this.openAmt) + pulse * 0.35;
+    this.tableGlow.intensity = THREE.MathUtils.lerp(0.45, 1.05, this.openAmt) + pulse;
 
     for (const r of this.runes) {
       r.angle += dt * r.speed * (1 + this.openAmt * 0.75);

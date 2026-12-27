@@ -822,7 +822,8 @@ export class Book3D {
     const k = `${side}:${ch}`;
     let tex = this.turnTexCache.get(k);
     if (!tex) {
-      tex = new THREE.CanvasTexture(makeParchmentCanvas(side, ch, true));
+      // Clean parchment without fake gray bar lines — real HTML text rides ON the turning page!
+      tex = new THREE.CanvasTexture(makeParchmentCanvas(side, ch, false));
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.magFilter = THREE.LinearFilter;
@@ -917,7 +918,7 @@ export class Book3D {
   }
 
   triggerMiniFlip(dir: 1 | -1) {
-    if (!this.isOpen || this.flipping) return;
+    if (!this.isOpen) return;
     this.startFlip(this.activeChapter, this.activeChapter, dir);
   }
 
@@ -929,7 +930,7 @@ export class Book3D {
 
     const angle = eased * Math.PI;
     const wave = Math.sin(eased * Math.PI);
-    const curlAmp = -this.flipDir * wave * 0.30;
+    const curlAmp = -this.flipDir * wave * 0.14;
 
     const deform = (
       geo: THREE.PlaneGeometry,
@@ -1015,13 +1016,13 @@ export class Book3D {
     }
 
     // Front & center directly hovering above the real vanilla Enchanting Table!
-    this.tmpGoalPos.set(this.tableAnchor.x, this.tableAnchor.y + 0.49 + bob, this.tableAnchor.z);
+    this.tmpGoalPos.set(this.tableAnchor.x, this.tableAnchor.y + 0.45 + bob, this.tableAnchor.z);
     this.tmpGoalQuat.copy(camera.quaternion);
     const dist = Math.max(0.8, this.tmpGoalPos.distanceTo(camera.position));
     const baseW = (SPREAD_W / dist) * focalPx;
     const baseH = (SPREAD_H / dist) * focalPx;
-    // Match real pedestal width (~1.0m) while staying crisp & readable on every screen ratio!
-    const fit = Math.min(0.90, Math.max(0.62, Math.min((vw * 0.78) / Math.max(1, baseW), (vh * 0.62) / Math.max(1, baseH))));
+    // Match real pedestal width (~1.0m) while leaving room above for ALL 5 swallowtail ribbons!
+    const fit = Math.min(0.86, Math.max(0.60, Math.min((vw * 0.76) / Math.max(1, baseW), (vh * 0.59) / Math.max(1, baseH))));
     return { focalPx, tgtScale: fit, isWard: false, rotYDeg: 0 };
   }
 
@@ -1168,8 +1169,9 @@ export class Book3D {
     const widthPx = (SPREAD_W * this.curScale / zC) * focalPx;
     const heightPx = (SPREAD_H * this.curScale / zC) * focalPx;
 
-    const settledOpacity = this.isOpen && !this.flipping
-      ? Math.max(0, Math.min(1, (this.openAmt - 0.62) / 0.35)) * this.settleFade
+    // Keep real text ALWAYS visible on the pages while flipping (zero blank flash!).
+    const settledOpacity = this.isOpen
+      ? Math.max(0, Math.min(1, (this.openAmt - 0.58) / 0.36))
       : 0;
 
     // Closed spinning book click hotspot (Home screen in Enchanting Table mode)
@@ -1187,7 +1189,7 @@ export class Book3D {
       flipDir: this.flipDir,
       flipProgress: this.flipping ? this.flipT : 0,
       opacity: settledOpacity,
-      interactive: settledOpacity > 0.65,
+      interactive: !this.flipping && settledOpacity > 0.65,
       perspPx: focalPx,
       closedLeftPx: cx,
       closedTopPx: cy,

@@ -647,6 +647,9 @@
         bf.heightPx,
         bf.rotYDeg,
         bf.wingDeg,
+        bf.flipping,
+        bf.flipDir,
+        bf.flipProgress,
         bf.opacity,
         bf.interactive,
         bf.perspPx

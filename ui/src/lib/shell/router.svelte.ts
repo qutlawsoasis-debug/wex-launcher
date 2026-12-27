@@ -6,6 +6,20 @@
 
 import { tick } from 'svelte';
 import { motionReduced } from '../design/wex-tokens';
+import { captureBookFlip } from './bookBridge';
+
+const CHAPTER_ORDER_KEY: Record<string, number> = {
+  builds: 0,
+  servers: 1,
+  friends: 2,
+  wardrobe: 3,
+  options: 4,
+};
+
+function bookChapterIdx(r: string): number {
+  if (r.startsWith('build-')) return 0;
+  return r in CHAPTER_ORDER_KEY ? CHAPTER_ORDER_KEY[r] : -1;
+}
 
 export type Section = 'home' | 'servers' | 'friends' | 'wardrobe' | 'options';
 export type Route = Section | `build-${string}`;
@@ -52,6 +66,16 @@ class Router {
       this.version++;
       this.writeHash();
     };
+    const fromCh = bookChapterIdx(this.route);
+    const toCh = bookChapterIdx(next);
+    const bookToBook = fromCh >= 0 && toCh >= 0;
+    if (bookToBook) {
+      // Snapshot outgoing real book pages BEFORE Svelte unmounts them; skip ViewTransition cross-fade!
+      captureBookFlip(toCh >= fromCh ? 1 : -1);
+      apply();
+      return;
+    }
+
     // The old page fades out through View Transitions (reference: vt-out); the new
     // one rises block by block (stagger). Skipped under Reduce Motion.
     const doc = typeof document !== 'undefined' ? (document as Document & { startViewTransition?: (cb: () => Promise<void>) => unknown }) : null;

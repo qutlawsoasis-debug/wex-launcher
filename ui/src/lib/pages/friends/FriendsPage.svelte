@@ -16,7 +16,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { indicator } from '../../shell/indicator';
-  import { triggerPageFlip } from '../../shell/bookBridge';
+  import { captureBookFlip, triggerPageFlip } from '../../shell/bookBridge';
   import { toasts } from '../../shell/toast.svelte';
   import { call } from '../../shell/ipc';
   import { formatError } from '../../design/errors';
@@ -136,6 +136,7 @@
   function selectTab(next: 'friends' | 'rooms' | 'server' | 'cloud') {
     if (next === tab) return;
     const dir: 1 | -1 = FR_TABS.indexOf(next) >= FR_TABS.indexOf(tab) ? 1 : -1;
+    captureBookFlip(dir);
     tab = next;
     triggerPageFlip(dir);
   }
