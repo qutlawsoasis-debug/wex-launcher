@@ -43,6 +43,7 @@
 
   let verDir = $state<1 | -1>(1);
   let prevVerText = $state('');
+  let verSeq = $state(0);
   let verListEl: HTMLElement | undefined = $state();
   let indLeft = $state(0);
   let indWidth = $state(0);
@@ -64,6 +65,7 @@
   async function choose(b: Build) {
     if (launch.busy || b.id === builds.selectedId) return;
     prevVerText = displayVer;
+    verSeq += 1;
     const i0 = builds.list.findIndex((x) => x.id === builds.selectedId);
     const i1 = builds.list.findIndex((x) => x.id === b.id);
     verDir = i1 >= i0 ? 1 : -1;
@@ -120,11 +122,19 @@
       {#if displayVer}
         <h1 class="ver-digits" aria-label={displayVer}>
           {#each verChars as ch, idx (idx)}
-            {@const changed = prevVerText !== '' && prevVerText !== displayVer && prevVerText[idx] !== ch}
-            <span class="digit-slot" aria-hidden="true">
-              {#key changed ? `${displayVer}-${idx}-${ch}` : ch}
-                <span class="digit-char" class:digit-in={changed} class:digit-down={changed && verDir < 0}>{ch}</span>
-              {/key}
+            {@const oldCh = prevVerText[idx] ?? ''}
+            {@const changed = verSeq > 0 && prevVerText !== '' && prevVerText !== displayVer && oldCh !== ch}
+            <span class="digit-slot" class:rolling={changed} aria-hidden="true">
+              {#if changed}
+                {#key `${verSeq}-${idx}-out`}
+                  <span class="digit-char digit-out" class:down={verDir < 0}>{oldCh}</span>
+                {/key}
+                {#key `${verSeq}-${idx}-in`}
+                  <span class="digit-char digit-in" class:down={verDir < 0}>{ch}</span>
+                {/key}
+              {:else}
+                <span class="digit-char">{ch}</span>
+              {/if}
             </span>
           {/each}
         </h1>
@@ -232,7 +242,7 @@
     border-radius: 2px;
     background: linear-gradient(90deg, #e6aa52, #f5cf84);
     box-shadow: 0 0 10px rgba(230, 170, 82, 0.55);
-    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), width 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), width 380ms cubic-bezier(0.22, 1, 0.36, 1);
     pointer-events: none;
   }
 
@@ -262,17 +272,25 @@
   }
 
   .ver-title-wrap {
-    overflow: hidden;
+    overflow: visible;
     padding: 4px 10px;
   }
 
-  @keyframes digitUp {
-    0% { opacity: 0; transform: translateY(72%); }
+  @keyframes digitInUp {
+    0% { opacity: 0; transform: translateY(52%); }
     100% { opacity: 1; transform: translateY(0); }
   }
-  @keyframes digitDown {
-    0% { opacity: 0; transform: translateY(-72%); }
+  @keyframes digitOutUp {
+    0% { opacity: 1; transform: translateY(0); }
+    100% { opacity: 0; transform: translateY(-52%); }
+  }
+  @keyframes digitInDown {
+    0% { opacity: 0; transform: translateY(-52%); }
     100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes digitOutDown {
+    0% { opacity: 1; transform: translateY(0); }
+    100% { opacity: 0; transform: translateY(52%); }
   }
   @keyframes statusFade {
     0% { opacity: 0; }
@@ -293,19 +311,33 @@
   }
 
   .digit-slot {
-    display: inline-block;
+    position: relative;
+    display: inline-grid;
     overflow: hidden;
-    line-height: 1;
-    padding: 2px 0;
+    line-height: 1.04;
+    padding: 4px 0;
+  }
+  .digit-slot.rolling {
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 16%, #000 84%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 16%, #000 84%, transparent 100%);
   }
   .digit-char {
+    grid-area: 1 / 1;
     display: inline-block;
+    will-change: transform, opacity;
   }
   .digit-char.digit-in {
-    animation: digitUp 240ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+    animation: digitInUp 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
-  .digit-char.digit-in.digit-down {
-    animation-name: digitDown;
+  .digit-char.digit-in.down {
+    animation-name: digitInDown;
+  }
+  .digit-char.digit-out {
+    pointer-events: none;
+    animation: digitOutUp 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .digit-char.digit-out.down {
+    animation-name: digitOutDown;
   }
 
   .status {
@@ -318,7 +350,7 @@
     text-shadow: 0 1px 10px rgba(10, 8, 6, 0.70);
   }
   .status.status-fade {
-    animation: statusFade 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: statusFade 340ms ease both;
   }
 
   .dot {

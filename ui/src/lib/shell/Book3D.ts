@@ -258,16 +258,15 @@ function getRawParchmentBase(side: 'left' | 'right'): HTMLCanvasElement {
   cv.height = H;
   const c = cv.getContext('2d')!;
 
-  // Warm cream vellum parchment base with deep realistic spine gully AO & deckled rim!
+  // Warm cream vellum parchment base with soft natural paper fold shading (no harsh black spine stripe!)
   const g = c.createLinearGradient(side === 'left' ? 0 : W, 0, side === 'left' ? W : 0, 0);
-  g.addColorStop(0.0, '#cbb07e');   // aged deckled outer edge
-  g.addColorStop(0.04, '#e5d1a6');
+  g.addColorStop(0.0, '#d2b888');   // aged deckled outer edge
+  g.addColorStop(0.04, '#e8d5ae');
   g.addColorStop(0.16, '#f4ead0');
-  g.addColorStop(0.68, side === 'left' ? '#f3e7c8' : '#efe2c0');
-  g.addColorStop(0.84, '#d9bf8e');
-  g.addColorStop(0.93, '#a4814e');
-  g.addColorStop(0.98, '#5f401f');
-  g.addColorStop(1.0, '#3a220e');   // deep bound spine crease shadow!
+  g.addColorStop(0.76, side === 'left' ? '#f3e7c8' : '#efe2c0');
+  g.addColorStop(0.89, '#dec696');
+  g.addColorStop(0.96, '#bd9a65');
+  g.addColorStop(1.0, '#967042');   // natural warm bound crease
   c.fillStyle = g;
   c.fillRect(0, 0, W, H);
 
@@ -607,7 +606,7 @@ export class Book3D {
   private flipping = false;
   private flipT = 0;
   private flipDir: 1 | -1 = 1;
-  private flipDuration = 0.56;
+  private flipDuration = 0.62;
   private pendingChapter: BookChapter = 'builds';
   private settleFade = 1;
 
@@ -716,17 +715,18 @@ export class Book3D {
     this.bookRim.position.set(1.8, 0.8, 1.2);
     this.group.add(this.bookRim);
 
-    // Real rounded leather spine cylinder (back -Z) + thin inner hinge strip + 5 raised binding cords!
+    // Hinge pages right at z = 0 so leftPage, rightPage & turning leaf share the exact same spine axis (0mm seam jump!).
+    const STACK_T = 0.072;
     const spineH = PAGE_H + COVER_PAD_Y * 2;
     const spineCyl = new THREE.Mesh(
       new THREE.CylinderGeometry(0.036, 0.036, spineH, 16, 1, false, Math.PI * 0.5, Math.PI),
       this.spineMat
     );
-    spineCyl.position.set(0, 0, -0.004);
+    spineCyl.position.set(0, 0, -STACK_T - 0.004);
     this.group.add(spineCyl);
 
     const innerHinge = new THREE.Mesh(new THREE.BoxGeometry(0.056, spineH, 0.012), this.spineMat);
-    innerHinge.position.set(0, 0, -0.006);
+    innerHinge.position.set(0, 0, -STACK_T - 0.006);
     this.group.add(innerHinge);
 
     for (const bandY of [-0.30, -0.15, 0, 0.15, 0.30]) {
@@ -734,7 +734,7 @@ export class Book3D {
         new THREE.BoxGeometry(0.072, 0.018, 0.014),
         leatherMat
       );
-      band.position.set(0, bandY, -0.038);
+      band.position.set(0, bandY, -STACK_T - 0.038);
       this.group.add(band);
     }
 
@@ -749,7 +749,7 @@ export class Book3D {
     for (const sy of [-1, 1] as const) {
       const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.064, 10), headBandMat);
       hb.rotation.z = Math.PI / 2;
-      hb.position.set(0, sy * (PAGE_H / 2 + 0.008), 0.006);
+      hb.position.set(0, sy * (PAGE_H / 2 + 0.008), -STACK_T + 0.006);
       this.group.add(hb);
     }
 
@@ -764,31 +764,31 @@ export class Book3D {
       fog: false,
     });
 
-    // Left cover wing (pivots around spine x=0)
+    // Left cover wing (top page inner edge pivots cleanly at (0, y, 0))
     this.group.add(this.leftWing);
     const lCover = new THREE.Mesh(
       new THREE.BoxGeometry(PAGE_W + COVER_PAD_X, spineH, COVER_T),
       leatherMat
     );
-    lCover.position.set(-(PAGE_W + COVER_PAD_X) / 2, 0, -COVER_T / 2);
+    lCover.position.set(-(PAGE_W + COVER_PAD_X) / 2, 0, -STACK_T - COVER_T / 2);
     this.leftWing.add(lCover);
     const lAo = new THREE.Mesh(new THREE.PlaneGeometry(PAGE_W + 0.088, PAGE_H + 0.088), boardAoMat);
-    lAo.position.set(-PAGE_W / 2 - 0.006, -0.006, 0.001);
+    lAo.position.set(-PAGE_W / 2 - 0.006, -0.006, -STACK_T + 0.001);
     this.leftWing.add(lAo);
-    this.addCornerClasps(this.leftWing, -1, brassMat);
+    this.addCornerClasps(this.leftWing, -1, brassMat, -STACK_T - COVER_T / 2);
 
-    // Right cover wing (pivots around spine x=0)
+    // Right cover wing (top page inner edge pivots cleanly at (0, y, 0))
     this.group.add(this.rightWing);
     const rCover = new THREE.Mesh(
       new THREE.BoxGeometry(PAGE_W + COVER_PAD_X, spineH, COVER_T),
       leatherMat
     );
-    rCover.position.set((PAGE_W + COVER_PAD_X) / 2, 0, -COVER_T / 2);
+    rCover.position.set((PAGE_W + COVER_PAD_X) / 2, 0, -STACK_T - COVER_T / 2);
     this.rightWing.add(rCover);
     const rAo = new THREE.Mesh(new THREE.PlaneGeometry(PAGE_W + 0.088, PAGE_H + 0.088), boardAoMat);
-    rAo.position.set(PAGE_W / 2 + 0.006, -0.006, 0.001);
+    rAo.position.set(PAGE_W / 2 + 0.006, -0.006, -STACK_T + 0.001);
     this.rightWing.add(rAo);
-    this.addCornerClasps(this.rightWing, 1, brassMat);
+    this.addCornerClasps(this.rightWing, 1, brassMat, -STACK_T - COVER_T / 2);
 
     // Dynamic layered page-edge blocks (inset slightly so top resting leaves overlap cleanly)
     this.leftStack = new THREE.Mesh(new THREE.BoxGeometry(PAGE_W - 0.004, PAGE_H - 0.004, 1), edgeMat);
@@ -874,7 +874,7 @@ export class Book3D {
           fog: false,
         })
       );
-      rm.position.set(0.14 + i * 0.095, PAGE_H / 2 - 0.022, 0.012);
+      rm.position.set(0.14 + i * 0.095, PAGE_H / 2 - 0.022, -STACK_T + 0.012);
       this.rightWing.add(rm);
       this.ribbonMeshes.push(rm);
     });
@@ -890,7 +890,7 @@ export class Book3D {
       fog: false,
     });
     this.tailRibbon = new THREE.Mesh(tailGeo, tailMat);
-    this.tailRibbon.position.set(0, -(PAGE_H / 2 - 0.006), -0.002);
+    this.tailRibbon.position.set(0, -(PAGE_H / 2 - 0.006), -STACK_T - 0.002);
     this.group.add(this.tailRibbon);
 
     // Real 24x8 vertex-bent curved 3D turning leaf (bottom corner peels organically ahead of top!)
@@ -948,12 +948,12 @@ export class Book3D {
     this.group.visible = false;
   }
 
-  private addCornerClasps(wing: THREE.Group, dir: 1 | -1, mat: THREE.Material) {
+  private addCornerClasps(wing: THREE.Group, dir: 1 | -1, mat: THREE.Material, zPos = -COVER_T / 2) {
     const outerX = dir * (PAGE_W + COVER_PAD_X - 0.011);
     const outerY = PAGE_H / 2 + COVER_PAD_Y - 0.011;
     for (const sy of [-1, 1] as Array<-1 | 1>) {
       const clasp = makeCornerClasp(mat, dir, sy);
-      clasp.position.set(outerX, sy * outerY, -COVER_T / 2);
+      clasp.position.set(outerX, sy * outerY, zPos);
       wing.add(clasp);
       this.claspMeshes.push(clasp);
     }
@@ -1024,7 +1024,7 @@ export class Book3D {
     this.flipFrontLiveTex.needsUpdate = true;
     this.flipBackLiveTex.needsUpdate = true;
     this.flipGroup.visible = this.openAmt > 0.25;
-    this.deformFlipLeaf(dir === 1 ? 0 : 1, 0.072 + 0.005);
+    this.deformFlipLeaf(dir === 1 ? 0 : 1, 0.0012);
   }
 
   getActiveChapter(): BookChapter {
@@ -1154,11 +1154,8 @@ export class Book3D {
         const cornerLead = this.flipDir * wave * (1 - v) * 0.11 * u;
         const theta = angle + curlAmp * u + cornerLead;
         const nx = Math.cos(theta) * bx - Math.sin(theta) * zBias;
-        const nz =
-          Math.sin(theta) * bx +
-          Math.cos(theta) * zBias +
-          stackOffsetZ +
-          Math.max(0, Math.sin(u * Math.PI)) * 0.036;
+        const arch = Math.pow(Math.max(0, Math.sin(u * Math.PI)), 0.78) * 0.036;
+        const nz = Math.sin(theta) * bx + Math.cos(theta) * zBias + stackOffsetZ + arch;
         pos.setX(i, nx);
         pos.setZ(i, nz);
       }
@@ -1166,8 +1163,8 @@ export class Book3D {
       geo.computeVertexNormals();
     };
 
-    deform(this.flipFrontGeo, this.flipFrontBaseX, this.flipFrontBaseY, 0.0025);
-    deform(this.flipBackGeo, this.flipBackBaseX, this.flipBackBaseY, -0.0025);
+    deform(this.flipFrontGeo, this.flipFrontBaseX, this.flipFrontBaseY, 0.0008);
+    deform(this.flipBackGeo, this.flipBackBaseX, this.flipBackBaseY, -0.0008);
   }
 
   private computeClassicTarget(camera: THREE.PerspectiveCamera, vw: number, vh: number) {
@@ -1402,15 +1399,15 @@ export class Book3D {
     // Gentle living sway on the hanging crimson silk bookmark tail
     this.tailRibbon.rotation.z = Math.sin(this.clockT * 1.45) * 0.055;
 
-    // Keep left & right page stacks balanced & fixed so pages stay 100% level & aligned across ALL chapters!
+    // Keep left & right page top surfaces locked exactly at (0, y, 0) so resting pages & turning leaf NEVER separate or snap!
     const chIdx = CHAPTER_ORDER.indexOf(this.pendingChapter);
     const fixedThick = 0.072;
     this.leftStack.scale.z = fixedThick;
-    this.leftStack.position.set(-PAGE_W / 2 + 0.002, 0, fixedThick / 2);
+    this.leftStack.position.set(-PAGE_W / 2 + 0.002, 0, -fixedThick / 2);
     this.rightStack.scale.z = fixedThick;
-    this.rightStack.position.set(PAGE_W / 2 - 0.002, 0, fixedThick / 2);
-    this.leftPage.position.z = fixedThick + 0.002;
-    this.rightPage.position.z = fixedThick + 0.002;
+    this.rightStack.position.set(PAGE_W / 2 - 0.002, 0, -fixedThick / 2);
+    this.leftPage.position.z = 0;
+    this.rightPage.position.z = 0;
 
     // Pull active chapter's swallowtail bookmark ribbon higher (and subtly lift hovered ribbon)!
     for (let i = 0; i < this.ribbonMeshes.length; i++) {
@@ -1430,8 +1427,7 @@ export class Book3D {
         this.onFlipEnd?.();
       } else if (this.diegeticMode) {
         const p = this.flipDir === 1 ? this.flipT : 1 - this.flipT;
-        const baseZ = fixedThick + 0.005;
-        this.deformFlipLeaf(p, baseZ);
+        this.deformFlipLeaf(p, 0.0012);
         this.flipGroup.visible = this.openAmt > 0.25;
       } else {
         this.flipGroup.visible = false;
@@ -1442,7 +1438,7 @@ export class Book3D {
 
     // Project exact open spread bounds to screen pixels so ink HTML aligns corner-to-corner!
     this.group.updateMatrixWorld(true);
-    const pageZ = fixedThick + 0.016;
+    const pageZ = 0.012;
     this.tmpCamInv.copy(camera.quaternion).invert();
     this.tmpC.set(0, 0, pageZ).applyMatrix4(this.group.matrixWorld).sub(camera.position).applyQuaternion(this.tmpCamInv);
 
