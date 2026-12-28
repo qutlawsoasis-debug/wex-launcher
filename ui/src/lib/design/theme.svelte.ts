@@ -4,10 +4,11 @@
  * appearance: 'auto' follows Windows (HIG › Dark Mode), 'light'/'dark' force one
  *   (aura-knowledge: Своя настройка темы, confirmed by the owner).
  * reduceMotion / reduceTransparency: the app's own switches, saved in the config.
- *   Reduce Transparency from the system always wins. Reduce Motion from the system
- *   (Windows "Animation effects" off) applies unless the user explicitly turned
- *   Animations on in Wex (motionExplicitOn, remembered on this PC): the user's own
- *   choice in the app comes first (owner's decision, 2026-11-12).
+ *   Reduce Transparency from the system always wins.
+ *   For motion, Wex's own Animations switch (default on) is authoritative so Windows
+ *   gaming tweaks that turn off taskbar "Animation effects" (prefers-reduced-motion)
+ *   do not silently freeze the entire 3D scene and UI. systemReduceMotion is still
+ *   tracked for diagnostics.
  *
  * DOM contract read by wex.css:
  *   data-theme="light|dark"            resolved theme
@@ -62,9 +63,9 @@ class ThemeManager {
     return this.appearance === 'auto' ? this.systemIsDark : this.appearance === 'dark';
   }
 
-  /** Motion is reduced by the app's switch, by effects off, or by the system unless the user turned it on here. */
+  /** Motion is reduced only by Wex's own Animations switch or effects off. */
   get motionReduced(): boolean {
-    return this.reduceMotion || this.effectsMode === 'off' || (this.systemReduceMotion && !this.motionExplicitOn);
+    return this.reduceMotion || this.effectsMode === 'off';
   }
 
   /** The Animations switch: on is an explicit choice that beats the system, off turns motion off. */

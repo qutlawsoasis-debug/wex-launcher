@@ -595,6 +595,8 @@
         canvas: c,
         alpha: false,
         antialias: true,
+        stencil: false,
+        precision: 'highp',
         powerPreference: 'default',
       });
     } catch {
@@ -603,6 +605,8 @@
           canvas: c,
           alpha: false,
           antialias: false,
+          stencil: false,
+          precision: 'highp',
           powerPreference: 'default',
         });
       } catch (err) {
@@ -657,16 +661,36 @@
 
     const maxDpr = isSoftware ? 1 : 1.25;
     const shadowSize = isSoftware ? 1024 : 2048;
+    const isCompatGpu = isSoftware || isAmd || isIntelIgpu || !isWebGL2;
     const maxAniso = Math.max(1, Math.min(isSoftware ? 2 : 8, renderer.capabilities.getMaxAnisotropy() || 1));
-    const useBookMipmaps = isWebGL2 && !isSoftware;
+    // Skip NPOT mipmap regeneration on AMD/Intel/software drivers to avoid canvas upload stalls.
+    const useBookMipmaps = isWebGL2 && !isCompatGpu;
+
+    const persistGpuDiag = (mode: RenderMode, shadowType: string) => {
+      const diag = {
+        gpu: gpuName || 'unknown',
+        webgl2: isWebGL2,
+        amd: isAmd,
+        intelIgpu: isIntelIgpu,
+        software: isSoftware,
+        mode,
+        shadowType,
+      };
+      try {
+        (window as unknown as { __wexGpuInfo?: typeof diag }).__wexGpuInfo = diag;
+        localStorage.setItem('wex_gpu_diag', JSON.stringify(diag));
+      } catch {}
+    };
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Standard PCFShadowMap avoids wide striped shadow acne seen with PCFSoftShadowMap on AMD/Intel ANGLE D3D11.
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     // Huge FPS & launch boost: re-render shadow map only when GLB loads, lighting ticks, or skin changes.
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
+    persistGpuDiag(renderMode, 'PCF');
 
     const scene = new THREE.Scene();
     const fog = new THREE.FogExp2(0x151f3a, 0.0115);
@@ -720,6 +744,7 @@
       if (renderMode === 'direct') return;
       console.warn('[WorldScene] Falling back to direct WebGL:', reason);
       renderMode = 'direct';
+      persistGpuDiag('direct', 'PCF');
       disposeComposer();
       renderer.setRenderTarget(null);
       renderer.autoClear = false;
@@ -1016,18 +1041,20 @@
 
     const sun = new THREE.DirectionalLight(0x8eb2f5, 1.55);
     sun.position.set(68, 42, -32);
-    sun.target.position.set(28, 18, 8);
+    sun.target.position.set(38, 18, 8);
     sun.castShadow = true;
     sun.shadow.mapSize.set(shadowSize, shadowSize);
-    sun.shadow.camera.near = 5;
-    sun.shadow.camera.far = 190;
-    const sc = 56;
+    sun.shadow.camera.near = 10;
+    sun.shadow.camera.far = 150;
+    const sc = 52;
     sun.shadow.camera.left = -sc;
     sun.shadow.camera.right = sc;
     sun.shadow.camera.top = sc;
     sun.shadow.camera.bottom = -sc;
-    sun.shadow.bias = -0.0006;
-    sun.shadow.normalBias = 0.08;
+    // Tuned per GPU tier to eliminate horizontal grass shadow acne on AMD/Intel ANGLE D3D11.
+    sun.shadow.bias = isCompatGpu ? -0.0020 : -0.0012;
+    sun.shadow.normalBias = isCompatGpu ? 0.20 : 0.14;
+    sun.shadow.radius = 2.0;
     scene.add(sun);
     scene.add(sun.target);
 
@@ -1396,6 +1423,7 @@
             if (lower.includes('wex_umbrella')) {
               mat.roughness = 0.94;
               mat.metalness = 0;
+              mat.shadowSide = THREE.FrontSide;
             } else if (lower.includes('water')) {
               mat.transparent = true;
               mat.opacity = 0.72;
@@ -1416,6 +1444,7 @@
             } else {
               mat.roughness = 0.94;
               mat.metalness = 0;
+              mat.shadowSide = THREE.FrontSide;
             }
 
             if (EMISSIVE_KEYS.some((k) => lower.includes(k))) {

@@ -27,7 +27,47 @@ impl Default for AppState {
     }
 }
 
+#[cfg(target_os = "windows")]
+#[no_mangle]
+pub static NvOptimusEnablement: u32 = 1;
+
+#[cfg(target_os = "windows")]
+#[no_mangle]
+pub static AmdPowerXpressRequestHighPerformance: i32 = 1;
+
+#[cfg(target_os = "windows")]
+fn configure_webview2_gpu_compat() {
+    let mut args = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").unwrap_or_default();
+    let mut changed = false;
+
+    if !args.contains("--use-angle") {
+        if !args.is_empty() {
+            args.push(' ');
+        }
+        args.push_str("--use-angle=d3d11");
+        changed = true;
+    }
+
+    if std::env::var("WEX_IGNORE_GPU_BLOCKLIST").ok().as_deref() == Some("1")
+        && !args.contains("--ignore-gpu-blocklist")
+    {
+        if !args.is_empty() {
+            args.push(' ');
+        }
+        args.push_str("--ignore-gpu-blocklist");
+        changed = true;
+    }
+
+    if changed {
+        // Called at process startup before Tauri spawns WebView2 threads.
+        std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", args);
+    }
+}
+
 pub fn run() {
+    #[cfg(target_os = "windows")]
+    configure_webview2_gpu_compat();
+
     tauri::Builder::default()
         .plugin(
             tauri::plugin::Builder::<tauri::Wry>::new("navigation-guard")

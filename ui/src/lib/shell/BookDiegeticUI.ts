@@ -2926,7 +2926,32 @@ export class BookDiegeticUI {
           this.dirtyR = true;
         }
       });
-      return y + 120;
+      y += 92 + G_MD;
+      let gpuLine = 'Определяется...';
+      try {
+        const raw = localStorage.getItem('wex_gpu_diag');
+        if (raw) {
+          const d = JSON.parse(raw) as { gpu?: string; mode?: string; webgl2?: boolean; shadowType?: string };
+          const g = String(d.gpu || 'unknown').replace(/ANGLE\s*\(([^)]*)\)/i, '$1').split(',')[0].trim();
+          gpuLine = `${g} · ${d.mode || 'direct'} · ${d.webgl2 ? 'WebGL2' : 'WebGL1'} · ${d.shadowType || 'PCF'}`;
+        }
+      } catch {}
+      y = this.drawGroupLabel(c, 'Графика и совместимость', x, y, w);
+      this.drawParchmentGroup(c, x, y, w, 108);
+      c.textAlign = 'left';
+      c.textBaseline = 'top';
+      c.fillStyle = INK;
+      c.font = `600 26px ${FONT}`;
+      c.fillText(clipText(c, gpuLine, w - 40), x + 22, y + 20);
+      c.fillStyle = INK_2;
+      c.font = `500 26px ${FONT}`;
+      const animNote = theme.motionReduced
+        ? 'Анимации: выкл. (в Wex)'
+        : theme.systemReduceMotion
+          ? 'Анимации: вкл. (поверх Windows)'
+          : 'Анимации: вкл.';
+      c.fillText(animNote, x + 22, y + 58);
+      return y + 132;
     }
 
     if (this.optSec === 'data') {

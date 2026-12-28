@@ -146,20 +146,22 @@ describe('Theme state', () => {
     expect(theme.motionReduced).toBe(true); // the app switch is off
   });
 
-  it('without an explicit choice the system setting applies', () => {
+  it('Windows reduced motion does not freeze Wex unless Animations are turned off in Wex', () => {
     theme.systemReduceMotion = true;
     theme.setReduceMotion(false);
     expect(theme.reduceMotion).toBe(false);
-    expect(theme.motionReduced).toBe(true);
-    expect(document.documentElement.dataset.reduceMotion).toBe('true');
-    expect(motionReduced()).toBe(true);
-    expect(duration('indicator')).toBe(0);
+    expect(theme.motionReduced).toBe(false);
+    expect(document.documentElement.dataset.reduceMotion).toBe('false');
+    expect(motionReduced()).toBe(false);
+    expect(duration('indicator')).toBe(WexMotion.ms.indicator);
 
     theme.systemReduceMotion = false;
     theme.setReduceMotion(true);
     expect(theme.motionReduced).toBe(true);
+    expect(document.documentElement.dataset.reduceMotion).toBe('true');
+    expect(duration('indicator')).toBe(0);
     theme.setReduceMotion(false);
-    expect(document.documentElement.dataset.reduceMotion).toBe('false');
+    expect(theme.motionReduced).toBe(false);
     expect(duration('indicator')).toBe(WexMotion.ms.indicator);
   });
 
