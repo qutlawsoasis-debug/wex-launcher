@@ -123,14 +123,14 @@
 
 <style>
   .cmd-bg {
-    position: absolute;
+    position: fixed;
     inset: 0;
-    z-index: 20;
+    z-index: 80;
     display: flex;
     justify-content: center;
     align-items: flex-start;
     padding-top: 12vh;
-    background: var(--veil);
+    background: rgba(7, 10, 18, 0.66);
   }
   .cmd {
     width: min(620px, calc(100% - 32px));
@@ -138,7 +138,7 @@
     background: var(--veil-strong);
     box-shadow:
       inset 0 0 0 1px var(--edge),
-      0 30px 80px var(--shade);
+      0 30px 80px rgba(0, 0, 0, 0.52);
     overflow: hidden;
     animation: cmd-in var(--dur-swap) var(--spring);
   }

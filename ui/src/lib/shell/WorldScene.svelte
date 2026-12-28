@@ -28,6 +28,7 @@
   import { Book3D, type BookChapter } from './Book3D';
   import { BookDiegeticUI } from './BookDiegeticUI';
   import { EnchantingTable3D } from './EnchantingTable3D';
+  import { HomeHero3D } from './HomeHero3D';
   import { getBookSink, registerBookFlip, emitClosedBookHotspot } from './bookBridge';
   import { bookPrefs } from './bookPrefs.svelte';
   import { playBookOpen, playBookClose, playPageFlip } from './bookAudio';
@@ -682,6 +683,11 @@
     const diegeticUI = new BookDiegeticUI(book, camera, onopenonboarding);
     bookScene.add(book.group);
 
+    // Physical 3D world-space Home hero anchored permanently in front of Cam_Home (never disappears on route switch!).
+    const homeHero = new HomeHero3D(camera, maxAniso, useBookMipmaps);
+    homeHero.setAnchor(camera.position, camera.quaternion, camera.fov);
+    scene.add(homeHero.mesh);
+
     let msaaTarget: THREE.WebGLRenderTarget | null = null;
     let composer: EffectComposer | null = null;
     let bloomPass: UnrealBloomPass | null = null;
@@ -1321,6 +1327,7 @@
         const bf = book.snapToTarget(camera, window.innerWidth, window.innerHeight);
         pushBookFrame(bf);
         diegeticUI.update(0, activeBuildId());
+        homeHero.update(0);
       }
       drawFrame();
     };
@@ -1434,6 +1441,10 @@
         updateSkinOnScene(worldCharacter.skinBase64, worldCharacter.slim);
 
         targetCamName = activeCamName;
+        const homePreset = presets.get('Cam_Home');
+        if (homePreset) {
+          homeHero.setAnchor(homePreset.pos, homePreset.quat, homePreset.fov, tableTopPos);
+        }
         applyTarget(true);
         loaded = true;
         renderer.shadowMap.needsUpdate = true;
@@ -1470,6 +1481,7 @@
 
       if (reduced) {
         const bookRedraw = diegeticUI.update(dt, activeBuildId());
+        const heroRedraw = homeHero.update(dt);
         let playerMoved = false;
         if (playerRoot && router.route === 'wardrobe') {
           const wantY = playerBaseRotY + (worldCharacter.turnDeg * Math.PI) / 180;
@@ -1478,7 +1490,7 @@
             playerMoved = true;
           }
         }
-        if (needsSingleFrame || bookRedraw || playerMoved) {
+        if (needsSingleFrame || bookRedraw || heroRedraw || playerMoved) {
           const shouldSnap = needsSingleFrame;
           needsSingleFrame = false;
           renderSingleFrame(shouldSnap);
@@ -1584,6 +1596,7 @@
 
       const bf = book.update(dt, camera, window.innerWidth, window.innerHeight);
       diegeticUI.update(dt, activeBuildId());
+      homeHero.update(dt);
       pushBookFrame(bf);
 
       drawFrame();
@@ -1600,6 +1613,8 @@
       onRouteChapterChanged = null;
       unregFlip();
       diegeticUI.dispose();
+      scene.remove(homeHero.mesh);
+      homeHero.dispose();
       book.dispose();
       enchantTable.dispose();
       cancelAnimationFrame(raf);
@@ -1653,15 +1668,13 @@
   .scrim {
     position: absolute;
     inset: 0;
-    background:
-      radial-gradient(ellipse 42% 34% at 50% 50%, rgba(0, 0, 0, 0.28), transparent 100%),
-      linear-gradient(
-        to bottom,
-        rgba(0, 0, 0, 0.24) 0%,
-        transparent 16%,
-        transparent 80%,
-        rgba(0, 0, 0, 0.54) 100%
-      );
+    background: linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.22) 0%,
+      transparent 16%,
+      transparent 80%,
+      rgba(0, 0, 0, 0.54) 100%
+    );
     transition: background-color 380ms ease;
   }
   .world.sub .scrim {

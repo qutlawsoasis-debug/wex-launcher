@@ -23,13 +23,7 @@
   import CommandPalette from './lib/shell/CommandPalette.svelte';
   import { palette } from './lib/shell/commands.svelte';
   import { handleHotkey } from './lib/shell/hotkeys';
-  import HomePage from './lib/pages/home/HomePage.svelte';
   import { initScrollIndicators } from './lib/design/scrollIndicators';
-  import BuildPage from './lib/pages/build/BuildPage.svelte';
-  import SettingsPage from './lib/pages/settings/SettingsPage.svelte';
-  import WardrobePage from './lib/pages/wardrobe/WardrobePage.svelte';
-  import ServersPage from './lib/pages/servers/ServersPage.svelte';
-  import FriendsPage from './lib/pages/friends/FriendsPage.svelte';
   import { rooms } from './lib/pages/friends/rooms.svelte';
   import { friendsIntent } from './lib/pages/friends/friendsIntent.svelte';
   import { applyLook } from './lib/shell/look';
@@ -41,7 +35,7 @@
   import { launch } from './lib/shell/launch.svelte';
   import { toasts } from './lib/shell/toast.svelte';
   import { call, on, inTauri } from './lib/shell/ipc';
-  import { bindBookOverlay, registerClosedBookHotspot } from './lib/shell/bookBridge';
+  import { registerClosedBookHotspot } from './lib/shell/bookBridge';
   import { unlockBookAudio, playBookClick, playQuillType } from './lib/shell/bookAudio';
 
   import { worldCharacter } from './lib/shell/worldCharacter.svelte';
@@ -425,9 +419,7 @@
     class:wardrobe-main={router.route === 'wardrobe'}
     bind:this={mainEl}
   >
-    {#if router.route === 'home'}
-      <HomePage />
-    {:else if router.route === 'wardrobe'}
+    {#if router.route === 'wardrobe'}
       <!-- Transparent drag zone solely for spinning the 3D player beside the 3D book (clicks on the book are captured in BookDiegeticUI) -->
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
@@ -550,9 +542,10 @@
   }
   .update-slot-float {
     position: fixed;
-    top: 52px;
-    right: 24px;
-    z-index: 35;
+    bottom: 66px;
+    right: 20px;
+    width: min(296px, calc(100vw - 40px));
+    z-index: 38;
     pointer-events: auto;
   }
   .enchant-hotspot {

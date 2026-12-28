@@ -32,19 +32,21 @@
     align-items: center;
     gap: 12px;
     padding: 11px 14px 11px 12px;
-    border-radius: 5px;
-    background: linear-gradient(180deg, rgba(35, 28, 23, 0.96) 0%, rgba(22, 18, 14, 0.98) 100%);
-    border: 1px solid #0c0907;
+    border-radius: 7px;
+    background: rgba(28, 22, 18, 0.95);
+    border: 1px solid rgba(244, 214, 168, 0.18);
     box-shadow:
       0 14px 36px rgba(0, 0, 0, 0.56),
-      0 3px 0 rgba(10, 8, 6, 0.72),
-      inset 0 1px 0 rgba(244, 214, 168, 0.24);
+      inset 0 1px 0 rgba(244, 214, 168, 0.18);
     color: #f4ede1;
     font-size: 13px;
     max-width: min(440px, calc(100vw - 40px));
     transition:
       opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
       transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  :global([data-reduce-transparency='true']) .toast {
+    background: #1c1612;
   }
   .toast:not(.show) {
     opacity: 0;

@@ -44,6 +44,7 @@
   let copyFeedback = $state(false);
   let modDisabledSuccess = $state(false);
   let isReportSheetOpen = $state(false);
+  let logExpanded = $state(false);
 
   interface ParsedCategory {
     badge: string;
@@ -280,19 +281,29 @@
       <p class="advice-text">{displayAdvice}</p>
     </div>
 
-    <!-- Technical Log Snippet -->
+    <!-- Technical Log Snippet (collapsible accordion so advice stays primary) -->
     <div class="log-section">
       <div class="log-header">
-        <span class="log-label">{t('crash.log_label')}</span>
+        <button
+          type="button"
+          class="log-toggle"
+          aria-expanded={logExpanded || category.badgeType === 'unknown'}
+          onclick={() => (logExpanded = !(logExpanded || category.badgeType === 'unknown'))}
+        >
+          <span class="chev" aria-hidden="true">{logExpanded || category.badgeType === 'unknown' ? '▾' : '▸'}</span>
+          <span class="log-label">{t('crash.log_label')}</span>
+        </button>
         <button type="button" class="copy-link" onclick={handleCopyReport}>
           {copyFeedback ? t('crash.copied') : t('crash.copy')}
         </button>
       </div>
 
-      <pre class="log-code-box" data-testid="crash-log">{technicalSnippet}</pre>
+      {#if logExpanded || category.badgeType === 'unknown'}
+        <pre class="log-code-box" data-testid="crash-log">{technicalSnippet}</pre>
+      {/if}
     </div>
 
-    <!-- Actions Bar -->
+    <!-- Actions Bar (Primary fix -> Secondary open log -> Tertiary report/copy/close) -->
     <div class="actions-bar">
       <div class="actions-left">
         {#if !modDisabledSuccess}
@@ -335,14 +346,6 @@
         <Button
           variant="secondary"
           size="regular"
-          onclick={handleCopyReport}
-        >
-          <span data-testid="btn-copy-report">{copyFeedback ? t('crash.btn_report_copied') : t('crash.btn_copy_report')}</span>
-        </Button>
-
-        <Button
-          variant="secondary"
-          size="regular"
           onclick={handleOpenLog}
           loading={isOpeningLog}
         >
@@ -350,7 +353,15 @@
         </Button>
 
         <Button
-          variant="secondary"
+          variant="ghost"
+          size="regular"
+          onclick={handleCopyReport}
+        >
+          <span data-testid="btn-copy-report">{copyFeedback ? t('crash.btn_report_copied') : t('crash.btn_copy_report')}</span>
+        </Button>
+
+        <Button
+          variant="ghost"
           size="regular"
           onclick={() => (isReportSheetOpen = true)}
         >
@@ -499,6 +510,25 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+  }
+
+  .log-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--label-2);
+    font: inherit;
+    cursor: pointer;
+  }
+  .log-toggle:hover .log-label {
+    color: var(--label);
+  }
+  .chev {
+    font-size: 11px;
+    width: 12px;
   }
 
   .log-label {

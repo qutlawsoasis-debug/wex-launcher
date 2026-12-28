@@ -99,18 +99,18 @@
     bottom: 0;
     left: 0;
     right: 0;
-    height: 54px;
-    padding: 0 24px;
+    height: 62px;
+    padding: 8px 24px 0;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-wrap: wrap;
-    gap: 4px 22px;
-    background: linear-gradient(to top, rgba(16, 13, 10, 0.62) 0%, transparent 100%);
+    gap: 4px 24px;
+    background: linear-gradient(to top, rgba(12, 10, 8, 0.72) 0%, transparent 100%);
     z-index: 40;
   }
   .dock.sub {
-    background: linear-gradient(to top, rgba(16, 13, 10, 0.68) 0%, transparent 100%);
+    background: linear-gradient(to top, rgba(12, 10, 8, 0.78) 0%, transparent 100%);
     border-top: 0;
   }
 
@@ -149,8 +149,8 @@
 
   .sep {
     width: 1px;
-    height: 12px;
-    background: var(--edge-hi);
+    height: 14px;
+    background: rgba(244, 232, 210, 0.26);
   }
 
   .dot {

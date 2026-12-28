@@ -200,7 +200,7 @@
   .sheet-scrim {
     position: fixed;
     inset: 0;
-    background-color: var(--veil);
+    background-color: rgba(7, 10, 18, 0.68);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -212,10 +212,10 @@
   .sheet-card {
     position: relative;
     width: 100%;
-    background-color: var(--card);
+    background-color: var(--veil-strong);
     border: 1px solid var(--edge);
     border-radius: var(--r-l);
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), 0 4px 12px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.52), 0 4px 12px rgba(0, 0, 0, 0.24);
     overflow: hidden;
     display: flex;
     flex-direction: column;

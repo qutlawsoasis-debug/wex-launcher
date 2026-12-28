@@ -46,6 +46,12 @@ const FONT = "Georgia, Cambria, 'Palatino Linotype', 'Times New Roman', serif";
 const CHAPTER_ORDER: BookChapter[] = ['builds', 'servers', 'friends', 'wardrobe', 'options'];
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 
+// Consistent manuscript spacing scale (proximity & rhythm)
+const G_XS = 12;
+const G_SM = 18;
+const G_MD = 26;
+const G_LG = 36;
+
 const INK = '#140a03';
 const INK_2 = '#281508';
 const INK_3 = '#462a14';
@@ -219,7 +225,7 @@ export class BookDiegeticUI {
   private wdTurn = -24;
   private wdNick = '';
   private wdNickTouched = false;
-  private wdShowAch = false;
+  private accordions = new Set<string>(['rm:lan', 'rm:opn']);
   private achievements: Achievement[] = [];
 
   private optSettings: LauncherSettings | null = null;
@@ -1097,6 +1103,135 @@ export class BookDiegeticUI {
     return y + 20;
   }
 
+  private drawRowDivider(c: CanvasRenderingContext2D, x: number, y: number, w: number) {
+    c.fillStyle = 'rgba(78, 48, 22, 0.14)';
+    c.fillRect(x, y, w, 1.5);
+  }
+
+  private drawGroupLabel(c: CanvasRenderingContext2D, text: string, x: number, y: number, w: number, danger = false): number {
+    c.fillStyle = danger ? CRIMSON : '#6a3e1a';
+    c.font = `700 21px ${FONT}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'top';
+    c.fillText(text.toUpperCase(), x, y);
+    c.fillStyle = danger ? 'rgba(127, 31, 24, 0.22)' : 'rgba(78, 48, 22, 0.18)';
+    c.fillRect(x, y + 28, w, 1.5);
+    return y + 40;
+  }
+
+  /** Soft manuscript surface band (editorial grouping without heavy SaaS block-in-block boxes). */
+  private drawParchmentGroup(
+    c: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    opts?: { danger?: boolean; tint?: boolean }
+  ) {
+    c.save();
+    c.fillStyle = opts?.danger
+      ? 'rgba(127, 31, 24, 0.048)'
+      : opts?.tint === false
+        ? 'rgba(104, 68, 30, 0.025)'
+        : 'rgba(104, 68, 30, 0.048)';
+    rr(c, x, y, w, h, 4);
+    c.fill();
+    c.strokeStyle = opts?.danger ? 'rgba(127, 31, 24, 0.28)' : 'rgba(78, 48, 22, 0.19)';
+    c.lineWidth = 1.6;
+    rr(c, x, y, w, h, 4);
+    c.stroke();
+    c.restore();
+  }
+
+  private drawAccordionHeader(
+    c: CanvasRenderingContext2D,
+    id: string,
+    title: string,
+    meta: string,
+    expanded: boolean,
+    x: number,
+    y: number,
+    w: number,
+    hits: HitBox[],
+    onToggle: () => void,
+    opts?: { danger?: boolean }
+  ): number {
+    const h = 58;
+    const hov = this.hoverId === id;
+    c.save();
+    c.fillStyle = opts?.danger
+      ? hov || expanded
+        ? 'rgba(127, 31, 24, 0.09)'
+        : 'rgba(127, 31, 24, 0.045)'
+      : hov || expanded
+        ? 'rgba(104, 68, 30, 0.095)'
+        : 'rgba(104, 68, 30, 0.045)';
+    rr(c, x, y, w, h, 4);
+    c.fill();
+    c.strokeStyle = opts?.danger
+      ? 'rgba(127, 31, 24, 0.30)'
+      : hov || expanded
+        ? 'rgba(127, 31, 24, 0.34)'
+        : 'rgba(78, 48, 22, 0.22)';
+    c.lineWidth = 1.6;
+    rr(c, x, y, w, h, 4);
+    c.stroke();
+
+    c.fillStyle = opts?.danger ? CRIMSON : expanded ? CRIMSON : '#59381d';
+    c.font = `700 26px ${FONT}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillText(expanded ? '▾' : '▸', x + 18, y + h / 2 + 1);
+
+    c.fillStyle = opts?.danger ? CRIMSON : INK;
+    c.font = `700 27px ${FONT}`;
+    c.fillText(clipText(c, title, w - 180), x + 50, y + h / 2 + 1);
+
+    if (meta) {
+      c.fillStyle = opts?.danger ? 'rgba(127, 31, 24, 0.78)' : INK_3;
+      c.font = `600 23px ${FONT}`;
+      c.textAlign = 'right';
+      c.fillText(clipText(c, meta, 200), x + w - 18, y + h / 2 + 1);
+    }
+    c.restore();
+    hits.push({ id, x, y, w, h, cursor: 'pointer', onClick: onToggle });
+    return y + h;
+  }
+
+  private drawToggleGroup(
+    c: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    rows: Array<{ id: string; title: string; desc: string; checked: boolean; toggle: () => void }>,
+    hits: HitBox[]
+  ): number {
+    if (!rows.length) return y;
+    const rowH = 94;
+    const padX = 20;
+    const totalH = rows.length * rowH;
+    this.drawParchmentGroup(c, x, y, w, totalH);
+    rows.forEach((it, idx) => {
+      const ry = y + idx * rowH;
+      if (idx > 0) this.drawRowDivider(c, x + padX, ry, w - padX * 2);
+      c.textAlign = 'left';
+      c.textBaseline = 'top';
+      c.fillStyle = INK;
+      c.font = `700 28px ${FONT}`;
+      c.fillText(clipText(c, it.title, w - padX * 2 - 72), x + padX, ry + 14);
+      c.fillStyle = INK_2;
+      c.font = `500 25px ${FONT}`;
+      c.fillText(clipText(c, it.desc, w - padX * 2 - 72), x + padX, ry + 50);
+      this.drawCheckbox(c, it.id, it.checked, x + w - padX - 44, ry + 25, 44, hits, it.toggle);
+    });
+    return y + totalH;
+  }
+
+  private measureStampBtn(c: CanvasRenderingContext2D, label: string, minW = 0): number {
+    c.font = `700 25px ${FONT}`;
+    return Math.max(minW, Math.ceil(c.measureText(label).width) + 38);
+  }
+
   private drawWaxBtn(
     c: CanvasRenderingContext2D,
     id: string,
@@ -1156,31 +1291,50 @@ export class BookDiegeticUI {
     h: number,
     hits: HitBox[],
     onClick: () => void,
-    opts?: { danger?: boolean; active?: boolean; minW?: number; disabled?: boolean }
+    opts?: {
+      danger?: boolean;
+      active?: boolean;
+      minW?: number;
+      disabled?: boolean;
+      variant?: 'secondary' | 'tertiary' | 'danger' | 'accent';
+    }
   ): number {
-    c.font = `700 26px ${FONT}`;
-    const w = Math.max(opts?.minW ?? 0, Math.ceil(c.measureText(label).width) + 40);
+    const isDanger = Boolean(opts?.danger || opts?.variant === 'danger');
+    const isTertiary = opts?.variant === 'tertiary' && !opts?.active && !isDanger;
+    const isAct = Boolean(opts?.active || opts?.variant === 'accent');
+    c.font = `${isTertiary ? '600' : '700'} 25px ${FONT}`;
+    const w = Math.max(opts?.minW ?? 0, Math.ceil(c.measureText(label).width) + (isTertiary ? 26 : 38));
     const hov = this.hoverId === id && !opts?.disabled;
-    const isAct = !!opts?.active;
     c.save();
-    if (opts?.disabled) c.globalAlpha = 0.45;
-    c.fillStyle = isAct
-      ? 'rgba(124, 31, 24, 0.12)'
-      : hov
-        ? 'rgba(124, 31, 24, 0.09)'
-        : opts?.danger
-          ? 'rgba(142, 33, 25, 0.06)'
-          : 'rgba(110, 72, 32, 0.08)';
-    rr(c, x, y, w, h, 3);
-    c.fill();
-    c.strokeStyle = isAct || hov
-      ? CRIMSON
-      : opts?.danger
-        ? 'rgba(142, 33, 25, 0.56)'
-        : 'rgba(78, 48, 22, 0.44)';
-    c.lineWidth = isAct ? 2.5 : 2;
-    c.stroke();
-    c.fillStyle = isAct || hov || opts?.danger ? CRIMSON : '#2b180a';
+    if (opts?.disabled) c.globalAlpha = 0.42;
+    if (isTertiary) {
+      if (hov) {
+        c.fillStyle = 'rgba(104, 68, 30, 0.09)';
+        rr(c, x, y, w, h, 3);
+        c.fill();
+      }
+      c.fillStyle = hov ? INK : INK_2;
+    } else {
+      c.fillStyle = isAct
+        ? 'rgba(124, 31, 24, 0.13)'
+        : hov
+          ? isDanger
+            ? 'rgba(142, 33, 25, 0.13)'
+            : 'rgba(124, 31, 24, 0.09)'
+          : isDanger
+            ? 'rgba(142, 33, 25, 0.055)'
+            : 'rgba(110, 72, 32, 0.075)';
+      rr(c, x, y, w, h, 3);
+      c.fill();
+      c.strokeStyle = isAct || hov
+        ? CRIMSON
+        : isDanger
+          ? 'rgba(142, 33, 25, 0.56)'
+          : 'rgba(78, 48, 22, 0.42)';
+      c.lineWidth = isAct ? 2.5 : 1.8;
+      c.stroke();
+      c.fillStyle = isAct || hov || isDanger ? CRIMSON : '#2b180a';
+    }
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText(label, x + w / 2, y + h / 2 + 1);
@@ -1487,7 +1641,8 @@ export class BookDiegeticUI {
     });
 
     if (builds.list.length > 1) {
-      y += 22;
+      y += G_MD;
+      y = this.drawGroupLabel(c, 'Версия', x, y, w);
       let bx = x;
       for (const item of builds.list) {
         const bw = this.drawStampBtn(
@@ -1508,7 +1663,7 @@ export class BookDiegeticUI {
           },
           { active: item.id === ver }
         );
-        bx += bw + 14;
+        bx += bw + G_XS;
       }
       y += 60;
     }
@@ -1518,11 +1673,13 @@ export class BookDiegeticUI {
   private drawBuildsRight(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
     y = this.drawSecTitle(c, t(TAB_LABELS[this.buildTab]), x, y, w);
     if (this.buildTab === 'mods') {
-      y = this.drawInput(c, 'mods_q', this.modsQ, t('build.mods_search'), x, y, w, 66, hits, { search: true }) + 18;
+      y = this.drawInput(c, 'mods_q', this.modsQ, t('build.mods_search'), x, y, w, 64, hits, { search: true }) + G_SM;
       let tx = x;
-      tx += this.drawStampBtn(c, 'mf:all', t('build.filter_all'), tx, y, 52, hits, () => { this.modsFilter = 'all'; this.dirtyR = true; }, { active: this.modsFilter === 'all' }) + 12;
-      tx += this.drawStampBtn(c, 'mf:on', t('build.filter_on'), tx, y, 52, hits, () => { this.modsFilter = 'on'; this.dirtyR = true; }, { active: this.modsFilter === 'on' }) + 16;
-      this.drawStampBtn(c, 'mf:add', t('build.add_mod'), tx, y, 52, hits, async () => {
+      tx += this.drawStampBtn(c, 'mf:all', t('build.filter_all'), tx, y, 50, hits, () => { this.modsFilter = 'all'; this.dirtyR = true; }, { active: this.modsFilter === 'all' }) + G_XS;
+      this.drawStampBtn(c, 'mf:on', t('build.filter_on'), tx, y, 50, hits, () => { this.modsFilter = 'on'; this.dirtyR = true; }, { active: this.modsFilter === 'on' });
+      const addLabel = `+ ${t('build.add_mod')}`;
+      const addW = this.measureStampBtn(c, addLabel);
+      this.drawStampBtn(c, 'mf:add', addLabel, x + w - addW, y, 50, hits, async () => {
         try {
           const jars = (await pickFiles({ title: t('build.add_mod'), filterName: t('build.filter_mods'), extensions: ['jar'] })).filter((p) => /\.jar$/i.test(p));
           if (jars.length) toasts.show(tn('build.mods_added', await build.addMods(jars)));
@@ -1531,7 +1688,7 @@ export class BookDiegeticUI {
           toasts.show(t('build.pick_failed'), formatError(e, 'mods').description);
         }
       });
-      y += 74;
+      y += 72;
 
       const needle = this.modsQ.trim().toLowerCase();
       const list = (build.mods ?? []).filter(
@@ -1595,7 +1752,8 @@ export class BookDiegeticUI {
       const list = build.worlds ?? [];
       if (build.worlds === null) return this.drawEmpty(c, t('build.loading'), '', x, y, w);
       if (!list.length) return this.drawEmpty(c, t('build.worlds_empty'), t('build.worlds_empty_hint'), x, y, w);
-      for (const wd of list) {
+      list.forEach((wd, i) => {
+        if (i > 0) this.drawRowDivider(c, x, y, w);
         c.textAlign = 'left';
         c.textBaseline = 'top';
         c.fillStyle = INK;
@@ -1604,8 +1762,8 @@ export class BookDiegeticUI {
         c.fillStyle = INK_2;
         c.font = `500 26px ${FONT}`;
         c.fillText(`${wd.game_mode} · ${formatBytes(wd.size_bytes)}`, x, y + 58);
-        y += 104;
-      }
+        y += 106;
+      });
       return y;
     }
 
@@ -1616,9 +1774,10 @@ export class BookDiegeticUI {
         const dir = build.instanceDir();
         if (dir) void call('workshop_open_path', { path: `${dir}/${isP ? 'resourcepacks' : 'shaderpacks'}` }).catch(() => {});
       };
-      let bx = x;
-      bx += this.drawStampBtn(c, 'pk:dir', t(isP ? 'build.packs_folder' : 'build.shaders_folder'), bx, y, 54, hits, folder) + 14;
-      this.drawStampBtn(c, 'pk:add', t(isP ? 'build.add_pack' : 'build.add_shader'), bx, y, 54, hits, async () => {
+      this.drawStampBtn(c, 'pk:dir', t(isP ? 'build.packs_folder' : 'build.shaders_folder'), x, y, 52, hits, folder);
+      const addLabel = `+ ${t(isP ? 'build.add_pack' : 'build.add_shader')}`;
+      const addW = this.measureStampBtn(c, addLabel);
+      this.drawStampBtn(c, 'pk:add', addLabel, x + w - addW, y, 52, hits, async () => {
         try {
           const files = await pickFiles({ title: t(isP ? 'build.add_pack' : 'build.add_shader'), filterName: 'ZIP', extensions: ['zip'] });
           for (const f of files) {
@@ -1631,47 +1790,49 @@ export class BookDiegeticUI {
           toasts.show(t('build.pick_failed'), formatError(e, 'workshop').description);
         }
       });
-      y += 76;
+      y += 74;
       if (list === null) return this.drawEmpty(c, t('build.loading'), '', x, y, w);
       if (!list.length) return this.drawEmpty(c, t(isP ? 'build.packs_empty' : 'build.shaders_off'), t(isP ? 'build.packs_drop_hint' : 'build.shaders_drop_hint'), x, y, w);
-      for (const pk of list) {
+      list.forEach((pk, i) => {
+        if (i > 0) this.drawRowDivider(c, x, y, w);
         c.textAlign = 'left';
         c.textBaseline = 'top';
         c.fillStyle = INK;
         c.font = `700 28px ${FONT}`;
-        c.fillText(clipText(c, pk.name, w - 80), x, y + 14);
+        c.fillText(clipText(c, pk.name, w - 80), x, y + 16);
         c.fillStyle = INK_2;
-        c.font = `500 26px ${FONT}`;
-        c.fillText(clipText(c, pk.description || formatBytes(pk.size_bytes), w - 80), x, y + 52);
-        this.drawCheckbox(c, `pk:${pk.file_name}`, !!(pk.is_enabled ?? pk.is_active), x + w - 46, y + 22, 42, hits, async () => {
+        c.font = `500 25px ${FONT}`;
+        c.fillText(clipText(c, pk.description || formatBytes(pk.size_bytes), w - 80), x, y + 54);
+        this.drawCheckbox(c, `pk:${pk.file_name}`, !!(pk.is_enabled ?? pk.is_active), x + w - 46, y + 25, 42, hits, async () => {
           await call(isP ? 'workshop_toggle_resource_pack' : 'workshop_toggle_shader_pack', { version: build.version, fileName: pk.file_name }).catch(() => {});
           if (isP) await build.loadPacks();
           else await build.loadShaders();
           this.dirtyR = true;
         });
-        y += 96;
-      }
+        y += 98;
+      });
       return y;
     }
 
     if (this.buildTab === 'shots') {
-      this.drawStampBtn(c, 'sh:dir', t('build.shots_folder'), x, y, 54, hits, () => {
+      this.drawStampBtn(c, 'sh:dir', t('build.shots_folder'), x, y, 52, hits, () => {
         const dir = build.instanceDir();
         if (dir) void call('workshop_open_path', { path: `${dir}/screenshots` }).catch(() => {});
       });
-      y += 76;
+      y += 74;
       if (build.shots === null) return this.drawEmpty(c, t('build.loading'), '', x, y, w);
       if (!build.shots.length) return this.drawEmpty(c, t('build.shots_empty'), t('build.shots_empty_hint'), x, y, w);
-      for (const sh of build.shots) {
+      build.shots.forEach((sh, i) => {
+        if (i > 0) this.drawRowDivider(c, x, y, w);
         c.fillStyle = INK;
         c.font = `700 28px ${FONT}`;
         c.textAlign = 'left';
-        c.fillText(clipText(c, sh.file_name, w - 160), x, y + 12);
+        c.fillText(clipText(c, sh.file_name, w - 160), x, y + 14);
         c.fillStyle = INK_2;
-        c.font = `500 26px ${FONT}`;
-        c.fillText(`${sh.created_at ? formatDate(sh.created_at) : ''} · ${formatBytes(sh.size_bytes)}`, x, y + 48);
-        y += 88;
-      }
+        c.font = `500 25px ${FONT}`;
+        c.fillText(`${sh.created_at ? formatDate(sh.created_at) : ''} · ${formatBytes(sh.size_bytes)}`, x, y + 50);
+        y += 90;
+      });
       return y;
     }
 
@@ -1679,58 +1840,87 @@ export class BookDiegeticUI {
       if (build.worlds && !build.worlds.length) return this.drawEmpty(c, t('build.backups_need_world'), t('build.backups_empty_hint'), x, y, w);
       if (build.backups === null) return this.drawEmpty(c, t('build.loading'), '', x, y, w);
       if (!build.backups.length) return this.drawEmpty(c, t('build.backups_empty'), t('build.backups_empty_hint'), x, y, w);
-      for (const bk of build.backups) {
+      build.backups.forEach((bk, i) => {
+        if (i > 0) this.drawRowDivider(c, x, y, w);
         c.fillStyle = INK;
         c.font = `700 27px ${FONT}`;
         c.textAlign = 'left';
-        c.fillText(clipText(c, bk.file_name, w - 180), x, y + 14);
+        c.fillText(clipText(c, bk.file_name, w - 180), x, y + 16);
         c.fillStyle = INK_2;
-        c.font = `500 26px ${FONT}`;
-        c.fillText(formatBytes(bk.size_bytes), x, y + 48);
-        y += 86;
-      }
+        c.font = `500 25px ${FONT}`;
+        c.fillText(formatBytes(bk.size_bytes), x, y + 50);
+        y += 88;
+      });
       return y;
     }
 
-    // Build Settings tab
+    // Build Settings tab — 3 clear manuscript groups + collapsible advanced Java accordion
     const totalGb = this.optSettings && Number(this.optSettings.total_memory_mb) > 0 ? Math.floor(Number(this.optSettings.total_memory_mb) / 1024) : 16;
     const maxGb = totalGb > 4 ? Math.min(16, totalGb) : 16;
+
+    y = this.drawGroupLabel(c, t('build.memory'), x, y, w);
+    this.drawParchmentGroup(c, x, y, w, 166);
     c.textAlign = 'left';
     c.textBaseline = 'top';
     c.fillStyle = INK;
-    c.font = `700 31px ${FONT}`;
-    c.fillText(t('build.memory'), x, y);
+    c.font = `700 29px ${FONT}`;
+    c.fillText(t('build.memory_shared'), x + 20, y + 18);
     c.fillStyle = CRIMSON;
     c.textAlign = 'right';
-    c.fillText(t('shell.gb', { n: this.optMemGb }), x + w, y);
-    y += 42;
+    c.font = `700 32px ${FONT}`;
+    c.fillText(t('shell.gb', { n: this.optMemGb }), x + w - 20, y + 16);
     c.textAlign = 'left';
-    y = this.drawSub(c, t('build.memory_shared'), x, y, w) + 14;
-    y = this.drawSlider(c, 'bs:ram', x, y, w, 2, maxGb, this.optMemGb, hits, (v) => {
+    c.fillStyle = INK_2;
+    c.font = `500 25px ${FONT}`;
+    c.fillText(`2 – ${maxGb} ГБ`, x + 20, y + 58);
+    this.drawSlider(c, 'bs:ram', x + 20, y + 100, w - 40, 2, maxGb, this.optMemGb, hits, (v) => {
       if (v !== this.optMemGb) {
         this.optMemGb = v;
         void this.saveSetting({ ram_mb: v * 1024 });
         this.dirtyR = true;
       }
-    }) + 32;
+    });
+    y += 166 + G_MD;
 
-    c.fillStyle = INK;
-    c.font = `700 31px ${FONT}`;
-    c.fillText('Java', x, y);
-    y += 46;
-    let jx = x;
-    jx += this.drawStampBtn(c, 'bs:ja', t('build.java_builtin_auto'), jx, y, 52, hits, () => { this.buildJavaMode = 'auto'; void this.saveBuildJava(); }, { active: this.buildJavaMode === 'auto' }) + 12;
-    this.drawStampBtn(c, 'bs:jc', t('build.java_custom'), jx, y, 52, hits, () => { this.buildJavaMode = 'custom'; void this.saveBuildJava(); }, { active: this.buildJavaMode === 'custom' });
-    y += 70;
-    if (this.buildJavaMode === 'custom') {
-      y = this.drawInput(c, 'java_path', this.buildJavaPath, 'C:\\...\\javaw.exe', x, y, w, 62, hits) + 18;
+    const javaExpanded = this.accordions.has('bs:java') || this.buildJavaMode === 'custom';
+    const javaMeta = this.buildJavaMode === 'custom' ? t('build.java_custom') : t('build.java_builtin_auto');
+    y = this.drawAccordionHeader(
+      c,
+      'bs:java_acc',
+      'Java',
+      javaMeta,
+      javaExpanded,
+      x,
+      y,
+      w,
+      hits,
+      () => {
+        if (this.accordions.has('bs:java')) this.accordions.delete('bs:java');
+        else this.accordions.add('bs:java');
+        this.dirtyR = true;
+      }
+    );
+    if (javaExpanded) {
+      const panelH = this.buildJavaMode === 'custom' ? 168 : 88;
+      this.drawParchmentGroup(c, x, y + 8, w, panelH, { tint: false });
+      let jx = x + 20;
+      jx += this.drawStampBtn(c, 'bs:ja', t('build.java_builtin_auto'), jx, y + 26, 52, hits, () => { this.buildJavaMode = 'auto'; void this.saveBuildJava(); }, { active: this.buildJavaMode === 'auto' }) + G_XS;
+      this.drawStampBtn(c, 'bs:jc', t('build.java_custom'), jx, y + 26, 52, hits, () => { this.buildJavaMode = 'custom'; this.accordions.add('bs:java'); void this.saveBuildJava(); }, { active: this.buildJavaMode === 'custom' });
+      if (this.buildJavaMode === 'custom') {
+        this.drawInput(c, 'java_path', this.buildJavaPath, 'C:\\...\\javaw.exe', x + 20, y + 96, w - 40, 60, hits);
+      }
+      y += panelH + 8;
     }
-    let ax = x;
-    ax += this.drawStampBtn(c, 'bs:dir', t('build.folder'), ax, y, 56, hits, () => {
+    y += G_MD;
+
+    y = this.drawGroupLabel(c, 'Файлы сборки', x, y, w);
+    this.drawParchmentGroup(c, x, y, w, 92);
+    let ax = x + 20;
+    ax += this.drawStampBtn(c, 'bs:dir', t('build.folder'), ax, y + 18, 56, hits, () => {
       const dir = build.instanceDir();
       if (dir) void call('workshop_open_path', { path: dir }).catch(() => {});
-    }) + 14;
-    this.drawStampBtn(c, 'bs:ver', this.buildVerifying ? (this.buildVerifyText || t('build.verify_running')) : t('build.verify_action'), ax, y, 56, hits, async () => {
+    }) + G_XS;
+    this.drawStampBtn(c, 'bs:ver', this.buildVerifying ? (this.buildVerifyText || t('build.verify_running')) : t('build.verify_action'), ax, y + 18, 56, hits, async () => {
       if (this.buildVerifying) return;
       this.buildVerifying = true;
       this.dirtyR = true;
@@ -1745,7 +1935,7 @@ export class BookDiegeticUI {
         this.dirtyR = true;
       }
     });
-    return y + 90;
+    return y + 120;
   }
 
   private async toggleMod(m: ModEntry) {
@@ -1766,8 +1956,9 @@ export class BookDiegeticUI {
   private drawServersLeft(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
     y = this.drawEyebrow(c, 'Глава II', x, y);
     y = this.drawTitle(c, t('shell.nav_servers'), x, y, w);
-    y = this.drawSub(c, t('servers2.subtitle', { ver: builds.selectedId }), x, y, w) + 32;
-    this.drawWaxBtn(c, 'srv:add', t('servers2.add'), x, y, 360, 78, hits, () => {
+    y = this.drawSub(c, t('servers2.subtitle', { ver: builds.selectedId }), x, y, w) + G_MD;
+
+    this.drawWaxBtn(c, 'srv:add', t('servers2.add'), x, y, 360, 74, hits, () => {
       this.srvEditing = 'new';
       this.srvName = '';
       this.srvAddr = '';
@@ -1775,61 +1966,99 @@ export class BookDiegeticUI {
       this.dirtyR = true;
       this.focusInput('srv_name');
     });
-    return y + 100;
+    y += 74 + G_LG;
+
+    const total = this.servers?.length ?? 0;
+    const online = (this.servers ?? []).filter((s) => this.pings[s.address]?.ok).length;
+    this.drawParchmentGroup(c, x, y, w, 128);
+    const half = w / 2;
+    c.textAlign = 'left';
+    c.textBaseline = 'top';
+    c.fillStyle = INK_3;
+    c.font = `700 20px ${FONT}`;
+    c.fillText('В СПИСКЕ', x + 24, y + 22);
+    c.fillStyle = INK;
+    c.font = `700 48px ${FONT}`;
+    c.fillText(String(total), x + 24, y + 52);
+    c.fillStyle = 'rgba(78, 48, 22, 0.16)';
+    c.fillRect(x + half, y + 24, 1.5, 80);
+    c.fillStyle = INK_3;
+    c.font = `700 20px ${FONT}`;
+    c.fillText('В СЕТИ', x + half + 24, y + 22);
+    c.fillStyle = online > 0 ? GREEN : INK;
+    c.font = `700 48px ${FONT}`;
+    c.fillText(String(online), x + half + 24, y + 52);
+    y += 128 + G_MD;
+
+    return this.drawSub(c, t('servers2.empty_hint'), x, y, w) + 20;
   }
 
   private drawServersRight(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
     y = this.drawSecTitle(c, t('shell.nav_servers'), x, y, w);
     if (this.srvEditing) {
+      this.drawParchmentGroup(c, x, y, w, 396);
+      const px = x + 24;
+      const pw = w - 48;
+      let py = y + 22;
       c.fillStyle = INK;
-      c.font = `700 32px ${FONT}`;
+      c.font = `700 31px ${FONT}`;
       c.textAlign = 'left';
-      c.fillText(this.srvEditing === 'new' ? t('servers2.add') : t('servers2.edit'), x, y);
-      y += 56;
+      c.textBaseline = 'top';
+      c.fillText(this.srvEditing === 'new' ? t('servers2.add') : t('servers2.edit'), px, py);
+      py += 54;
       c.fillStyle = INK_2;
-      c.font = `500 27px ${FONT}`;
-      c.fillText(t('servers2.name'), x, y);
-      y = this.drawInput(c, 'srv_name', this.srvName, 'My Server', x, y + 34, w, 64, hits) + 26;
+      c.font = `600 24px ${FONT}`;
+      c.fillText(t('servers2.name'), px, py);
+      py = this.drawInput(c, 'srv_name', this.srvName, 'My Server', px, py + 32, pw, 60, hits) + G_MD;
       c.fillStyle = INK_2;
-      c.font = `500 27px ${FONT}`;
-      c.fillText(t('servers2.address'), x, y);
-      y = this.drawInput(c, 'srv_addr', this.srvAddr, 'play.example.com', x, y + 34, w, 64, hits) + 36;
-      let bx = x;
-      this.drawWaxBtn(c, 'srv:save', t('servers2.save_btn'), bx, y, 240, 68, hits, () => void this.saveServer(), this.srvSaving);
-      bx += 258;
-      bx += this.drawStampBtn(c, 'srv:cancel', t('common.cancel'), bx, y + 6, 56, hits, () => { this.srvEditing = null; this.blurInput(); this.dirtyR = true; }) + 16;
+      c.font = `600 24px ${FONT}`;
+      c.fillText(t('servers2.address'), px, py);
+      py = this.drawInput(c, 'srv_addr', this.srvAddr, 'play.example.com', px, py + 32, pw, 60, hits) + G_MD;
+      let bx = px;
+      this.drawWaxBtn(c, 'srv:save', t('servers2.save_btn'), bx, py, 236, 62, hits, () => void this.saveServer(), this.srvSaving);
+      bx += 250;
+      this.drawStampBtn(c, 'srv:cancel', t('common.cancel'), bx, py + 4, 54, hits, () => { this.srvEditing = null; this.blurInput(); this.dirtyR = true; }, { variant: 'tertiary' });
       if (this.srvEditing !== 'new') {
-        this.drawStampBtn(c, 'srv:del', this.srvRemoveArmed ? t('build.press_again') : t('servers2.remove'), bx, y + 6, 56, hits, () => void this.removeServer(), { danger: true });
+        const delLbl = this.srvRemoveArmed ? t('build.press_again') : t('servers2.remove');
+        const delW = this.measureStampBtn(c, delLbl);
+        this.drawStampBtn(c, 'srv:del', delLbl, px + pw - delW, py + 4, 54, hits, () => void this.removeServer(), { variant: 'danger' });
       }
-      return y + 100;
+      return y + 424;
     }
 
     if (this.servers === null) return this.drawEmpty(c, t('build.loading'), '', x, y, w);
     if (!this.servers.length) return this.drawEmpty(c, t('servers2.empty'), t('servers2.empty_hint'), x, y, w);
-    for (const s of this.servers) {
+    this.servers.forEach((s, i) => {
+      if (i > 0) this.drawRowDivider(c, x, y, w);
       const p = this.pings[s.address];
       const info = !p ? t('servers2.pinging') : !p.ok ? t('home.server_no_answer') : [p.online !== undefined ? `${p.online}/${p.max ?? '?'}` : '', p.ms !== undefined ? `${p.ms} мс` : ''].filter(Boolean).join(' · ');
+      c.fillStyle = p?.ok ? GREEN : 'rgba(78, 48, 22, 0.34)';
+      c.beginPath();
+      c.arc(x + 9, y + 34, 6, 0, Math.PI * 2);
+      c.fill();
       c.textAlign = 'left';
       c.textBaseline = 'top';
       c.fillStyle = INK;
-      c.font = `700 31px ${FONT}`;
-      c.fillText(clipText(c, s.name, w - 310), x, y + 14);
+      c.font = `700 30px ${FONT}`;
+      c.fillText(clipText(c, s.name, w - 310), x + 28, y + 16);
       c.fillStyle = INK_2;
-      c.font = `500 26px ${FONT}`;
-      c.fillText(clipText(c, `${s.address} · ${info}`, w - 310), x, y + 54);
-      const jw = this.drawStampBtn(c, `srj:${s.address}`, t('home.join'), x + w - 260, y + 22, 50, hits, () => {
+      c.font = `500 25px ${FONT}`;
+      c.fillText(clipText(c, `${s.address} · ${info}`, w - 310), x + 28, y + 56);
+      const editW = 54;
+      const joinW = this.measureStampBtn(c, t('home.join'));
+      this.drawStampBtn(c, `srj:${s.address}`, t('home.join'), x + w - editW - G_XS - joinW, y + 26, 50, hits, () => {
         router.go('home');
         void launch.start(s.address);
       }, { active: true });
-      this.drawStampBtn(c, `sre:${s.address}`, '✎', x + w - 260 + jw + 10, y + 22, 50, hits, () => {
+      this.drawStampBtn(c, `sre:${s.address}`, '✎', x + w - editW, y + 26, 50, hits, () => {
         this.srvEditing = s;
         this.srvName = s.name;
         this.srvAddr = s.address;
         this.srvRemoveArmed = false;
         this.dirtyR = true;
-      });
+      }, { variant: 'tertiary', minW: editW });
       y += 108;
-    }
+    });
     return y;
   }
 
@@ -1865,38 +2094,59 @@ export class BookDiegeticUI {
   private drawFriendsRight(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
     if (this.friendsTab === 'rooms') {
       y = this.drawSecTitle(c, t('friends2.tab_rooms'), x, y, w);
-      c.fillStyle = INK;
-      c.font = `700 28px ${FONT}`;
-      c.textAlign = 'left';
-      c.fillText(t('lobby.title_connect'), x, y);
-      y += 42;
-      this.drawInput(c, 'room_code', this.roomCode, t('lobby.code_placeholder'), x, y, w - 210, 62, hits);
-      this.drawWaxBtn(c, 'rm:join', t('lobby.enter_btn'), x + w - 192, y, 192, 62, hits, () => void rooms.join(this.roomCode), !this.roomCode.trim() || rooms.joining);
-      y += 96;
-      c.fillStyle = INK;
-      c.font = `700 28px ${FONT}`;
-      c.fillText(t('rooms.open_world'), x, y);
-      this.drawStampBtn(c, 'rm:lan', t('lobby.refresh'), x + w - 180, y - 6, 46, hits, () => void rooms.refreshLan().then(() => { this.dirtyR = true; }));
-      y += 52;
-      if (!rooms.lan.length) {
-        y = this.drawSub(c, `${t('lobby.no_lan_worlds_title')}. ${t('rooms.open_world_hint')}`, x, y, w) + 26;
-      } else {
-        for (const lw of rooms.lan) {
-          c.fillStyle = INK;
-          c.font = `700 27px ${FONT}`;
-          c.fillText(clipText(c, lw.motd, w - 220), x, y);
-          this.drawStampBtn(c, `rml:${lw.address}`, t('lobby.connect_btn'), x + w - 180, y - 4, 46, hits, () => void rooms.connectLan(lw.address));
-          y += 64;
+      // Group 1: Direct code join
+      y = this.drawGroupLabel(c, t('lobby.title_connect'), x, y, w);
+      this.drawParchmentGroup(c, x, y, w, 100);
+      this.drawInput(c, 'room_code', this.roomCode, t('lobby.code_placeholder'), x + 20, y + 20, w - 244, 60, hits);
+      this.drawWaxBtn(c, 'rm:join', t('lobby.enter_btn'), x + w - 210, y + 20, 190, 60, hits, () => void rooms.join(this.roomCode), !this.roomCode.trim() || rooms.joining);
+      y += 100 + G_MD;
+
+      // Group 2: LAN worlds (collapsible accordion)
+      const lanOpen = this.accordions.has('rm:lan');
+      y = this.drawAccordionHeader(c, 'rm:lan_acc', t('rooms.open_world'), String(rooms.lan.length), lanOpen, x, y, w, hits, () => {
+        if (this.accordions.has('rm:lan')) this.accordions.delete('rm:lan');
+        else this.accordions.add('rm:lan');
+        this.dirtyR = true;
+      });
+      if (lanOpen) {
+        y += G_XS;
+        const refW = this.measureStampBtn(c, t('lobby.refresh'));
+        this.drawStampBtn(c, 'rm:lan', t('lobby.refresh'), x + w - refW, y, 44, hits, () => void rooms.refreshLan().then(() => { this.dirtyR = true; }), { variant: 'tertiary' });
+        if (!rooms.lan.length) {
+          y = this.drawSub(c, `${t('lobby.no_lan_worlds_title')}. ${t('rooms.open_world_hint')}`, x, y + 8, w - refW - 12) + G_SM;
+        } else {
+          y += 50;
+          rooms.lan.forEach((lw, i) => {
+            if (i > 0) this.drawRowDivider(c, x, y, w);
+            c.fillStyle = INK;
+            c.font = `700 27px ${FONT}`;
+            c.textAlign = 'left';
+            c.textBaseline = 'middle';
+            c.fillText(clipText(c, lw.motd, w - 220), x, y + 32);
+            const connW = this.measureStampBtn(c, t('lobby.connect_btn'));
+            this.drawStampBtn(c, `rml:${lw.address}`, t('lobby.connect_btn'), x + w - connW, y + 10, 44, hits, () => void rooms.connectLan(lw.address), { active: true });
+            y += 64;
+          });
         }
       }
-      c.fillStyle = INK;
-      c.font = `700 28px ${FONT}`;
-      c.fillText(t('rooms.open_rooms'), x, y);
-      this.drawStampBtn(c, 'rm:opn', t('lobby.refresh'), x + w - 180, y - 6, 46, hits, () => void rooms.refreshOpen().then(() => { this.dirtyR = true; }));
-      y += 52;
-      if (rooms.openError) y = this.drawSub(c, `${t('lobby.cloud_error_title')}. ${rooms.openError}`, x, y, w) + 20;
-      else if (!rooms.open?.length) y = this.drawSub(c, `${t('lobby.no_open_rooms')}. ${t('rooms.no_open_hint')}`, x, y, w) + 20;
-      if (rooms.error) y = this.drawSub(c, rooms.error, x, y, w) + 12;
+      y += G_SM;
+
+      // Group 3: Public open rooms (collapsible accordion)
+      const opnOpen = this.accordions.has('rm:opn');
+      const opnMeta = rooms.openError ? '!' : String(rooms.open?.length ?? 0);
+      y = this.drawAccordionHeader(c, 'rm:opn_acc', t('rooms.open_rooms'), opnMeta, opnOpen, x, y, w, hits, () => {
+        if (this.accordions.has('rm:opn')) this.accordions.delete('rm:opn');
+        else this.accordions.add('rm:opn');
+        this.dirtyR = true;
+      });
+      if (opnOpen) {
+        y += G_XS;
+        const refW = this.measureStampBtn(c, t('lobby.refresh'));
+        this.drawStampBtn(c, 'rm:opn', t('lobby.refresh'), x + w - refW, y, 44, hits, () => void rooms.refreshOpen().then(() => { this.dirtyR = true; }), { variant: 'tertiary' });
+        if (rooms.openError) y = this.drawSub(c, `${t('lobby.cloud_error_title')}. ${rooms.openError}`, x, y + 8, w - refW - 12) + G_SM;
+        else if (!rooms.open?.length) y = this.drawSub(c, `${t('lobby.no_open_rooms')}. ${t('rooms.no_open_hint')}`, x, y + 8, w - refW - 12) + G_SM;
+      }
+      if (rooms.error) y = this.drawSub(c, rooms.error, x, y + G_XS, w) + 12;
       return y + 20;
     }
 
@@ -1925,24 +2175,33 @@ export class BookDiegeticUI {
     }
     // Signed in
     if (this.frConn.friend_code) {
+      this.drawParchmentGroup(c, x, y, w, 62);
       c.fillStyle = INK_2;
-      c.font = `500 27px ${FONT}`;
+      c.font = `600 25px ${FONT}`;
       c.textAlign = 'left';
-      c.fillText(`${t('friends2.your_code')}: ${this.frConn.friend_code}`, x, y);
-      y += 48;
+      c.textBaseline = 'middle';
+      c.fillText(`${t('friends2.your_code')}: ${this.frConn.friend_code}`, x + 20, y + 31);
+      y += 62 + G_SM;
     }
     this.drawInput(c, 'fr_add', this.frAddCode, t('friends2.add_placeholder'), x, y, w - 200, 60, hits);
     this.drawWaxBtn(c, 'fr:add', t('friends2.add'), x + w - 184, y, 184, 60, hits, () => void this.addFriend(), this.frBusy || !this.frAddCode.trim());
-    y += 88;
-    for (const f of this.frList) {
+    y += 84;
+    this.frList.forEach((f, i) => {
+      if (i > 0) this.drawRowDivider(c, x, y, w);
+      c.fillStyle = f.status === 'offline' ? 'rgba(78, 48, 22, 0.34)' : GREEN;
+      c.beginPath();
+      c.arc(x + 9, y + 32, 6, 0, Math.PI * 2);
+      c.fill();
+      c.textAlign = 'left';
+      c.textBaseline = 'top';
       c.fillStyle = INK;
       c.font = `700 29px ${FONT}`;
-      c.fillText(clipText(c, f.nick, w - 180), x, y + 8);
+      c.fillText(clipText(c, f.nick, w - 180), x + 28, y + 10);
       c.fillStyle = f.status === 'offline' ? INK_3 : GREEN;
-      c.font = `500 26px ${FONT}`;
-      c.fillText(f.status === 'offline' ? t('shell.offline') : t('home.friend_online'), x, y + 44);
-      y += 86;
-    }
+      c.font = `500 25px ${FONT}`;
+      c.fillText(f.status === 'offline' ? t('shell.offline') : t('home.friend_online'), x + 28, y + 46);
+      y += 88;
+    });
     return y;
   }
 
@@ -1968,43 +2227,40 @@ export class BookDiegeticUI {
         this.markDirty();
       });
     });
-    y = this.drawRule(c, x, y + 12, w) + 8;
+    y = this.drawRule(c, x, y + G_XS, w) + 4;
 
-    let tx = x;
-    tx += this.drawStampBtn(c, 'wd:l', '↺', tx, y, 56, hits, () => { this.wdAuto = false; this.wdTurn -= 90; worldCharacter.turnDeg = this.wdTurn; }, { minW: 66 }) + 12;
-    tx += this.drawStampBtn(c, 'wd:r', '↻', tx, y, 56, hits, () => { this.wdAuto = false; this.wdTurn += 90; worldCharacter.turnDeg = this.wdTurn; }, { minW: 66 }) + 12;
-    tx += this.drawStampBtn(c, 'wd:a', '⟳', tx, y, 56, hits, () => {
+    this.drawParchmentGroup(c, x, y, w, 86);
+    let tx = x + 16;
+    tx += this.drawStampBtn(c, 'wd:l', '↺', tx, y + 16, 54, hits, () => { this.wdAuto = false; this.wdTurn -= 90; worldCharacter.turnDeg = this.wdTurn; }, { minW: 62, variant: 'tertiary' }) + 8;
+    tx += this.drawStampBtn(c, 'wd:r', '↻', tx, y + 16, 54, hits, () => { this.wdAuto = false; this.wdTurn += 90; worldCharacter.turnDeg = this.wdTurn; }, { minW: 62, variant: 'tertiary' }) + 8;
+    tx += this.drawStampBtn(c, 'wd:a', '⟳', tx, y + 16, 54, hits, () => {
       this.wdAuto = !this.wdAuto;
       if (this.wdAuto) this.startWdAutoTurn();
       this.dirtyL = true;
-    }, { active: this.wdAuto, minW: 66 }) + 18;
+    }, { active: this.wdAuto, minW: 62 }) + 16;
     c.fillStyle = INK_2;
-    c.font = `italic 700 28px ${FONT}`;
+    c.font = `italic 700 26px ${FONT}`;
     c.textAlign = 'left';
     c.textBaseline = 'middle';
-    c.fillText(clipText(c, skinLabel, w - (tx - x)), tx, y + 29);
-    y += 88;
+    c.fillText(clipText(c, skinLabel, w - (tx - x) - 18), tx, y + 44);
+    y += 86 + G_MD;
 
-    c.textBaseline = 'top';
-    c.fillStyle = INK;
-    c.font = `700 30px ${FONT}`;
-    c.fillText(t('wardrobe2.arms'), x, y);
-    y += 38;
-    y = this.drawSub(c, t('wardrobe2.arms_d'), x, y, w) + 18;
+    y = this.drawGroupLabel(c, t('wardrobe2.arms'), x, y, w);
+    y = this.drawSub(c, t('wardrobe2.arms_d'), x, y, w) + G_SM;
     let mx = x;
-    mx += this.drawStampBtn(c, 'wd:cl', t('wardrobe2.model_wide'), mx, y, 54, hits, () => {
+    mx += this.drawStampBtn(c, 'wd:cl', t('wardrobe2.model_wide'), mx, y, 52, hits, () => {
       if (slim) {
         worldCharacter.slim = false;
         void wardrobe.apply({ model: 'Classic' }).then(() => this.markDirty());
       }
-    }, { active: !slim }) + 14;
-    this.drawStampBtn(c, 'wd:sl', t('wardrobe2.model_slim'), mx, y, 54, hits, () => {
+    }, { active: !slim }) + G_XS;
+    this.drawStampBtn(c, 'wd:sl', t('wardrobe2.model_slim'), mx, y, 52, hits, () => {
       if (!slim) {
         worldCharacter.slim = true;
         void wardrobe.apply({ model: 'Slim' }).then(() => this.markDirty());
       }
     }, { active: slim });
-    return y + 80;
+    return y + 78;
   }
 
   private drawWardrobeRight(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
@@ -2012,7 +2268,12 @@ export class BookDiegeticUI {
     const skinLabel = wardrobe.state.skin_base64 ? wardrobe.state.skin_name || t('wardrobe2.skin') : t('wardrobe2.default_skin');
     if (this.wardrobeTab === 'skins') {
       y = this.drawSecTitle(c, t('wardrobe2.tab_skins'), x, y, w);
-      this.drawWaxBtn(c, 'wd:up', t('wardrobe2.upload'), x, y, w, 84, hits, async () => {
+      c.fillStyle = INK_2;
+      c.font = `600 25px ${FONT}`;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(`Сохранено: ${wardrobe.saved.length}`, x, y + 30);
+      this.drawWaxBtn(c, 'wd:up', t('wardrobe2.upload'), x + w - 316, y, 316, 60, hits, async () => {
         const file = await pickImageFile();
         if (!file) return;
         try {
@@ -2035,7 +2296,7 @@ export class BookDiegeticUI {
           toasts.show(t('wardrobe2.bad_skin'), formatError(e, 'general').description);
         }
       });
-      y += 116;
+      y += 88;
 
       const cards: Array<{ key: string; name: string; b64: string | null; slim: boolean; worn: boolean; onClick: () => void }> = [];
       if (!wardrobe.saved.some((s) => s.base64 && s.base64 === wardrobe.state.skin_base64)) {
@@ -2146,33 +2407,40 @@ export class BookDiegeticUI {
     }
 
     y = this.drawSecTitle(c, t('wardrobe2.tab_profile'), x, y, w);
+    this.drawParchmentGroup(c, x, y, w, 198);
     c.fillStyle = INK_2;
-    c.font = `700 28px ${FONT}`;
+    c.font = `700 24px ${FONT}`;
     c.textAlign = 'left';
-    c.fillText(t('wardrobe2.nick'), x, y);
-    y = this.drawInput(c, 'wd_nick', this.wdNick, 'Steve', x, y + 40, w, 64, hits) + 16;
+    c.textBaseline = 'top';
+    c.fillText(t('wardrobe2.nick'), x + 22, y + 20);
+    this.drawInput(c, 'wd_nick', this.wdNick, 'Steve', x + 22, y + 58, w - 44, 62, hits);
     const ok = NICK_RE.test(this.wdNick);
     c.fillStyle = ok ? INK_2 : CRIMSON;
-    c.font = `500 26px ${FONT}`;
-    c.fillText(ok ? t('wardrobe2.nick_hint') : t('wardrobe2.nick_bad'), x, y);
-    y += 56;
+    c.font = `500 24px ${FONT}`;
+    c.fillText(clipText(c, ok ? t('wardrobe2.nick_hint') : t('wardrobe2.nick_bad'), w - 44), x + 22, y + 136);
+    y += 198 + G_MD;
     if (this.achievements.length) {
       const done = this.achievements.filter((a) => a.unlocked).length;
-      this.drawStampBtn(c, 'wd:ach', `${t('wardrobe2.achievements')} · ${done}/${this.achievements.length}`, x, y, 56, hits, () => {
-        this.wdShowAch = !this.wdShowAch;
+      const achOpen = this.accordions.has('wd:ach');
+      y = this.drawAccordionHeader(c, 'wd:ach', t('wardrobe2.achievements'), `${done}/${this.achievements.length}`, achOpen, x, y, w, hits, () => {
+        if (this.accordions.has('wd:ach')) this.accordions.delete('wd:ach');
+        else this.accordions.add('wd:ach');
         this.dirtyR = true;
       });
-      y += 78;
-      if (this.wdShowAch) {
-        for (const a of this.achievements) {
+      if (achOpen) {
+        y += G_XS;
+        this.achievements.forEach((a, i) => {
+          if (i > 0) this.drawRowDivider(c, x, y, w);
           c.fillStyle = a.unlocked ? GREEN : INK;
           c.font = `700 26px ${FONT}`;
-          c.fillText(`${a.unlocked ? '✓ ' : ''}${a.title}`, x, y);
+          c.textAlign = 'left';
+          c.textBaseline = 'top';
+          c.fillText(`${a.unlocked ? '✓ ' : ''}${a.title}`, x + 10, y + 10);
           c.fillStyle = INK_2;
-          c.font = `500 26px ${FONT}`;
-          c.fillText(clipText(c, a.description, w), x, y + 32);
-          y += 74;
-        }
+          c.font = `500 24px ${FONT}`;
+          c.fillText(clipText(c, a.description, w - 20), x + 10, y + 44);
+          y += 82;
+        });
       }
     }
     return y + 20;
@@ -2207,68 +2475,75 @@ export class BookDiegeticUI {
       void this.saveSetting({ [k]: now });
       if (k === 'friend_notifications') friendsLive.setNotificationsEnabled(now);
     };
-    const row = (id: string, title: string, desc: string, checked: boolean, toggle: () => void) => {
-      c.textAlign = 'left';
-      c.textBaseline = 'top';
-      c.fillStyle = INK;
-      c.font = `700 29px ${FONT}`;
-      c.fillText(clipText(c, title, w - 76), x, y + 12);
-      c.fillStyle = INK_2;
-      c.font = `500 26px ${FONT}`;
-      c.fillText(clipText(c, desc, w - 76), x, y + 48);
-      this.drawCheckbox(c, id, checked, x + w - 48, y + 22, 46, hits, toggle);
-      y += 98;
-    };
 
     y = this.drawSecTitle(c, t(OPT_SEC_LABELS[this.optSec]), x, y, w);
 
     if (this.optSec === 'accounts') {
-      for (const a of accounts.list) {
-        const active = a.id === accounts.activeId;
-        c.fillStyle = INK;
-        c.font = `700 30px ${FONT}`;
-        c.textAlign = 'left';
-        c.fillText(a.name, x, y + 10);
-        c.fillStyle = INK_2;
-        c.font = `500 26px ${FONT}`;
-        c.fillText(a.kind === 'microsoft' ? t('acc.kind_microsoft') : t('acc.kind_offline'), x, y + 48);
-        let ax = x + w - 160;
-        if (!active) {
-          ax -= this.drawStampBtn(c, `ac:${a.id}`, t('acc.use'), ax - 120, y + 16, 48, hits, () => void accounts.switchTo(a.id)) + 12;
-        }
-        this.drawStampBtn(c, `ao:${a.id}`, this.optSignOutArmed === a.id ? t('build.press_again') : t('acc.sign_out'), x + w - 150, y + 16, 48, hits, () => {
-          if (this.optSignOutArmed !== a.id) { this.optSignOutArmed = a.id; this.dirtyR = true; return; }
-          this.optSignOutArmed = null;
-          void accounts.signOut(a.id);
-        }, { danger: true });
-        y += 96;
+      if (accounts.list.length) {
+        const rowH = 94;
+        this.drawParchmentGroup(c, x, y, w, accounts.list.length * rowH);
+        accounts.list.forEach((a, i) => {
+          const ry = y + i * rowH;
+          if (i > 0) this.drawRowDivider(c, x + 20, ry, w - 40);
+          const active = a.id === accounts.activeId;
+          c.fillStyle = active ? GREEN : 'rgba(78, 48, 22, 0.30)';
+          c.beginPath();
+          c.arc(x + 30, ry + 32, 6, 0, Math.PI * 2);
+          c.fill();
+          c.textAlign = 'left';
+          c.textBaseline = 'top';
+          c.fillStyle = INK;
+          c.font = `700 29px ${FONT}`;
+          c.fillText(clipText(c, a.name, w - 340), x + 48, ry + 14);
+          c.fillStyle = INK_2;
+          c.font = `500 25px ${FONT}`;
+          c.fillText(a.kind === 'microsoft' ? t('acc.kind_microsoft') : t('acc.kind_offline'), x + 48, ry + 50);
+          const outLbl = this.optSignOutArmed === a.id ? t('build.press_again') : t('acc.sign_out');
+          const outW = this.measureStampBtn(c, outLbl);
+          const outX = x + w - 20 - outW;
+          this.drawStampBtn(c, `ao:${a.id}`, outLbl, outX, ry + 22, 48, hits, () => {
+            if (this.optSignOutArmed !== a.id) { this.optSignOutArmed = a.id; this.dirtyR = true; return; }
+            this.optSignOutArmed = null;
+            void accounts.signOut(a.id);
+          }, { variant: 'danger' });
+          if (!active) {
+            const useW = this.measureStampBtn(c, t('acc.use'));
+            this.drawStampBtn(c, `ac:${a.id}`, t('acc.use'), outX - G_XS - useW, ry + 22, 48, hits, () => void accounts.switchTo(a.id));
+          }
+        });
+        y += accounts.list.length * rowH + G_MD;
       }
-      this.drawWaxBtn(c, 'ac:add', t('acc.add_btn'), x, y + 10, 260, 64, hits, () => openSignIn('choose'));
-      return y + 100;
+      this.drawWaxBtn(c, 'ac:add', t('acc.add_btn'), x, y, 280, 62, hits, () => openSignIn('choose'));
+      return y + 96;
     }
 
     if (this.optSec === 'game') {
       const totalMb = s && Number(s.total_memory_mb) > 0 ? Number(s.total_memory_mb) : 0;
       const totalGb = Math.round(totalMb / 1024);
       const maxGb = totalGb > 4 ? Math.min(totalGb - 2, 32) : 16;
-      c.fillStyle = INK;
-      c.font = `700 31px ${FONT}`;
+      y = this.drawGroupLabel(c, t('build.memory'), x, y, w);
+      this.drawParchmentGroup(c, x, y, w, 174);
       c.textAlign = 'left';
-      c.fillText(t('build.memory'), x, y);
+      c.textBaseline = 'top';
+      c.fillStyle = INK;
+      c.font = `700 29px ${FONT}`;
+      c.fillText(t('build.memory_shared'), x + 22, y + 20);
       c.fillStyle = CRIMSON;
       c.textAlign = 'right';
-      c.fillText(t('shell.gb', { n: this.optMemGb }), x + w, y);
-      y += 42;
+      c.font = `700 34px ${FONT}`;
+      c.fillText(t('shell.gb', { n: this.optMemGb }), x + w - 22, y + 16);
       c.textAlign = 'left';
-      y = this.drawSub(c, t('build.memory_shared'), x, y, w) + 18;
-      y = this.drawSlider(c, 'op:ram', x, y, w, 2, maxGb, this.optMemGb, hits, (v) => {
+      c.fillStyle = INK_2;
+      c.font = `500 25px ${FONT}`;
+      c.fillText(`2 – ${maxGb} ГБ`, x + 22, y + 60);
+      this.drawSlider(c, 'op:ram', x + 22, y + 104, w - 44, 2, maxGb, this.optMemGb, hits, (v) => {
         if (v !== this.optMemGb) {
           this.optMemGb = v;
           void this.saveSetting({ ram_mb: v * 1024 });
           this.dirtyR = true;
         }
       });
-      return y + 40;
+      return y + 214;
     }
 
     if (this.optSec === 'gfx') {
@@ -2281,18 +2556,14 @@ export class BookDiegeticUI {
         const cy = y + Math.floor(i / cols) * (ch + gap);
         const act = s?.graphics_preset === val;
         c.save();
-        if (act) {
-          c.fillStyle = 'rgba(127, 36, 28, 0.08)';
-          rr(c, cx, cy, cw, ch, 3);
-          c.fill();
-        }
-        c.strokeStyle = act ? CRIMSON : 'rgba(78, 48, 22, 0.34)';
-        c.lineWidth = act ? 3 : 2;
-        if (!act) c.setLineDash([6, 5]);
-        rr(c, cx, cy, cw, ch, 3);
+        c.fillStyle = act ? 'rgba(127, 36, 28, 0.09)' : 'rgba(104, 68, 30, 0.035)';
+        rr(c, cx, cy, cw, ch, 4);
+        c.fill();
+        c.strokeStyle = act ? CRIMSON : 'rgba(78, 48, 22, 0.28)';
+        c.lineWidth = act ? 3 : 1.8;
+        rr(c, cx, cy, cw, ch, 4);
         c.stroke();
         c.restore();
-        // Signal bars
         for (let b = 0; b < 4; b++) {
           const bh = 14 + b * 9;
           c.fillStyle = b <= i ? (act ? CRIMSON : '#59381d') : 'rgba(78, 48, 22, 0.18)';
@@ -2301,50 +2572,109 @@ export class BookDiegeticUI {
         c.fillStyle = act ? CRIMSON : INK;
         c.font = `700 28px ${FONT}`;
         c.textAlign = 'center';
+        c.textBaseline = 'top';
         c.fillText(t(label), cx + cw / 2, cy + 84);
         hits.push({ id: `gx:${val}`, x: cx, y: cy, w: cw, h: ch, cursor: 'pointer', onClick: () => void this.saveSetting({ graphics_preset: val }) });
       });
-      return this.drawSub(c, t('settings2.preset_hint'), x, y + 2 * (ch + gap) + 8, w) + 20;
+      return this.drawSub(c, t('settings2.preset_hint'), x, y + 2 * (ch + gap) + 12, w) + 20;
     }
 
     if (this.optSec === 'look') {
-      c.fillStyle = INK;
-      c.font = `700 29px ${FONT}`;
+      y = this.drawGroupLabel(c, 'Тема и язык', x, y, w);
+      this.drawParchmentGroup(c, x, y, w, 168);
       c.textAlign = 'left';
-      c.fillText(t('settings2.theme'), x, y);
-      y += 46;
-      let tx = x;
-      for (const [val, label] of [['auto', 'settings2.theme_system'], ['light', 'settings2.theme_light'], ['dark', 'settings2.theme_dark']] as const) {
-        tx += this.drawStampBtn(c, `th:${val}`, t(label), tx, y, 52, hits, () => void this.saveSetting({ appearance: val }), { active: (s?.appearance ?? 'auto') === val }) + 12;
-      }
-      y += 82;
+      c.textBaseline = 'middle';
       c.fillStyle = INK;
-      c.font = `700 29px ${FONT}`;
-      c.fillText(t('settings2.language'), x, y);
-      y += 46;
-      let lx = x;
-      lx += this.drawStampBtn(c, 'lg:ru', t('settings2.lang_ru'), lx, y, 52, hits, () => void this.saveSetting({ language: 'ru' }), { active: (s?.language ?? 'ru') === 'ru' }) + 12;
-      this.drawStampBtn(c, 'lg:en', t('settings2.lang_en'), lx, y, 52, hits, () => void this.saveSetting({ language: 'en' }), { active: s?.language === 'en' });
-      y += 86;
-      row('lk:mot', t('settings2.motion'), t('settings2.motion_d'), !theme.motionReduced, () => {
-        const en = theme.motionReduced;
-        theme.setMotionEnabled(en);
-        void this.saveSetting({ reduce_motion: !en });
-      });
-      row('lk:tr', t('settings2.transparency'), t('settings2.transparency_d'), on('reduce_transparency'), () => flip('reduce_transparency'));
-      row('lk:em', t('settings2.enchant_mode'), t('settings2.enchant_mode_d'), bookPrefs.enchantMode, () => { bookPrefs.setEnchantMode(!bookPrefs.enchantMode); this.markDirty(); });
-      row('lk:sd', t('settings2.book_sounds'), t('settings2.book_sounds_d'), bookPrefs.sounds, () => { bookPrefs.setSounds(!bookPrefs.sounds); this.markDirty(); });
-      return y + 20;
+      c.font = `700 26px ${FONT}`;
+      c.fillText(t('settings2.theme'), x + 20, y + 46);
+      let tx = x + 170;
+      for (const [val, label] of [['auto', 'settings2.theme_system'], ['light', 'settings2.theme_light'], ['dark', 'settings2.theme_dark']] as const) {
+        tx += this.drawStampBtn(c, `th:${val}`, t(label), tx, y + 21, 48, hits, () => void this.saveSetting({ appearance: val }), { active: (s?.appearance ?? 'auto') === val }) + 10;
+      }
+      this.drawRowDivider(c, x + 20, y + 84, w - 40);
+      c.fillStyle = INK;
+      c.font = `700 26px ${FONT}`;
+      c.fillText(t('settings2.language'), x + 20, y + 126);
+      let lx = x + 170;
+      lx += this.drawStampBtn(c, 'lg:ru', t('settings2.lang_ru'), lx, y + 102, 48, hits, () => void this.saveSetting({ language: 'ru' }), { active: (s?.language ?? 'ru') === 'ru' }) + 10;
+      this.drawStampBtn(c, 'lg:en', t('settings2.lang_en'), lx, y + 102, 48, hits, () => void this.saveSetting({ language: 'en' }), { active: s?.language === 'en' });
+      y += 168 + G_MD;
+
+      y = this.drawGroupLabel(c, 'Интерфейс', x, y, w);
+      y = this.drawToggleGroup(c, x, y, w, [
+        {
+          id: 'lk:mot',
+          title: t('settings2.motion'),
+          desc: t('settings2.motion_d'),
+          checked: !theme.motionReduced,
+          toggle: () => {
+            const en = theme.motionReduced;
+            theme.setMotionEnabled(en);
+            void this.saveSetting({ reduce_motion: !en });
+          },
+        },
+        {
+          id: 'lk:tr',
+          title: t('settings2.transparency'),
+          desc: t('settings2.transparency_d'),
+          checked: on('reduce_transparency'),
+          toggle: () => flip('reduce_transparency'),
+        },
+      ], hits) + G_MD;
+
+      y = this.drawGroupLabel(c, 'Книга и звуки', x, y, w);
+      y = this.drawToggleGroup(c, x, y, w, [
+        {
+          id: 'lk:em',
+          title: t('settings2.enchant_mode'),
+          desc: t('settings2.enchant_mode_d'),
+          checked: bookPrefs.enchantMode,
+          toggle: () => { bookPrefs.setEnchantMode(!bookPrefs.enchantMode); this.markDirty(); },
+        },
+        {
+          id: 'lk:sd',
+          title: t('settings2.book_sounds'),
+          desc: t('settings2.book_sounds_d'),
+          checked: bookPrefs.sounds,
+          toggle: () => { bookPrefs.setSounds(!bookPrefs.sounds); this.markDirty(); },
+        },
+      ], hits);
+      return y + 24;
     }
 
     if (this.optSec === 'launcher') {
-      row('ln:tr', t('settings2.tray'), t('settings2.tray_d'), on('minimize_to_tray'), () => flip('minimize_to_tray'));
-      row('ln:fj', t('settings.fast_launch_title'), t('settings.fast_launch_subtitle'), on('fast_start_jvm'), () => flip('fast_start_jvm'));
-      row('ln:pw', t('settings2.prewarm'), t('settings2.prewarm_d'), on('fast_launch'), () => flip('fast_launch'));
-      row('ln:dr', t('settings2.discord'), t('settings2.discord_d'), on('discord_rpc'), () => flip('discord_rpc'));
-      row('ln:fn', t('settings.notify_friends_title'), t('settings2.friends_d'), on('friend_notifications'), () => flip('friend_notifications'));
-      y += 14;
-      this.drawStampBtn(c, 'ln:upd', this.optChecking ? t('build.loading') : t('settings2.check'), x, y, 54, hits, async () => {
+      y = this.drawGroupLabel(c, 'Поведение и уведомления', x, y, w);
+      y = this.drawToggleGroup(c, x, y, w, [
+        { id: 'ln:tr', title: t('settings2.tray'), desc: t('settings2.tray_d'), checked: on('minimize_to_tray'), toggle: () => flip('minimize_to_tray') },
+        { id: 'ln:dr', title: t('settings2.discord'), desc: t('settings2.discord_d'), checked: on('discord_rpc'), toggle: () => flip('discord_rpc') },
+        { id: 'ln:fn', title: t('settings.notify_friends_title'), desc: t('settings2.friends_d'), checked: on('friend_notifications'), toggle: () => flip('friend_notifications') },
+      ], hits) + G_MD;
+
+      const advOpen = this.accordions.has('ln:adv');
+      const advMeta = [on('fast_start_jvm') ? 'JVM' : '', on('fast_launch') ? 'Кэш' : ''].filter(Boolean).join(', ') || 'Выкл.';
+      y = this.drawAccordionHeader(c, 'ln:adv_acc', 'Производительность запуска', advMeta, advOpen, x, y, w, hits, () => {
+        if (this.accordions.has('ln:adv')) this.accordions.delete('ln:adv');
+        else this.accordions.add('ln:adv');
+        this.dirtyR = true;
+      });
+      if (advOpen) {
+        y = this.drawToggleGroup(c, x, y + 8, w, [
+          { id: 'ln:fj', title: t('settings.fast_launch_title'), desc: t('settings.fast_launch_subtitle'), checked: on('fast_start_jvm'), toggle: () => flip('fast_start_jvm') },
+          { id: 'ln:pw', title: t('settings2.prewarm'), desc: t('settings2.prewarm_d'), checked: on('fast_launch'), toggle: () => flip('fast_launch') },
+        ], hits);
+      }
+      y += G_MD;
+
+      y = this.drawGroupLabel(c, 'Обновления', x, y, w);
+      this.drawParchmentGroup(c, x, y, w, 92);
+      const updLbl = this.optChecking ? t('build.loading') : t('settings2.check');
+      const updW = this.measureStampBtn(c, updLbl);
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillStyle = INK;
+      c.font = `600 25px ${FONT}`;
+      c.fillText(clipText(c, this.optUpdateText || (this.optVersion ? `Wex v${this.optVersion}` : 'Wex'), w - updW - 60), x + 22, y + 46);
+      this.drawStampBtn(c, 'ln:upd', updLbl, x + w - 20 - updW, y + 19, 54, hits, async () => {
         this.optChecking = true;
         this.dirtyR = true;
         try {
@@ -2358,15 +2688,16 @@ export class BookDiegeticUI {
           this.dirtyR = true;
         }
       });
-      y += 70;
-      if (this.optUpdateText || this.optVersion) y = this.drawSub(c, this.optUpdateText || `v${this.optVersion}`, x, y, w);
-      return y + 20;
+      return y + 120;
     }
 
     if (this.optSec === 'data') {
-      let dx = x;
-      dx += this.drawStampBtn(c, 'dt:dir', t('build.folder'), dx, y, 56, hits, () => void call('open_data_dir').catch(() => {})) + 14;
-      this.drawStampBtn(c, 'dt:clr', this.optCleaning ? t('build.loading') : t('settings2.clear'), dx, y, 56, hits, async () => {
+      y = this.drawGroupLabel(c, 'Хранилище и кэш', x, y, w);
+      const cacheH = this.optCacheText ? 148 : 96;
+      this.drawParchmentGroup(c, x, y, w, cacheH);
+      let dx = x + 20;
+      dx += this.drawStampBtn(c, 'dt:dir', t('build.folder'), dx, y + 20, 54, hits, () => void call('open_data_dir').catch(() => {})) + G_XS;
+      this.drawStampBtn(c, 'dt:clr', this.optCleaning ? t('build.loading') : t('settings2.clear'), dx, y + 20, 54, hits, async () => {
         this.optCleaning = true;
         this.dirtyR = true;
         try {
@@ -2377,44 +2708,66 @@ export class BookDiegeticUI {
           this.dirtyR = true;
         }
       }, { disabled: this.optCleaning || this.optCacheBytes === 0 });
-      y += 76;
-      if (this.optCacheText) y = this.drawSub(c, this.optCacheText, x, y, w) + 22;
-      this.drawStampBtn(c, 'dt:onb', t('settings2.k_onboarding'), x, y, 54, hits, () => this.onOpenOnboarding());
-      y += 80;
-      this.drawStampBtn(c, 'dt:rst', this.optResetArmed ? t('build.press_again') : t('settings2.reset'), x, y, 54, hits, async () => {
-        if (!this.optResetArmed) { this.optResetArmed = true; this.dirtyR = true; return; }
-        this.optResetArmed = false;
-        const fresh = await call<LauncherSettings>('reset_settings').catch(() => null);
-        if (fresh) {
-          this.optSettings = fresh;
-          builds.applySettings(fresh);
-          applyLook(fresh);
-          if (typeof fresh.ram_mb === 'number') this.optMemGb = Math.round(fresh.ram_mb / 1024);
-        }
-        this.markDirty();
+      if (this.optCacheText) {
+        c.textAlign = 'left';
+        c.textBaseline = 'top';
+        c.fillStyle = INK_2;
+        c.font = `500 25px ${FONT}`;
+        c.fillText(clipText(c, this.optCacheText, w - 40), x + 20, y + 94);
+      }
+      y += cacheH + G_MD;
+
+      y = this.drawGroupLabel(c, 'Первый запуск', x, y, w);
+      this.drawStampBtn(c, 'dt:onb', t('settings2.k_onboarding'), x, y, 52, hits, () => this.onOpenOnboarding());
+      y += 52 + G_LG;
+
+      const dngOpen = this.accordions.has('dt:danger') || this.optResetArmed;
+      y = this.drawAccordionHeader(c, 'dt:danger_acc', 'Опасная зона', this.optResetArmed ? t('build.press_again') : '', dngOpen, x, y, w, hits, () => {
+        if (this.accordions.has('dt:danger')) this.accordions.delete('dt:danger');
+        else this.accordions.add('dt:danger');
+        this.dirtyR = true;
       }, { danger: true });
-      return y + 80;
+      if (dngOpen) {
+        this.drawParchmentGroup(c, x, y + 8, w, 92, { danger: true });
+        this.drawStampBtn(c, 'dt:rst', this.optResetArmed ? t('build.press_again') : t('settings2.reset'), x + 20, y + 27, 54, hits, async () => {
+          if (!this.optResetArmed) { this.optResetArmed = true; this.accordions.add('dt:danger'); this.dirtyR = true; return; }
+          this.optResetArmed = false;
+          const fresh = await call<LauncherSettings>('reset_settings').catch(() => null);
+          if (fresh) {
+            this.optSettings = fresh;
+            builds.applySettings(fresh);
+            applyLook(fresh);
+            if (typeof fresh.ram_mb === 'number') this.optMemGb = Math.round(fresh.ram_mb / 1024);
+          }
+          this.markDirty();
+        }, { variant: 'danger' });
+        y += 100;
+      }
+      return y + 24;
     }
 
-    // Hotkeys
-    for (const [labelK, kbdK] of HOTKEYS) {
+    // Hotkeys inside one clean editorial band
+    const hkH = 72;
+    this.drawParchmentGroup(c, x, y, w, HOTKEYS.length * hkH);
+    HOTKEYS.forEach(([labelK, kbdK], i) => {
+      const ry = y + i * hkH;
+      if (i > 0) this.drawRowDivider(c, x + 20, ry, w - 40);
       c.textAlign = 'left';
       c.textBaseline = 'middle';
       c.fillStyle = INK;
-      c.font = `700 28px ${FONT}`;
-      c.fillText(t(labelK), x, y + 26);
-      c.strokeStyle = 'rgba(78, 48, 22, 0.44)';
-      c.lineWidth = 2;
-      c.font = `700 23px ${FONT}`;
+      c.font = `700 27px ${FONT}`;
+      c.fillText(t(labelK), x + 20, ry + hkH / 2);
+      c.strokeStyle = 'rgba(78, 48, 22, 0.38)';
+      c.lineWidth = 1.8;
+      c.font = `700 22px ${FONT}`;
       const kt = t(kbdK);
-      const kw = Math.max(76, Math.ceil(c.measureText(kt).width) + 28);
-      rr(c, x + w - kw, y + 4, kw, 44, 3);
+      const kw = Math.max(72, Math.ceil(c.measureText(kt).width) + 26);
+      rr(c, x + w - 20 - kw, ry + 15, kw, 42, 3);
       c.stroke();
       c.textAlign = 'center';
-      c.fillText(kt, x + w - kw / 2, y + 27);
-      y += 76;
-    }
-    return y + 20;
+      c.fillText(kt, x + w - 20 - kw / 2, ry + hkH / 2 + 1);
+    });
+    return y + HOTKEYS.length * hkH + 24;
   }
 
   dispose() {

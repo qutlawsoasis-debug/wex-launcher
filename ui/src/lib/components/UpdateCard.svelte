@@ -222,18 +222,25 @@
   .update-banner {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 10px;
-    background: var(--fill-3);
-    border: 1px solid var(--separator);
-    border-radius: var(--r-m);
+    gap: 10px;
+    padding: 13px 14px;
+    background: rgba(28, 22, 18, 0.94);
+    border: 1px solid rgba(230, 170, 82, 0.28);
+    border-radius: 7px;
+    box-shadow:
+      0 14px 36px rgba(0, 0, 0, 0.52),
+      inset 0 1px 0 rgba(244, 214, 168, 0.16);
+    color: #f4ede1;
     min-width: 0;
+  }
+  :global([data-reduce-transparency='true']) .update-banner {
+    background: #1c1612;
   }
 
   .update-banner-top {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
+    gap: 10px;
     min-width: 0;
   }
 
@@ -241,19 +248,19 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
-    background: rgba(0, 145, 255, 0.14);
+    background: rgba(230, 170, 82, 0.16);
     flex-shrink: 0;
   }
 
   .update-banner-icon.ready_to_restart {
-    background: rgba(48, 209, 88, 0.16);
+    background: rgba(48, 209, 88, 0.18);
   }
 
   .update-banner-icon.error {
-    background: rgba(255, 69, 58, 0.16);
+    background: rgba(255, 69, 58, 0.18);
   }
 
   .update-banner-headline {
@@ -261,19 +268,19 @@
     min-width: 0;
     font-size: var(--t-foot);
     font-weight: 600;
-    line-height: 1.3;
-    color: var(--label);
+    line-height: 1.35;
+    color: #f7f1e6;
     overflow-wrap: anywhere;
   }
 
   .update-banner-headline-error {
-    color: var(--red);
+    color: #ff8f87;
   }
 
   .update-banner-subtext {
     font-size: var(--t-cap);
-    line-height: 1.35;
-    color: var(--label-2);
+    line-height: 1.4;
+    color: rgba(244, 230, 206, 0.78);
     display: -webkit-box;
     -webkit-line-clamp: 3;
     line-clamp: 3;
@@ -289,17 +296,19 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     margin: -3px -4px 0 0;
     padding: 0;
     border: none;
     border-radius: 50%;
     background: transparent;
+    color: rgba(244, 230, 206, 0.72);
     cursor: pointer;
   }
 
   .close-btn:hover {
-    background: var(--fill-3);
+    background: rgba(244, 226, 198, 0.14);
+    color: #f7f1e6;
   }
 </style>
