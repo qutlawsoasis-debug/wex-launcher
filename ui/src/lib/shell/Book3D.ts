@@ -1024,7 +1024,7 @@ export class Book3D {
     this.flipFrontLiveTex.needsUpdate = true;
     this.flipBackLiveTex.needsUpdate = true;
     this.flipGroup.visible = this.openAmt > 0.25;
-    this.deformFlipLeaf(dir === 1 ? 0 : 1, Math.max(0.032, this.leftStack.scale.z) + 0.014);
+    this.deformFlipLeaf(dir === 1 ? 0 : 1, 0.072 + 0.005);
   }
 
   getActiveChapter(): BookChapter {
@@ -1220,33 +1220,31 @@ export class Book3D {
     }
 
     // Open: hover directly above the table (or slide gently forward-left on Wardrobe beside Steve)
+    // Lock vertical center & apparent height identically across ALL chapters so pages NEVER jump vertically when flipping!
     if (isWard) {
-      // Hover cleanly right over the enchanting table so the entire cover & clasps stay unclipped on screen,
-      // leaving ~215px open breathing room before Steve on the right!
-      this.tmpGoalPos.set(this.tableAnchor.x + 0.40, this.tableAnchor.y + 0.46 + bob, this.tableAnchor.z - 0.15);
+      this.tmpGoalPos.set(this.tableAnchor.x + 0.40, this.tableAnchor.y + 0.28 + bob, this.tableAnchor.z - 0.15);
       this.tmpGoalQuat.copy(camera.quaternion);
       const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.12);
-      const pitch = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.075);
+      const pitch = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.055);
       this.tmpGoalQuat.multiply(tilt).multiply(pitch);
       const dist = Math.max(0.8, this.tmpGoalPos.distanceTo(camera.position));
       const baseW = (SPREAD_W / dist) * focalPx;
       const baseH = (SPREAD_H / dist) * focalPx;
-      const fit = Math.min(1.42, Math.max(0.60, Math.min((vw * 0.44) / Math.max(1, baseW), (vh * 0.58) / Math.max(1, baseH))));
-      return { focalPx, tgtScale: fit, isWard: true, rotYDeg: 6.8, rotXDeg: 4.3 };
+      const fit = Math.min(1.42, Math.max(0.60, Math.min((vw * 0.44) / Math.max(1, baseW), (vh * 0.56) / Math.max(1, baseH))));
+      return { focalPx, tgtScale: fit, isWard: true, rotYDeg: 6.8, rotXDeg: 3.1 };
     }
 
-    // Front & center directly hovering above the real vanilla Enchanting Table, gently pitched so thick
-    // stacked page edges, leather bevels & binding cords read in real 3D instead of a flat square!
-    this.tmpGoalPos.set(this.tableAnchor.x, this.tableAnchor.y + 0.45 + bob, this.tableAnchor.z);
+    // Front & center over the Enchanting Table, matching Wardrobe apparent height (vh * 0.56)
+    // with clear top breathing room so ALL 5 swallowtail ribbons stay fully visible on every chapter!
+    this.tmpGoalPos.set(this.tableAnchor.x, this.tableAnchor.y + 0.34 + bob, this.tableAnchor.z);
     this.tmpGoalQuat.copy(camera.quaternion);
-    const pitch = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.075);
+    const pitch = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.055);
     this.tmpGoalQuat.multiply(pitch);
     const dist = Math.max(0.8, this.tmpGoalPos.distanceTo(camera.position));
     const baseW = (SPREAD_W / dist) * focalPx;
     const baseH = (SPREAD_H / dist) * focalPx;
-    // Match real pedestal width (~1.0m) while leaving room above for ALL 5 swallowtail ribbons!
-    const fit = Math.min(0.86, Math.max(0.60, Math.min((vw * 0.76) / Math.max(1, baseW), (vh * 0.59) / Math.max(1, baseH))));
-    return { focalPx, tgtScale: fit, isWard: false, rotYDeg: 0, rotXDeg: 4.3 };
+    const fit = Math.min(0.86, Math.max(0.56, Math.min((vw * 0.76) / Math.max(1, baseW), (vh * 0.56) / Math.max(1, baseH))));
+    return { focalPx, tgtScale: fit, isWard: false, rotYDeg: 0, rotXDeg: 3.1 };
   }
 
   snapToTarget(camera: THREE.PerspectiveCamera, vw: number, vh: number): BookFrameInfo {
@@ -1333,7 +1331,7 @@ export class Book3D {
         this.moveStartQuat.copy(this.curWorldQuat);
         this.moveStartScale = this.curScale;
         this.moveT = 0;
-        this.moveDur = this.isOpen ? 0.98 : 0.78;
+        this.moveDur = this.openT < 1 ? 0.94 : 0.78;
       }
       if (this.moveT < 1) {
         this.moveT = Math.min(1, this.moveT + dt / this.moveDur);
@@ -1404,17 +1402,15 @@ export class Book3D {
     // Gentle living sway on the hanging crimson silk bookmark tail
     this.tailRibbon.rotation.z = Math.sin(this.clockT * 1.45) * 0.055;
 
-    // Dynamic page-stack thickness reflecting chapter position
+    // Keep left & right page stacks balanced & fixed so pages stay 100% level & aligned across ALL chapters!
     const chIdx = CHAPTER_ORDER.indexOf(this.pendingChapter);
-    const ratio = chIdx / Math.max(1, CHAPTER_ORDER.length - 1);
-    const lThick = 0.032 + ratio * (MAX_STACK_T - 0.032);
-    const rThick = 0.032 + (1 - ratio) * (MAX_STACK_T - 0.032);
-    this.leftStack.scale.z = lThick;
-    this.leftStack.position.set(-PAGE_W / 2 + 0.002, 0, lThick / 2);
-    this.rightStack.scale.z = rThick;
-    this.rightStack.position.set(PAGE_W / 2 - 0.002, 0, rThick / 2);
-    this.leftPage.position.z = lThick + 0.002;
-    this.rightPage.position.z = rThick + 0.002;
+    const fixedThick = 0.072;
+    this.leftStack.scale.z = fixedThick;
+    this.leftStack.position.set(-PAGE_W / 2 + 0.002, 0, fixedThick / 2);
+    this.rightStack.scale.z = fixedThick;
+    this.rightStack.position.set(PAGE_W / 2 - 0.002, 0, fixedThick / 2);
+    this.leftPage.position.z = fixedThick + 0.002;
+    this.rightPage.position.z = fixedThick + 0.002;
 
     // Pull active chapter's swallowtail bookmark ribbon higher (and subtly lift hovered ribbon)!
     for (let i = 0; i < this.ribbonMeshes.length; i++) {
@@ -1434,7 +1430,7 @@ export class Book3D {
         this.onFlipEnd?.();
       } else if (this.diegeticMode) {
         const p = this.flipDir === 1 ? this.flipT : 1 - this.flipT;
-        const baseZ = THREE.MathUtils.lerp(rThick, lThick, p) + 0.012;
+        const baseZ = fixedThick + 0.005;
         this.deformFlipLeaf(p, baseZ);
         this.flipGroup.visible = this.openAmt > 0.25;
       } else {
@@ -1446,7 +1442,7 @@ export class Book3D {
 
     // Project exact open spread bounds to screen pixels so ink HTML aligns corner-to-corner!
     this.group.updateMatrixWorld(true);
-    const pageZ = Math.max(lThick, rThick) + 0.016;
+    const pageZ = fixedThick + 0.016;
     this.tmpCamInv.copy(camera.quaternion).invert();
     this.tmpC.set(0, 0, pageZ).applyMatrix4(this.group.matrixWorld).sub(camera.position).applyQuaternion(this.tmpCamInv);
 

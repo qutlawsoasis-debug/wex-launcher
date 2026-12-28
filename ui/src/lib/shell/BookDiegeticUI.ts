@@ -46,9 +46,9 @@ const FONT = "Georgia, Cambria, 'Palatino Linotype', 'Times New Roman', serif";
 const CHAPTER_ORDER: BookChapter[] = ['builds', 'servers', 'friends', 'wardrobe', 'options'];
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 
-const INK = '#211207';
-const INK_2 = '#492e17';
-const INK_3 = '#6d4b2b';
+const INK = '#140a03';
+const INK_2 = '#281508';
+const INK_3 = '#462a14';
 const CRIMSON = '#7f1f18';
 const CRIMSON_HI = '#9b2c22';
 const GREEN = '#24571a';
@@ -1053,7 +1053,7 @@ export class BookDiegeticUI {
 
   private drawSub(c: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number): number {
     c.fillStyle = INK_2;
-    c.font = `italic 29px ${FONT}`;
+    c.font = `500 29px ${FONT}`;
     c.textAlign = 'left';
     c.textBaseline = 'top';
     const lines = wrapLines(c, text, maxW, 3);
@@ -1263,12 +1263,12 @@ export class BookDiegeticUI {
       c.lineTo(x + 39, y + h / 2 + 12);
       c.stroke();
     }
-    c.font = `italic 28px ${FONT}`;
+    c.font = value ? `600 29px ${FONT}` : `500 28px ${FONT}`;
     c.textAlign = 'left';
     c.textBaseline = 'middle';
     const maxTW = w - (textX - x) - 20;
     const shown = value ? clipText(c, value, maxTW) : placeholder;
-    c.fillStyle = value ? INK : 'rgba(94, 62, 34, 0.56)';
+    c.fillStyle = value ? INK : 'rgba(66, 38, 16, 0.72)';
     c.fillText(shown, textX, y + h / 2 + 1);
     if (focused && this.cursorBlink) {
       const cx = value ? textX + c.measureText(shown).width + 3 : textX + 2;
@@ -1545,26 +1545,26 @@ export class BookDiegeticUI {
           c.textBaseline = 'middle';
           c.fillText((m.name || 'M')[0].toUpperCase(), x + 32, y + 51);
         }
-        const tagW = m.is_pack_mod ? 156 : 0;
+        const tagW = m.is_pack_mod ? 186 : 0;
         const textW = w - 82 - tagW - 64;
         c.textAlign = 'left';
         c.textBaseline = 'top';
         c.fillStyle = INK;
-        c.font = `700 29px ${FONT}`;
-        c.fillText(clipText(c, m.name, textW), x + 82, y + 16);
+        c.font = `700 31px ${FONT}`;
+        c.fillText(clipText(c, m.name, textW), x + 82, y + 14);
         c.fillStyle = INK_2;
-        c.font = `italic 24px ${FONT}`;
-        c.fillText(clipText(c, [m.version, m.description].filter(Boolean).join(', '), textW), x + 82, y + 56);
+        c.font = `500 26px ${FONT}`;
+        c.fillText(clipText(c, [m.version, m.description].filter(Boolean).join(', '), textW), x + 82, y + 54);
         if (m.is_pack_mod) {
-          c.strokeStyle = 'rgba(78, 48, 22, 0.34)';
-          c.lineWidth = 1.5;
-          rr(c, x + w - 210, y + 32, 144, 38, 3);
+          c.strokeStyle = 'rgba(70, 42, 18, 0.48)';
+          c.lineWidth = 1.8;
+          rr(c, x + w - 242, y + 30, 176, 42, 3);
           c.stroke();
           c.fillStyle = INK_2;
-          c.font = `italic 21px ${FONT}`;
+          c.font = `600 22px ${FONT}`;
           c.textAlign = 'center';
           c.textBaseline = 'middle';
-          c.fillText(clipText(c, t('build.from_pack'), 132), x + w - 138, y + 52);
+          c.fillText(clipText(c, t('build.from_pack'), 164), x + w - 154, y + 52);
         }
         this.drawCheckbox(c, `mt:${m.file_name}`, m.enabled, x + w - 46, y + 28, 44, hits, () => { void this.toggleMod(m); }, this.modsBusy.has(m.file_name));
         c.strokeStyle = RULE_DOT;
@@ -1591,7 +1591,7 @@ export class BookDiegeticUI {
         c.font = `700 30px ${FONT}`;
         c.fillText(clipText(c, wd.display_name, w - 160), x, y + 18);
         c.fillStyle = INK_2;
-        c.font = `italic 24px ${FONT}`;
+        c.font = `500 26px ${FONT}`;
         c.fillText(`${wd.game_mode} · ${formatBytes(wd.size_bytes)}`, x, y + 58);
         y += 104;
       }
@@ -1630,7 +1630,7 @@ export class BookDiegeticUI {
         c.font = `700 28px ${FONT}`;
         c.fillText(clipText(c, pk.name, w - 80), x, y + 14);
         c.fillStyle = INK_2;
-        c.font = `italic 23px ${FONT}`;
+        c.font = `500 26px ${FONT}`;
         c.fillText(clipText(c, pk.description || formatBytes(pk.size_bytes), w - 80), x, y + 52);
         this.drawCheckbox(c, `pk:${pk.file_name}`, !!(pk.is_enabled ?? pk.is_active), x + w - 46, y + 22, 42, hits, async () => {
           await call(isP ? 'workshop_toggle_resource_pack' : 'workshop_toggle_shader_pack', { version: build.version, fileName: pk.file_name }).catch(() => {});
@@ -1657,7 +1657,7 @@ export class BookDiegeticUI {
         c.textAlign = 'left';
         c.fillText(clipText(c, sh.file_name, w - 160), x, y + 12);
         c.fillStyle = INK_2;
-        c.font = `italic 23px ${FONT}`;
+        c.font = `500 26px ${FONT}`;
         c.fillText(`${sh.created_at ? formatDate(sh.created_at) : ''} · ${formatBytes(sh.size_bytes)}`, x, y + 48);
         y += 88;
       }
@@ -1674,7 +1674,7 @@ export class BookDiegeticUI {
         c.textAlign = 'left';
         c.fillText(clipText(c, bk.file_name, w - 180), x, y + 14);
         c.fillStyle = INK_2;
-        c.font = `italic 22px ${FONT}`;
+        c.font = `500 26px ${FONT}`;
         c.fillText(formatBytes(bk.size_bytes), x, y + 48);
         y += 86;
       }
@@ -1776,11 +1776,11 @@ export class BookDiegeticUI {
       c.fillText(this.srvEditing === 'new' ? t('servers2.add') : t('servers2.edit'), x, y);
       y += 56;
       c.fillStyle = INK_2;
-      c.font = `italic 25px ${FONT}`;
+      c.font = `500 27px ${FONT}`;
       c.fillText(t('servers2.name'), x, y);
       y = this.drawInput(c, 'srv_name', this.srvName, 'My Server', x, y + 34, w, 64, hits) + 26;
       c.fillStyle = INK_2;
-      c.font = `italic 25px ${FONT}`;
+      c.font = `500 27px ${FONT}`;
       c.fillText(t('servers2.address'), x, y);
       y = this.drawInput(c, 'srv_addr', this.srvAddr, 'play.example.com', x, y + 34, w, 64, hits) + 36;
       let bx = x;
@@ -1804,7 +1804,7 @@ export class BookDiegeticUI {
       c.font = `700 31px ${FONT}`;
       c.fillText(clipText(c, s.name, w - 310), x, y + 14);
       c.fillStyle = INK_2;
-      c.font = `italic 24px ${FONT}`;
+      c.font = `500 26px ${FONT}`;
       c.fillText(clipText(c, `${s.address} · ${info}`, w - 310), x, y + 54);
       const jw = this.drawStampBtn(c, `srj:${s.address}`, t('home.join'), x + w - 260, y + 22, 50, hits, () => {
         router.go('home');
@@ -1915,7 +1915,7 @@ export class BookDiegeticUI {
     // Signed in
     if (this.frConn.friend_code) {
       c.fillStyle = INK_2;
-      c.font = `italic 25px ${FONT}`;
+      c.font = `500 27px ${FONT}`;
       c.textAlign = 'left';
       c.fillText(`${t('friends2.your_code')}: ${this.frConn.friend_code}`, x, y);
       y += 48;
@@ -1928,7 +1928,7 @@ export class BookDiegeticUI {
       c.font = `700 29px ${FONT}`;
       c.fillText(clipText(c, f.nick, w - 180), x, y + 8);
       c.fillStyle = f.status === 'offline' ? INK_3 : GREEN;
-      c.font = `italic 24px ${FONT}`;
+      c.font = `500 26px ${FONT}`;
       c.fillText(f.status === 'offline' ? t('shell.offline') : t('home.friend_online'), x, y + 44);
       y += 86;
     }
@@ -2122,7 +2122,7 @@ export class BookDiegeticUI {
         c.font = `700 31px ${FONT}`;
         c.fillText(it.title, x + 36, y + 26);
         c.fillStyle = it.on ? GREEN : INK_2;
-        c.font = `italic 25px ${FONT}`;
+        c.font = `500 27px ${FONT}`;
         c.fillText(it.on ? `● ${it.desc}` : it.desc, x + 36, y + 70);
         hits.push({ id: it.id, x, y, w, h: 128, cursor: 'pointer', onClick: it.run });
         y += 148;
@@ -2142,7 +2142,7 @@ export class BookDiegeticUI {
     y = this.drawInput(c, 'wd_nick', this.wdNick, 'Steve', x, y + 40, w, 64, hits) + 16;
     const ok = NICK_RE.test(this.wdNick);
     c.fillStyle = ok ? INK_2 : CRIMSON;
-    c.font = `italic 24px ${FONT}`;
+    c.font = `500 26px ${FONT}`;
     c.fillText(ok ? t('wardrobe2.nick_hint') : t('wardrobe2.nick_bad'), x, y);
     y += 56;
     if (this.achievements.length) {
@@ -2158,7 +2158,7 @@ export class BookDiegeticUI {
           c.font = `700 26px ${FONT}`;
           c.fillText(`${a.unlocked ? '✓ ' : ''}${a.title}`, x, y);
           c.fillStyle = INK_2;
-          c.font = `italic 22px ${FONT}`;
+          c.font = `500 26px ${FONT}`;
           c.fillText(clipText(c, a.description, w), x, y + 32);
           y += 74;
         }
@@ -2203,7 +2203,7 @@ export class BookDiegeticUI {
       c.font = `700 29px ${FONT}`;
       c.fillText(clipText(c, title, w - 76), x, y + 12);
       c.fillStyle = INK_2;
-      c.font = `italic 23px ${FONT}`;
+      c.font = `500 26px ${FONT}`;
       c.fillText(clipText(c, desc, w - 76), x, y + 48);
       this.drawCheckbox(c, id, checked, x + w - 48, y + 22, 46, hits, toggle);
       y += 98;
@@ -2219,7 +2219,7 @@ export class BookDiegeticUI {
         c.textAlign = 'left';
         c.fillText(a.name, x, y + 10);
         c.fillStyle = INK_2;
-        c.font = `italic 24px ${FONT}`;
+        c.font = `500 26px ${FONT}`;
         c.fillText(a.kind === 'microsoft' ? t('acc.kind_microsoft') : t('acc.kind_offline'), x, y + 48);
         let ax = x + w - 160;
         if (!active) {

@@ -42,9 +42,13 @@
   });
 
   let verDir = $state<1 | -1>(1);
+  let prevVerText = $state('');
   let verListEl: HTMLElement | undefined = $state();
   let indLeft = $state(0);
   let indWidth = $state(0);
+
+  const displayVer = $derived(activeBuild ? activeBuild.id : builds.loaded ? 'Wex' : '');
+  const verChars = $derived(displayVer.split(''));
 
   $effect(() => {
     const id = builds.selectedId;
@@ -59,6 +63,7 @@
 
   async function choose(b: Build) {
     if (launch.busy || b.id === builds.selectedId) return;
+    prevVerText = displayVer;
     const i0 = builds.list.findIndex((x) => x.id === builds.selectedId);
     const i1 = builds.list.findIndex((x) => x.id === b.id);
     verDir = i1 >= i0 ? 1 : -1;
@@ -112,11 +117,18 @@
     {/if}
 
     <div class="ver-title-wrap">
-      {#key activeBuild ? activeBuild.id : builds.loaded ? 'Wex' : 'empty'}
-        {#if activeBuild || builds.loaded}
-          <h1 class="ver-roll" class:down={verDir < 0}>{activeBuild ? activeBuild.id : 'Wex'}</h1>
-        {/if}
-      {/key}
+      {#if displayVer}
+        <h1 class="ver-digits" aria-label={displayVer}>
+          {#each verChars as ch, idx (idx)}
+            {@const changed = prevVerText !== '' && prevVerText !== displayVer && prevVerText[idx] !== ch}
+            <span class="digit-slot" aria-hidden="true">
+              {#key changed ? `${displayVer}-${idx}-${ch}` : ch}
+                <span class="digit-char" class:digit-in={changed} class:digit-down={changed && verDir < 0}>{ch}</span>
+              {/key}
+            </span>
+          {/each}
+        </h1>
+      {/if}
     </div>
 
     {#if statusLine}
@@ -254,34 +266,46 @@
     padding: 4px 10px;
   }
 
-  @keyframes verRollUp {
-    0% { opacity: 0; transform: translateY(34%) scale(0.95); }
-    100% { opacity: 1; transform: translateY(0) scale(1); }
-  }
-  @keyframes verRollDown {
-    0% { opacity: 0; transform: translateY(-34%) scale(0.95); }
-    100% { opacity: 1; transform: translateY(0) scale(1); }
-  }
-  @keyframes statusFade {
-    0% { opacity: 0; transform: translateY(8px); }
+  @keyframes digitUp {
+    0% { opacity: 0; transform: translateY(72%); }
     100% { opacity: 1; transform: translateY(0); }
   }
+  @keyframes digitDown {
+    0% { opacity: 0; transform: translateY(-72%); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes statusFade {
+    0% { opacity: 0; }
+    100% { opacity: 1; }
+  }
 
-  h1 {
+  h1.ver-digits {
     margin: 0;
+    display: inline-flex;
+    align-items: baseline;
     font-size: clamp(68px, 11vw, 112px);
     font-weight: 800;
-    letter-spacing: -0.04em;
-    line-height: 0.94;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.03em;
+    line-height: 0.96;
     color: #f7f1e6;
     text-shadow: 0 5px 28px rgba(10, 8, 6, 0.62);
   }
 
-  h1.ver-roll {
-    animation: verRollUp 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  .digit-slot {
+    display: inline-block;
+    overflow: hidden;
+    line-height: 1;
+    padding: 2px 0;
   }
-  h1.ver-roll.down {
-    animation-name: verRollDown;
+  .digit-char {
+    display: inline-block;
+  }
+  .digit-char.digit-in {
+    animation: digitUp 240ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  }
+  .digit-char.digit-in.digit-down {
+    animation-name: digitDown;
   }
 
   .status {
