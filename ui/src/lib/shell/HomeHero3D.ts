@@ -126,7 +126,7 @@ export class HomeHero3D {
     const refDist = enchantPos ? camPos.distanceTo(enchantPos) : 26;
     const dist = Math.min(12.0, Math.max(6.5, refDist * 0.44));
     const visH = 2 * dist * Math.tan(THREE.MathUtils.degToRad(fovDeg / 2));
-    const planeH = visH * 0.48;
+    const planeH = visH * 0.36;
     const planeW = planeH * (CW / CH);
 
     this.mesh.position.copy(camPos).addScaledVector(fwd, dist);
@@ -343,11 +343,11 @@ export class HomeHero3D {
     // 1. Version selector tabs + sliding golden underline
     if (builds.list.length > 1) {
       const gap = 36;
-      c.font = `600 26px ${FONT}`;
+      c.font = `600 24px ${FONT}`;
       const widths = builds.list.map((b) => Math.ceil(c.measureText(b.id).width));
       const totalW = widths.reduce((a, b) => a + b, 0) + gap * (builds.list.length - 1);
       let tx = CW / 2 - totalW / 2;
-      const tabY = 82;
+      const tabY = 90;
       this.tabRects.clear();
 
       builds.list.forEach((b, i) => {
@@ -357,11 +357,11 @@ export class HomeHero3D {
         this.tabRects.set(b.id, { x: tx, w: bw });
 
         c.save();
-        c.font = `${active ? '700' : '500'} 26px ${FONT}`;
+        c.font = `${active ? '700' : '500'} 24px ${FONT}`;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
-        c.shadowColor = 'rgba(0, 0, 0, 0.78)';
-        c.shadowBlur = 12;
+        c.shadowColor = 'rgba(0, 0, 0, 0.72)';
+        c.shadowBlur = 10;
         c.shadowOffsetY = 2;
         c.fillStyle = active ? '#faf6ee' : hov ? '#fff8eb' : 'rgba(255, 250, 240, 0.72)';
         c.fillText(b.id, tx + bw / 2, tabY);
@@ -371,9 +371,9 @@ export class HomeHero3D {
           this.hits.push({
             id: `ver:${b.id}`,
             x: tx - 14,
-            y: tabY - 24,
+            y: tabY - 22,
             w: bw + 28,
-            h: 48,
+            h: 44,
             onClick: () => void this.chooseVersion(b),
           });
         }
@@ -407,10 +407,10 @@ export class HomeHero3D {
         const ig = c.createLinearGradient(this.indCurX, 0, this.indCurX + this.indCurW, 0);
         ig.addColorStop(0, '#e6aa52');
         ig.addColorStop(1, '#f5cf84');
-        c.shadowColor = 'rgba(230, 170, 82, 0.55)';
-        c.shadowBlur = 12;
+        c.shadowColor = 'rgba(230, 170, 82, 0.52)';
+        c.shadowBlur = 10;
         c.fillStyle = ig;
-        rr(c, this.indCurX, tabY + 22, this.indCurW, 4, 2);
+        rr(c, this.indCurX, tabY + 20, this.indCurW, 3.5, 2);
         c.fill();
         c.restore();
       }
@@ -418,8 +418,8 @@ export class HomeHero3D {
 
     // 2. Hero version digits with dual-digit smooth odometer roll
     if (displayVer) {
-      const cy = 224;
-      const fs = 178;
+      const cy = 228;
+      const fs = 168;
       c.font = `700 ${fs}px ${FONT}`;
       const chars = displayVer.split('');
       const track = 2;
@@ -433,7 +433,7 @@ export class HomeHero3D {
       let dx = CW / 2 - totalW / 2;
       const anim = this.verAnimT < 1 && this.prevVerText !== '' && this.prevVerText !== displayVer;
       const e = easeOutQuint(this.verAnimT);
-      const slotH = 196;
+      const slotH = 186;
 
       chars.forEach((ch, idx) => {
         const sw = charWidths[idx];
@@ -444,9 +444,9 @@ export class HomeHero3D {
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillStyle = '#f5f1e6';
-        c.shadowColor = 'rgba(0, 0, 0, 0.58)';
-        c.shadowBlur = 22;
-        c.shadowOffsetY = 6;
+        c.shadowColor = 'rgba(0, 0, 0, 0.54)';
+        c.shadowBlur = 18;
+        c.shadowOffsetY = 5;
         if (changed) {
           c.beginPath();
           c.rect(dx - 6, cy - slotH / 2, sw + 12, slotH);
@@ -466,31 +466,30 @@ export class HomeHero3D {
 
     // 3. Status dot + line
     if (statusLine) {
-      const sy = 344;
-      c.font = `500 28px ${FONT}`;
+      const sy = 342;
+      c.font = `500 25px ${FONT}`;
       const tw = c.measureText(statusLine).width;
-      const dotR = 7;
-      const gap = 14;
-      const sx = CW / 2 - (dotR * 2 + gap + tw) / 2;
+      const dotSz = 12;
+      const gap = 13;
+      const sx = CW / 2 - (dotSz + gap + tw) / 2;
 
       c.save();
-      c.fillStyle = activeBuild?.installed ? '#4ade80' : '#f5a623';
-      c.shadowColor = activeBuild?.installed ? 'rgba(74, 222, 128, 0.55)' : 'rgba(245, 166, 35, 0.55)';
-      c.shadowBlur = 10;
-      c.beginPath();
-      c.arc(sx + dotR, sy, dotR, 0, Math.PI * 2);
+      c.fillStyle = activeBuild?.installed ? '#58c242' : '#e6aa52';
+      c.shadowColor = activeBuild?.installed ? 'rgba(88, 194, 66, 0.45)' : 'rgba(230, 170, 82, 0.45)';
+      c.shadowBlur = 8;
+      rr(c, sx, sy - dotSz / 2, dotSz, dotSz, 3);
       c.fill();
       c.restore();
 
       c.save();
-      c.font = `500 28px ${FONT}`;
+      c.font = `500 25px ${FONT}`;
       c.textAlign = 'left';
       c.textBaseline = 'middle';
       c.fillStyle = '#f5f1e6';
-      c.shadowColor = 'rgba(0, 0, 0, 0.76)';
-      c.shadowBlur = 12;
+      c.shadowColor = 'rgba(0, 0, 0, 0.70)';
+      c.shadowBlur = 10;
       c.shadowOffsetY = 2;
-      c.fillText(statusLine, sx + dotR * 2 + gap, sy + 1);
+      c.fillText(statusLine, sx + dotSz + gap, sy + 1);
       c.restore();
     }
 
@@ -507,47 +506,47 @@ export class HomeHero3D {
             : t('shell.stop');
     const showTri = Boolean(activeBuild || !builds.loaded) && launch.phase === 'idle';
     const isDanger = launch.phase === 'running';
-    c.font = `700 30px ${FONT}`;
-    const btnW = Math.max(352, Math.ceil(c.measureText(showTri ? `▸  ${btnLabel}` : btnLabel).width) + 96);
-    const btnH = 82;
+    c.font = `700 26px ${FONT}`;
+    const btnW = Math.max(304, Math.ceil(c.measureText(showTri ? `▸  ${btnLabel}` : btnLabel).width) + 84);
+    const btnH = 72;
     const bx = CW / 2 - btnW / 2;
     const hov = this.hoverId === 'play' && canPlay;
     const prs = this.pressedId === 'play' && canPlay;
-    const by = 398 + (prs ? 4 : hov ? -1 : 0);
+    const by = 394 + (prs ? 3 : hov ? -1 : 0);
 
     c.save();
     if (!canPlay) c.globalAlpha = 0.45;
     // Soft ambient drop shadow + solid Minecraft bottom bevel
     if (!prs) {
-      c.fillStyle = 'rgba(0, 0, 0, 0.36)';
-      rr(c, bx, by + 10, btnW, btnH, 10);
+      c.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      rr(c, bx, by + 9, btnW, btnH, 9);
       c.fill();
       c.fillStyle = isDanger ? '#7f1d1d' : '#1f4b13';
-      rr(c, bx, by + 7, btnW, btnH, 10);
+      rr(c, bx, by + 6, btnW, btnH, 9);
       c.fill();
     }
     c.fillStyle = isDanger ? (hov ? '#ef4444' : '#dc2626') : hov ? '#489a30' : '#3c8527';
-    rr(c, bx, by, btnW, btnH, 10);
+    rr(c, bx, by, btnW, btnH, 9);
     c.fill();
     c.strokeStyle = isDanger ? '#7f1d1d' : '#1d4412';
-    c.lineWidth = 2.5;
+    c.lineWidth = 2.2;
     c.stroke();
 
     // Inner top sheen
     c.strokeStyle = isDanger ? 'rgba(255, 200, 200, 0.38)' : 'rgba(168, 236, 134, 0.48)';
-    c.lineWidth = 2.2;
+    c.lineWidth = 2;
     c.beginPath();
     c.moveTo(bx + 12, by + 3);
     c.lineTo(bx + btnW - 12, by + 3);
     c.stroke();
 
     c.fillStyle = '#f7f4ec';
-    c.font = `700 30px ${FONT}`;
+    c.font = `700 26px ${FONT}`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.shadowColor = 'rgba(0, 0, 0, 0.45)';
-    c.shadowBlur = 4;
-    c.shadowOffsetY = 2;
+    c.shadowColor = 'rgba(0, 0, 0, 0.42)';
+    c.shadowBlur = 3;
+    c.shadowOffsetY = 1;
     c.fillText(showTri ? `▸  ${btnLabel}` : btnLabel, CW / 2, by + btnH / 2 + 1);
     c.restore();
 
@@ -555,7 +554,7 @@ export class HomeHero3D {
       this.hits.push({
         id: 'play',
         x: bx,
-        y: 396,
+        y: 392,
         w: btnW,
         h: btnH + 10,
         onClick: () => this.primaryAction(),
