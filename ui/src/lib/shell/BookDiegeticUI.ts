@@ -845,7 +845,10 @@ export class BookDiegeticUI {
     }
     const prev = this.activeChapter;
     const wasClosed = this.book.getOpenAmount() < 0.25;
-    if (next !== prev && !wasClosed) {
+    const reduced =
+      typeof document !== 'undefined' &&
+      document.documentElement.dataset.reduceMotion === 'true';
+    if (!reduced && next !== prev && !wasClosed) {
       const dir: 1 | -1 = CHAPTER_ORDER.indexOf(next) >= CHAPTER_ORDER.indexOf(prev) ? 1 : -1;
       this.blurInput();
       this.activeChapter = next;
@@ -868,6 +871,10 @@ export class BookDiegeticUI {
       this.dirtyL = false;
       this.dirtyR = false;
     } else {
+      if (next !== prev) {
+        this.blurInput();
+        this.scrollY = { left: 0, right: 0 };
+      }
       this.activeChapter = next;
       this.book.setChapter(next);
       this.dirtyL = true;
@@ -903,8 +910,8 @@ export class BookDiegeticUI {
     }
   }
 
-  update(dt: number, versionId: string) {
-    if (!this.book.group.visible || this.book.getOpenAmount() < 0.08) return;
+  update(dt: number, versionId: string): boolean {
+    if (!this.book.group.visible || this.book.getOpenAmount() < 0.08) return false;
     if (i18n.locale !== this.lastLang) {
       this.lastLang = i18n.locale;
       this.markDirty();
@@ -961,17 +968,21 @@ export class BookDiegeticUI {
         this.markDirty();
       }
     }
-    if (this.book.getIsFlipping()) return;
+    if (this.book.getIsFlipping()) return false;
+    let painted = false;
     if (this.dirtyL) {
       this.renderSideToCanvas('left', this.activeChapter, this.book.leftCanvas, true);
       this.book.markDirty('left');
       this.dirtyL = false;
+      painted = true;
     }
     if (this.dirtyR) {
       this.renderSideToCanvas('right', this.activeChapter, this.book.rightCanvas, true);
       this.book.markDirty('right');
       this.dirtyR = false;
+      painted = true;
     }
+    return painted;
   }
 
   private renderSideToCanvas(side: Side, ch: BookChapter, cv: HTMLCanvasElement, recordHits: boolean) {

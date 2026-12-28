@@ -4,6 +4,14 @@
 
 Пока ничего.
 
+## Версия 0.10.43 (28 декабря 2026)
+
+Совместимость с видеокартами AMD Radeon и встроенной графикой Intel, а также исправление полной заморозки 3D-книги при выключенных эффектах анимации Windows.
+
+* **Прямой WebGL-рендер для AMD / Intel iGPU и программного рендера (`WorldScene.svelte`):** добавлен 3-уровневый пайплайн (`composer-msaa` / `composer-nomsaa` / `direct`) с определением GPU через `WEBGL_debug_renderer_info` и проверкой `EXT_color_buffer_float` / `half_float`. На AMD Radeon, Intel UHD/Iris/Xe и при отсутствии поддержки HalfFloat FBO сразу включается прямой рендер (`direct`) с аппаратным MSAA — без проблемного multisampled `HalfFloatType` offscreen-буфера ANGLE D3D11. Добавлены `try/catch` при создании `WebGLRenderer` (с откатом на `antialias: false`), проверка `gl.getError()` на первых кадрах, первом кадре книги и после `resize()` с автоматическим переключением в `direct`, обработка `webglcontextlost` / `webglcontextrestored`, диагностический лог `[WorldScene] GPU:`, а также `?render=direct|nomsaa|msaa` / `localStorage.wex_render_mode` для отладки. В шейдер неба добавлены `#include <tonemapping_fragment>` и `#include <colorspace_fragment>` для идентичной яркости в `direct`.
+* **Живая работа 3D-книги при `data-reduce-motion="true"` (`WorldScene.svelte`, `BookDiegeticUI.ts`):** `diegeticUI.update()` теперь выполняется и возвращает `boolean` даже при включённом режиме уменьшения движения, поэтому клики, переключение подвкладок, скролл, ввод текста, мигание курсора и поворот персонажа в Гардеробе перерисовываются мгновенно (фоновые анимации сцены остаются на паузе). При переключении глав в `reduce-motion` пропущен `startDiegeticFlip()`, чтобы левая страница больше не застревала на предыдущей главе. Верхний предел `dt` поднят с `0.05` до `0.1`, чтобы на 10–15 FPS анимации не замедлялись.
+* **Безопасные mipmap и анизотропия (`Book3D.ts`, `WorldScene.svelte`):** на WebGL1 и программном рендере отключены NPOT-mipmap (`1024×1280`) и ограничены `dpr`/`shadowMap`/`anisotropy`, чтобы страницы книги никогда не рендерились чёрными.
+
 ## Версия 0.10.42 (28 декабря 2026)
 
 Шёлковое переключение цифр версии на Главной и бесшовная ось корешка книги при перелистывании.

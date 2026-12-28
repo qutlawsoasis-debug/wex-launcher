@@ -49,7 +49,7 @@ function mulberry32(seed: number) {
   };
 }
 
-function makeLeatherTexture(): THREE.CanvasTexture {
+function makeLeatherTexture(useMipmaps = true): THREE.CanvasTexture {
   const S = 512;
   const cv = document.createElement('canvas');
   cv.width = S;
@@ -110,12 +110,13 @@ function makeLeatherTexture(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.minFilter = useMipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
   tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = useMipmaps;
   return tex;
 }
 
-function makePageEdgesTexture(): THREE.CanvasTexture {
+function makePageEdgesTexture(useMipmaps = true): THREE.CanvasTexture {
   const cv = document.createElement('canvas');
   cv.width = 256;
   cv.height = 256;
@@ -147,8 +148,9 @@ function makePageEdgesTexture(): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.minFilter = useMipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
   tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = useMipmaps;
   return tex;
 }
 
@@ -566,6 +568,7 @@ export class Book3D {
   private turnTexCache = new Map<string, THREE.CanvasTexture>();
   private extraTextures: THREE.Texture[] = [];
   private maxAniso: number;
+  private useMipmaps: boolean;
   private disposed = false;
 
   private activeChapter: BookChapter = 'builds';
@@ -613,12 +616,13 @@ export class Book3D {
   private tmpC = new THREE.Vector3();
   private tmpCamInv = new THREE.Quaternion();
 
-  constructor(maxAniso = 8) {
+  constructor(maxAniso = 8, useMipmaps = true) {
     this.maxAniso = Math.max(1, Math.min(8, maxAniso));
-    this.leatherTex = makeLeatherTexture();
-    this.leatherTex.anisotropy = this.maxAniso;
-    this.edgeTex = makePageEdgesTexture();
-    this.edgeTex.anisotropy = this.maxAniso;
+    this.useMipmaps = useMipmaps;
+    this.leatherTex = makeLeatherTexture(this.useMipmaps);
+    this.leatherTex.anisotropy = this.useMipmaps ? this.maxAniso : 1;
+    this.edgeTex = makePageEdgesTexture(this.useMipmaps);
+    this.edgeTex.anisotropy = this.useMipmaps ? this.maxAniso : 1;
     this.shadowTex = makeBackdropShadowTexture();
 
     const shadowMat = new THREE.MeshBasicMaterial({
@@ -811,15 +815,15 @@ export class Book3D {
       t.anisotropy = mipmaps ? this.maxAniso : 1;
       return t;
     };
-    this.leftLiveTex = makeLiveTex(this.leftCanvas, true);
-    this.rightLiveTex = makeLiveTex(this.rightCanvas, true);
-    this.flipFrontLiveTex = makeLiveTex(this.flipFrontCanvas, true);
-    this.flipBackLiveTex = makeLiveTex(this.flipBackCanvas, true);
+    this.leftLiveTex = makeLiveTex(this.leftCanvas, this.useMipmaps);
+    this.rightLiveTex = makeLiveTex(this.rightCanvas, this.useMipmaps);
+    this.flipFrontLiveTex = makeLiveTex(this.flipFrontCanvas, this.useMipmaps);
+    this.flipBackLiveTex = makeLiveTex(this.flipBackCanvas, this.useMipmaps);
     // Clean parchment shown when hovering the Enchanting Table (vanilla Minecraft peek-open with ZERO menu text until clicked!)
     this.blankLeftBase = makeParchmentCanvas('left', 'builds', false);
     this.blankRightBase = makeParchmentCanvas('right', 'builds', false);
-    this.blankLeftTex = makeLiveTex(this.blankLeftBase, true);
-    this.blankRightTex = makeLiveTex(this.blankRightBase, true);
+    this.blankLeftTex = makeLiveTex(this.blankLeftBase, this.useMipmaps);
+    this.blankRightTex = makeLiveTex(this.blankRightBase, this.useMipmaps);
 
     const makeRestingPage = (side: 'left' | 'right') => {
       const geo = new THREE.PlaneGeometry(PAGE_W, PAGE_H, 32, 1);
@@ -965,9 +969,10 @@ export class Book3D {
     if (!tex) {
       tex = new THREE.CanvasTexture(makeParchmentCanvas(side, ch, false));
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.minFilter = this.useMipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
       tex.magFilter = THREE.LinearFilter;
-      tex.anisotropy = this.maxAniso;
+      tex.generateMipmaps = this.useMipmaps;
+      tex.anisotropy = this.useMipmaps ? this.maxAniso : 1;
       this.restTexCache.set(k, tex);
     }
     return tex;
@@ -980,9 +985,10 @@ export class Book3D {
       // Clean parchment without fake gray bar lines — real HTML text rides ON the turning page!
       tex = new THREE.CanvasTexture(makeParchmentCanvas(side, ch, false));
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.minFilter = this.useMipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
       tex.magFilter = THREE.LinearFilter;
-      tex.anisotropy = this.maxAniso;
+      tex.generateMipmaps = this.useMipmaps;
+      tex.anisotropy = this.useMipmaps ? this.maxAniso : 1;
       this.turnTexCache.set(k, tex);
     }
     return tex;

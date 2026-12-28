@@ -588,12 +588,77 @@
       }
     });
 
-    const renderer = new THREE.WebGLRenderer({
-      canvas: c,
-      alpha: false,
-      antialias: true,
-      powerPreference: 'default',
-    });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas: c,
+        alpha: false,
+        antialias: true,
+        powerPreference: 'default',
+      });
+    } catch {
+      try {
+        renderer = new THREE.WebGLRenderer({
+          canvas: c,
+          alpha: false,
+          antialias: false,
+          powerPreference: 'default',
+        });
+      } catch (err) {
+        console.warn('[WorldScene] WebGL unavailable:', err);
+        worldCharacter.sceneReady = true;
+        return;
+      }
+    }
+
+    const gl = renderer.getContext();
+    let gpuName = '';
+    try {
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      gpuName = String(
+        dbg
+          ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)
+          : gl.getParameter(gl.RENDERER) ?? ''
+      );
+    } catch {
+      gpuName = '';
+    }
+    const isWebGL2 = renderer.capabilities.isWebGL2;
+    const isSoftware = /swiftshader|warp|basic render|llvmpipe|software|subzero/i.test(gpuName);
+    const isAmd = /\bamd\b|radeon|\bati\b/i.test(gpuName);
+    const isIntelIgpu = /intel.*(uhd|hd graphics|iris|xe graphics)/i.test(gpuName);
+    const canHalfFloatFbo =
+      isWebGL2 &&
+      (renderer.extensions.has('EXT_color_buffer_float') ||
+        renderer.extensions.has('EXT_color_buffer_half_float'));
+    let forcedMode: string | null = null;
+    try {
+      forcedMode =
+        new URLSearchParams(window.location.search).get('render') ||
+        localStorage.getItem('wex_render_mode');
+    } catch {
+      forcedMode = null;
+    }
+
+    type RenderMode = 'composer-msaa' | 'composer-nomsaa' | 'direct';
+    let renderMode: RenderMode = 'composer-msaa';
+    if (forcedMode === 'direct') {
+      renderMode = 'direct';
+    } else if (forcedMode === 'nomsaa' && canHalfFloatFbo) {
+      renderMode = 'composer-nomsaa';
+    } else if (forcedMode === 'msaa' && canHalfFloatFbo) {
+      renderMode = 'composer-msaa';
+    } else if (isSoftware || !canHalfFloatFbo || isAmd || isIntelIgpu) {
+      // AMD Radeon & Intel iGPUs avoid ANGLE D3D11 HalfFloat MSAA FBO bugs and keep crisp hardware MSAA in direct mode.
+      renderMode = 'direct';
+    }
+    console.info('[WorldScene] GPU:', gpuName || 'unknown', 'webgl2:', isWebGL2, 'mode:', renderMode);
+
+    const maxDpr = isSoftware ? 1 : 1.25;
+    const shadowSize = isSoftware ? 1024 : 2048;
+    const maxAniso = Math.max(1, Math.min(isSoftware ? 2 : 8, renderer.capabilities.getMaxAnisotropy() || 1));
+    const useBookMipmaps = isWebGL2 && !isSoftware;
+
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.shadowMap.enabled = true;
@@ -611,43 +676,133 @@
     camera.position.set(76, 24.5, 12);
     camera.lookAt(26, 22.0, 8);
 
-    // 4x hardware MSAA + half-resolution bloom for razor-smooth book & scene edges.
-    const msaaTarget = new THREE.WebGLRenderTarget(
-      Math.max(1, window.innerWidth),
-      Math.max(1, window.innerHeight),
-      {
-        type: THREE.HalfFloatType,
-        samples: renderer.capabilities.isWebGL2 ? Math.min(4, (renderer.capabilities as { maxSamples?: number }).maxSamples ?? 4) : 0,
-      }
-    );
-    const composer = new EffectComposer(renderer, msaaTarget);
-    composer.addPass(new RenderPass(scene, camera));
-    const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(
-        Math.max(1, Math.floor(window.innerWidth / 2)),
-        Math.max(1, Math.floor(window.innerHeight / 2))
-      ),
-      0.20,
-      0.55,
-      0.92
-    );
-    composer.addPass(bloomPass);
-
     // Separate depth-cleared pass for the 3D leather book: zero tree/wall clipping, zero bloom halo over ink!
     const bookScene = new THREE.Scene();
-    const book = new Book3D(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+    const book = new Book3D(maxAniso, useBookMipmaps);
     const diegeticUI = new BookDiegeticUI(book, camera, onopenonboarding);
     bookScene.add(book.group);
-    const bookPass = new RenderPass(bookScene, camera);
-    bookPass.clear = false;
-    bookPass.clearDepth = true;
-    bookPass.enabled = false;
-    composer.addPass(bookPass);
 
-    composer.addPass(new OutputPass());
+    let msaaTarget: THREE.WebGLRenderTarget | null = null;
+    let composer: EffectComposer | null = null;
+    let bloomPass: UnrealBloomPass | null = null;
+    let bookPass: RenderPass | null = null;
+    let runtimeGlCheckFrames = 0;
+    let checkedBookPass = false;
+    let contextLost = false;
+    let lastBloomStrength = 0.20;
+
+    const disposeComposer = () => {
+      const targets = new Set<THREE.WebGLRenderTarget>();
+      if (msaaTarget) targets.add(msaaTarget);
+      if (composer?.renderTarget1) targets.add(composer.renderTarget1);
+      if (composer?.renderTarget2) targets.add(composer.renderTarget2);
+      targets.forEach((rt) => {
+        try {
+          rt.dispose();
+        } catch {}
+      });
+      try {
+        bloomPass?.dispose();
+      } catch {}
+      msaaTarget = null;
+      composer = null;
+      bloomPass = null;
+      bookPass = null;
+    };
+
+    const fallbackToDirect = (reason: string) => {
+      if (renderMode === 'direct') return;
+      console.warn('[WorldScene] Falling back to direct WebGL:', reason);
+      renderMode = 'direct';
+      disposeComposer();
+      renderer.setRenderTarget(null);
+      renderer.autoClear = false;
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+      const w = Math.max(1, window.innerWidth);
+      const h = Math.max(1, window.innerHeight);
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(w, h, false);
+    };
+
+    if (renderMode !== 'direct') {
+      try {
+        const samples =
+          renderMode === 'composer-msaa'
+            ? Math.min(4, (renderer.capabilities as { maxSamples?: number }).maxSamples ?? 4)
+            : 0;
+        msaaTarget = new THREE.WebGLRenderTarget(
+          Math.max(1, window.innerWidth),
+          Math.max(1, window.innerHeight),
+          {
+            type: THREE.HalfFloatType,
+            samples,
+          }
+        );
+        composer = new EffectComposer(renderer, msaaTarget);
+        composer.addPass(new RenderPass(scene, camera));
+        bloomPass = new UnrealBloomPass(
+          new THREE.Vector2(
+            Math.max(1, Math.floor(window.innerWidth / 2)),
+            Math.max(1, Math.floor(window.innerHeight / 2))
+          ),
+          lastBloomStrength,
+          0.55,
+          0.92
+        );
+        composer.addPass(bloomPass);
+
+        bookPass = new RenderPass(bookScene, camera);
+        bookPass.clear = false;
+        bookPass.clearDepth = true;
+        bookPass.enabled = false;
+        composer.addPass(bookPass);
+
+        composer.addPass(new OutputPass());
+        runtimeGlCheckFrames = 3;
+      } catch (err) {
+        fallbackToDirect(String(err));
+      }
+    } else {
+      renderer.autoClear = false;
+    }
+
+    const drawFrame = () => {
+      if (!alive || contextLost) return;
+      if (renderMode === 'direct' || !composer) {
+        renderer.autoClear = false;
+        renderer.clear(true, true, true);
+        renderer.render(scene, camera);
+        if (book.group.visible) {
+          renderer.clearDepth();
+          renderer.render(bookScene, camera);
+        }
+        return;
+      }
+      try {
+        const shouldProbe =
+          runtimeGlCheckFrames > 0 || (Boolean(bookPass?.enabled) && !checkedBookPass);
+        if (shouldProbe) {
+          while (gl.getError() !== gl.NO_ERROR) {}
+          composer.render();
+          const err = gl.getError();
+          if (err !== gl.NO_ERROR) {
+            fallbackToDirect(`WebGL error 0x${err.toString(16)} during composer.render`);
+            drawFrame();
+            return;
+          }
+          if (runtimeGlCheckFrames > 0) runtimeGlCheckFrames--;
+          if (bookPass?.enabled) checkedBookPass = true;
+        } else {
+          composer.render();
+        }
+      } catch (err) {
+        fallbackToDirect(String(err));
+        drawFrame();
+      }
+    };
 
     const pushBookFrame = (bf: ReturnType<Book3D['update']>) => {
-      bookPass.enabled = book.group.visible;
+      if (bookPass) bookPass.enabled = book.group.visible;
       getBookSink()?.(
         bf.leftPx,
         bf.topPx,
@@ -743,6 +898,8 @@
           col += uSunColor * pow(sunAmt, 18.0) * 0.38;
           col += uSunColor * pow(sunAmt, 240.0) * 1.15;
           gl_FragColor = vec4(col, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }
       `,
     });
@@ -855,7 +1012,7 @@
     sun.position.set(68, 42, -32);
     sun.target.position.set(28, 18, 8);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(shadowSize, shadowSize);
     sun.shadow.camera.near = 5;
     sun.shadow.camera.far = 190;
     const sc = 56;
@@ -909,7 +1066,8 @@
       sun.intensity = m.sunIntensity;
       fill.intensity = m.fillIntensity;
       renderer.toneMappingExposure = m.exposure;
-      bloomPass.strength = m.bloomStrength * 0.65;
+      lastBloomStrength = m.bloomStrength * 0.65;
+      if (bloomPass) bloomPass.strength = lastBloomStrength;
       starMat.opacity = m.starAlpha;
       cloudMat.color.copy(m.cloudColor);
       cloudMat.opacity = m.starAlpha > 0.5 ? 0.20 : 0.44;
@@ -937,7 +1095,7 @@
     const todTimer = window.setInterval(() => applyTimeOfDay(currentLocalHour()), 30000);
 
     const presets = new Map<string, CamPreset>();
-    const enchantTable = new EnchantingTable3D(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+    const enchantTable = new EnchantingTable3D(maxAniso);
     enchantTable.group.position.set(50.8, 15.5, 3.9);
     scene.add(enchantTable.group);
 
@@ -1100,21 +1258,45 @@
       }
     };
 
-    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       const w = Math.max(1, window.innerWidth);
       const h = Math.max(1, window.innerHeight);
       renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
-      composer.setPixelRatio(dpr);
-      composer.setSize(w, h);
-      bloomPass.setSize(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
+      if (renderMode !== 'direct' && composer) {
+        try {
+          composer.setPixelRatio(dpr);
+          composer.setSize(w, h);
+          bloomPass?.setSize(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
+          runtimeGlCheckFrames = Math.max(runtimeGlCheckFrames, 1);
+        } catch (err) {
+          fallbackToDirect(`resize failed: ${String(err)}`);
+        }
+      }
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     };
     resize();
 
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+    };
+    const onContextRestored = () => {
+      contextLost = false;
+      renderer.shadowMap.needsUpdate = true;
+      book.markDirty('all');
+      checkedBookPass = false;
+      runtimeGlCheckFrames = renderMode === 'direct' ? 0 : 2;
+      resize();
+      needsSingleFrame = true;
+      if (document.documentElement.dataset.reduceMotion === 'true') {
+        renderSingleFrame(true);
+      }
+    };
+    c.addEventListener('webglcontextlost', onContextLost, false);
+    c.addEventListener('webglcontextrestored', onContextRestored, false);
     window.addEventListener('resize', resize, { passive: true });
 
     let alive = true;
@@ -1122,15 +1304,25 @@
     let lastTime = performance.now();
     let needsSingleFrame = false;
 
-    const renderSingleFrame = () => {
-      if (!alive) return;
-      const enchantOpen = bookPrefs.enchantMode && router.route !== 'home';
-      enchantTable.group.visible = bookPrefs.enchantMode;
-      enchantTable.setOpen(enchantOpen);
-      enchantTable.update(0.016);
-      const bf = book.snapToTarget(camera, window.innerWidth, window.innerHeight);
-      pushBookFrame(bf);
-      composer.render();
+    const renderSingleFrame = (snap = true) => {
+      if (!alive || contextLost) return;
+      if (snap) {
+        const onWard = router.route === 'wardrobe';
+        wardrobeLight.intensity = onWard ? 3.4 : 0;
+        wardrobeRim.intensity = onWard ? 2.2 : 0;
+        if (playerRoot) {
+          playerRoot.rotation.y =
+            playerBaseRotY + ((onWard ? worldCharacter.turnDeg : -18) * Math.PI) / 180;
+        }
+        const enchantOpen = bookPrefs.enchantMode && router.route !== 'home';
+        enchantTable.group.visible = bookPrefs.enchantMode;
+        enchantTable.setOpen(enchantOpen);
+        enchantTable.update(0.016);
+        const bf = book.snapToTarget(camera, window.innerWidth, window.innerHeight);
+        pushBookFrame(bf);
+        diegeticUI.update(0, activeBuildId());
+      }
+      drawFrame();
     };
 
     onTargetChanged = () => {
@@ -1184,9 +1376,13 @@
             for (const tex of [mat.map, mat.emissiveMap, mat.normalMap, mat.roughnessMap]) {
               if (!tex) continue;
               tex.magFilter = THREE.NearestFilter;
-              tex.minFilter = isCutout ? THREE.NearestMipmapLinearFilter : THREE.LinearMipmapLinearFilter;
-              tex.generateMipmaps = true;
-              tex.anisotropy = maxAniso;
+              tex.minFilter = isWebGL2
+                ? isCutout
+                  ? THREE.NearestMipmapLinearFilter
+                  : THREE.LinearMipmapLinearFilter
+                : THREE.NearestFilter;
+              tex.generateMipmaps = isWebGL2;
+              tex.anisotropy = isWebGL2 ? maxAniso : 1;
               tex.needsUpdate = true;
             }
 
@@ -1260,21 +1456,32 @@
       if (!alive) return;
       raf = requestAnimationFrame(animate);
 
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) * 0.001));
+      const dt = Math.min(0.1, Math.max(0.001, (now - lastTime) * 0.001));
       lastTime = now;
       const t = (now - startTime) * 0.001;
 
       const reduced = document.documentElement.dataset.reduceMotion === 'true';
       const paused =
+        contextLost ||
         document.hidden ||
         launch.phase === 'running' ||
         document.documentElement.classList.contains('app-idle');
       if (paused) return;
 
       if (reduced) {
-        if (needsSingleFrame) {
+        const bookRedraw = diegeticUI.update(dt, activeBuildId());
+        let playerMoved = false;
+        if (playerRoot && router.route === 'wardrobe') {
+          const wantY = playerBaseRotY + (worldCharacter.turnDeg * Math.PI) / 180;
+          if (Math.abs(wantY - playerRoot.rotation.y) > 0.001) {
+            playerRoot.rotation.y = wantY;
+            playerMoved = true;
+          }
+        }
+        if (needsSingleFrame || bookRedraw || playerMoved) {
+          const shouldSnap = needsSingleFrame;
           needsSingleFrame = false;
-          renderSingleFrame();
+          renderSingleFrame(shouldSnap);
         }
         return;
       }
@@ -1379,7 +1586,7 @@
       diegeticUI.update(dt, activeBuildId());
       pushBookFrame(bf);
 
-      composer.render();
+      drawFrame();
     };
 
     raf = requestAnimationFrame(animate);
@@ -1396,13 +1603,13 @@
       book.dispose();
       enchantTable.dispose();
       cancelAnimationFrame(raf);
+      c.removeEventListener('webglcontextlost', onContextLost, false);
+      c.removeEventListener('webglcontextrestored', onContextRestored, false);
       window.removeEventListener('resize', resize);
       glowTex.dispose();
       flyTex.dispose();
       haloMat.dispose();
-      composer.renderTarget1?.dispose();
-      composer.renderTarget2?.dispose();
-      bloomPass.dispose();
+      disposeComposer();
       scene.traverse((obj) => {
         if (obj instanceof THREE.Mesh || obj instanceof THREE.Points || obj instanceof THREE.Sprite) {
           if ('geometry' in obj && obj.geometry) obj.geometry.dispose();
