@@ -225,7 +225,7 @@ export class BookDiegeticUI {
   private wdTurn = -24;
   private wdNick = '';
   private wdNickTouched = false;
-  private accordions = new Set<string>(['rm:lan', 'rm:opn']);
+  private accordions = new Set<string>(['rm:lan', 'rm:opn', 'wd:saved']);
   private achievements: Achievement[] = [];
 
   private optSettings: LauncherSettings | null = null;
@@ -597,7 +597,7 @@ export class BookDiegeticUI {
         this.wdNick = val.slice(0, 16);
         this.queueNickSave();
         break;
-      case 'opt_q': this.optQ = val; this.scrollY.right = 0; break;
+      case 'opt_q': this.optQ = val; this.scrollY.right = 0; this.dirtyR = true; break;
       case 'java_path': this.buildJavaPath = val; break;
     }
   }
@@ -1052,11 +1052,11 @@ export class BookDiegeticUI {
   // ---- Reusable Manuscript Ink Drawing Primitives ----
   private drawEyebrow(c: CanvasRenderingContext2D, text: string, x: number, y: number): number {
     c.fillStyle = '#6a3e1a';
-    c.font = `italic 700 25px ${FONT}`;
+    c.font = `700 28px ${FONT}`;
     c.textAlign = 'left';
     c.textBaseline = 'top';
     c.fillText(text.toUpperCase(), x, y);
-    return y + 40;
+    return y + 42;
   }
 
   private drawTitle(c: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number): number {
@@ -1070,26 +1070,26 @@ export class BookDiegeticUI {
 
   private drawSub(c: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number): number {
     c.fillStyle = INK_2;
-    c.font = `500 29px ${FONT}`;
+    c.font = `500 30px ${FONT}`;
     c.textAlign = 'left';
     c.textBaseline = 'top';
     const lines = wrapLines(c, text, maxW, 3);
-    lines.forEach((ln, i) => c.fillText(ln, x, y + i * 40));
-    return y + lines.length * 40;
+    lines.forEach((ln, i) => c.fillText(ln, x, y + i * 42));
+    return y + lines.length * 42;
   }
 
   private drawSecTitle(c: CanvasRenderingContext2D, text: string, x: number, y: number, w: number): number {
     c.fillStyle = CRIMSON;
-    c.font = `700 24px ${FONT}`;
+    c.font = `700 28px ${FONT}`;
     c.textAlign = 'left';
     c.textBaseline = 'top';
     c.fillText('✦', x, y + 3);
     c.fillStyle = '#6b4320';
-    c.font = `italic 700 30px ${FONT}`;
-    c.fillText(text.toUpperCase(), x + 32, y);
+    c.font = `700 33px ${FONT}`;
+    c.fillText(text.toUpperCase(), x + 36, y);
     c.fillStyle = RULE;
-    c.fillRect(x, y + 46, w, 2);
-    return y + 66;
+    c.fillRect(x, y + 48, w, 2);
+    return y + 68;
   }
 
   private drawRule(c: CanvasRenderingContext2D, x: number, y: number, w: number): number {
@@ -1104,43 +1104,84 @@ export class BookDiegeticUI {
   }
 
   private drawRowDivider(c: CanvasRenderingContext2D, x: number, y: number, w: number) {
-    c.fillStyle = 'rgba(78, 48, 22, 0.14)';
+    c.fillStyle = 'rgba(78, 48, 22, 0.20)';
     c.fillRect(x, y, w, 1.5);
   }
 
   private drawGroupLabel(c: CanvasRenderingContext2D, text: string, x: number, y: number, w: number, danger = false): number {
-    c.fillStyle = danger ? CRIMSON : '#6a3e1a';
-    c.font = `700 21px ${FONT}`;
+    c.fillStyle = danger ? CRIMSON : '#5e3514';
+    c.font = `700 27px ${FONT}`;
     c.textAlign = 'left';
     c.textBaseline = 'top';
     c.fillText(text.toUpperCase(), x, y);
-    c.fillStyle = danger ? 'rgba(127, 31, 24, 0.22)' : 'rgba(78, 48, 22, 0.18)';
-    c.fillRect(x, y + 28, w, 1.5);
-    return y + 40;
+    c.fillStyle = danger ? 'rgba(127, 31, 24, 0.24)' : 'rgba(78, 48, 22, 0.20)';
+    c.fillRect(x, y + 34, w, 1.5);
+    return y + 48;
   }
 
-  /** Soft manuscript surface band (editorial grouping without heavy SaaS block-in-block boxes). */
+  /** Tactile manuscript card surface with clear figure-ground contrast on aged parchment. */
   private drawParchmentGroup(
     c: CanvasRenderingContext2D,
     x: number,
     y: number,
     w: number,
     h: number,
-    opts?: { danger?: boolean; tint?: boolean }
+    opts?: { danger?: boolean; tint?: boolean; active?: boolean }
   ) {
     c.save();
     c.fillStyle = opts?.danger
-      ? 'rgba(127, 31, 24, 0.048)'
-      : opts?.tint === false
-        ? 'rgba(104, 68, 30, 0.025)'
-        : 'rgba(104, 68, 30, 0.048)';
-    rr(c, x, y, w, h, 4);
+      ? 'rgba(127, 31, 24, 0.085)'
+      : opts?.active
+        ? 'rgba(127, 31, 24, 0.075)'
+        : opts?.tint === false
+          ? 'rgba(104, 68, 30, 0.048)'
+          : 'rgba(104, 68, 30, 0.088)';
+    rr(c, x, y, w, h, 6);
     c.fill();
-    c.strokeStyle = opts?.danger ? 'rgba(127, 31, 24, 0.28)' : 'rgba(78, 48, 22, 0.19)';
-    c.lineWidth = 1.6;
-    rr(c, x, y, w, h, 4);
+    c.strokeStyle = opts?.danger
+      ? 'rgba(127, 31, 24, 0.36)'
+      : opts?.active
+        ? 'rgba(127, 31, 24, 0.52)'
+        : 'rgba(78, 48, 22, 0.28)';
+    c.lineWidth = opts?.active ? 2.4 : 1.8;
+    rr(c, x, y, w, h, 6);
     c.stroke();
     c.restore();
+  }
+
+  private drawSkinPortraitFrame(
+    c: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    th: HTMLCanvasElement | null
+  ) {
+    c.save();
+    const g = c.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, '#362a21');
+    g.addColorStop(1, '#201712');
+    c.fillStyle = g;
+    rr(c, x, y, w, h, 5);
+    c.fill();
+    c.strokeStyle = 'rgba(218, 184, 128, 0.28)';
+    c.lineWidth = 1.6;
+    rr(c, x, y, w, h, 5);
+    c.stroke();
+    if (th) {
+      const pw = Math.min(w - 20, Math.round((h - 22) * 0.5));
+      const ph = pw * 2;
+      c.imageSmoothingEnabled = false;
+      c.drawImage(th, x + (w - pw) / 2, y + (h - ph) / 2, pw, ph);
+    }
+    c.restore();
+  }
+
+  private formatSkinDisplayName(raw: string): string {
+    const clean = (raw || '').trim();
+    if (!clean) return t('wardrobe2.default_skin');
+    if (/^[0-9a-f]{12,}$/i.test(clean)) return `Скин #${clean.slice(0, 6).toUpperCase()}`;
+    return clean;
   }
 
   private drawAccordionHeader(
@@ -1156,42 +1197,42 @@ export class BookDiegeticUI {
     onToggle: () => void,
     opts?: { danger?: boolean }
   ): number {
-    const h = 58;
+    const h = 64;
     const hov = this.hoverId === id;
     c.save();
     c.fillStyle = opts?.danger
       ? hov || expanded
-        ? 'rgba(127, 31, 24, 0.09)'
-        : 'rgba(127, 31, 24, 0.045)'
+        ? 'rgba(127, 31, 24, 0.11)'
+        : 'rgba(127, 31, 24, 0.065)'
       : hov || expanded
-        ? 'rgba(104, 68, 30, 0.095)'
-        : 'rgba(104, 68, 30, 0.045)';
-    rr(c, x, y, w, h, 4);
+        ? 'rgba(104, 68, 30, 0.13)'
+        : 'rgba(104, 68, 30, 0.075)';
+    rr(c, x, y, w, h, 5);
     c.fill();
     c.strokeStyle = opts?.danger
-      ? 'rgba(127, 31, 24, 0.30)'
+      ? 'rgba(127, 31, 24, 0.36)'
       : hov || expanded
-        ? 'rgba(127, 31, 24, 0.34)'
-        : 'rgba(78, 48, 22, 0.22)';
-    c.lineWidth = 1.6;
-    rr(c, x, y, w, h, 4);
+        ? 'rgba(127, 31, 24, 0.42)'
+        : 'rgba(78, 48, 22, 0.28)';
+    c.lineWidth = 1.8;
+    rr(c, x, y, w, h, 5);
     c.stroke();
 
     c.fillStyle = opts?.danger ? CRIMSON : expanded ? CRIMSON : '#59381d';
-    c.font = `700 26px ${FONT}`;
+    c.font = `700 29px ${FONT}`;
     c.textAlign = 'left';
     c.textBaseline = 'middle';
-    c.fillText(expanded ? '▾' : '▸', x + 18, y + h / 2 + 1);
+    c.fillText(expanded ? '▾' : '▸', x + 20, y + h / 2 + 1);
 
     c.fillStyle = opts?.danger ? CRIMSON : INK;
-    c.font = `700 27px ${FONT}`;
-    c.fillText(clipText(c, title, w - 180), x + 50, y + h / 2 + 1);
+    c.font = `700 30px ${FONT}`;
+    c.fillText(clipText(c, title, w - 210), x + 56, y + h / 2 + 1);
 
     if (meta) {
-      c.fillStyle = opts?.danger ? 'rgba(127, 31, 24, 0.78)' : INK_3;
-      c.font = `600 23px ${FONT}`;
+      c.fillStyle = opts?.danger ? 'rgba(127, 31, 24, 0.85)' : INK_2;
+      c.font = `700 27px ${FONT}`;
       c.textAlign = 'right';
-      c.fillText(clipText(c, meta, 200), x + w - 18, y + h / 2 + 1);
+      c.fillText(clipText(c, meta, 220), x + w - 20, y + h / 2 + 1);
     }
     c.restore();
     hits.push({ id, x, y, w, h, cursor: 'pointer', onClick: onToggle });
@@ -1207,8 +1248,8 @@ export class BookDiegeticUI {
     hits: HitBox[]
   ): number {
     if (!rows.length) return y;
-    const rowH = 94;
-    const padX = 20;
+    const rowH = 104;
+    const padX = 22;
     const totalH = rows.length * rowH;
     this.drawParchmentGroup(c, x, y, w, totalH);
     rows.forEach((it, idx) => {
@@ -1217,19 +1258,19 @@ export class BookDiegeticUI {
       c.textAlign = 'left';
       c.textBaseline = 'top';
       c.fillStyle = INK;
-      c.font = `700 28px ${FONT}`;
-      c.fillText(clipText(c, it.title, w - padX * 2 - 72), x + padX, ry + 14);
+      c.font = `700 30px ${FONT}`;
+      c.fillText(clipText(c, it.title, w - padX * 2 - 74), x + padX, ry + 16);
       c.fillStyle = INK_2;
-      c.font = `500 25px ${FONT}`;
-      c.fillText(clipText(c, it.desc, w - padX * 2 - 72), x + padX, ry + 50);
-      this.drawCheckbox(c, it.id, it.checked, x + w - padX - 44, ry + 25, 44, hits, it.toggle);
+      c.font = `500 28px ${FONT}`;
+      c.fillText(clipText(c, it.desc, w - padX * 2 - 74), x + padX, ry + 54);
+      this.drawCheckbox(c, it.id, it.checked, x + w - padX - 46, ry + 29, 46, hits, it.toggle);
     });
     return y + totalH;
   }
 
   private measureStampBtn(c: CanvasRenderingContext2D, label: string, minW = 0): number {
-    c.font = `700 25px ${FONT}`;
-    return Math.max(minW, Math.ceil(c.measureText(label).width) + 38);
+    c.font = `700 28px ${FONT}`;
+    return Math.max(minW, Math.ceil(c.measureText(label).width) + 40);
   }
 
   private drawWaxBtn(
@@ -1302,8 +1343,8 @@ export class BookDiegeticUI {
     const isDanger = Boolean(opts?.danger || opts?.variant === 'danger');
     const isTertiary = opts?.variant === 'tertiary' && !opts?.active && !isDanger;
     const isAct = Boolean(opts?.active || opts?.variant === 'accent');
-    c.font = `${isTertiary ? '600' : '700'} 25px ${FONT}`;
-    const w = Math.max(opts?.minW ?? 0, Math.ceil(c.measureText(label).width) + (isTertiary ? 26 : 38));
+    c.font = `${isTertiary ? '600' : '700'} 28px ${FONT}`;
+    const w = Math.max(opts?.minW ?? 0, Math.ceil(c.measureText(label).width) + (isTertiary ? 28 : 40));
     const hov = this.hoverId === id && !opts?.disabled;
     c.save();
     if (opts?.disabled) c.globalAlpha = 0.42;
@@ -1357,15 +1398,15 @@ export class BookDiegeticUI {
   ): number {
     const h = 62;
     const hov = this.hoverId === id;
-    c.font = `italic 700 26px ${FONT}`;
-    c.fillStyle = active ? CRIMSON : '#845e36';
+    c.font = `700 29px ${FONT}`;
+    c.fillStyle = active ? CRIMSON : '#7a522b';
     c.textAlign = 'left';
     c.textBaseline = 'middle';
     c.fillText(`${num}.`, x + (hov && !active ? 4 : 0), y + h / 2);
 
-    c.font = `${active ? '700' : '400'} 33px ${FONT}`;
-    c.fillStyle = active ? CRIMSON : hov ? INK : '#4f341b';
-    const tx = x + 64 + (hov && !active ? 5 : 0);
+    c.font = `${active ? '700' : '500'} 35px ${FONT}`;
+    c.fillStyle = active ? CRIMSON : hov ? INK : '#3c2410';
+    const tx = x + 66 + (hov && !active ? 5 : 0);
     c.fillText(label, tx, y + h / 2);
     const tw = c.measureText(label).width;
 
@@ -1535,18 +1576,18 @@ export class BookDiegeticUI {
     c.save();
     c.textAlign = 'center';
     c.textBaseline = 'top';
-    c.fillStyle = 'rgba(124, 31, 24, 0.65)';
-    c.font = `700 22px ${FONT}`;
+    c.fillStyle = 'rgba(124, 31, 24, 0.72)';
+    c.font = `700 27px ${FONT}`;
     c.fillText('— ✦ —', x + w / 2, y + 40);
     c.fillStyle = INK;
-    c.font = `700 32px ${FONT}`;
-    c.fillText(title, x + w / 2, y + 82);
+    c.font = `700 34px ${FONT}`;
+    c.fillText(title, x + w / 2, y + 84);
     c.fillStyle = INK_2;
-    c.font = `italic 28px ${FONT}`;
+    c.font = `500 30px ${FONT}`;
     const lines = wrapLines(c, hint, w - 60, 4);
-    lines.forEach((ln, i) => c.fillText(ln, x + w / 2, y + 132 + i * 38));
+    lines.forEach((ln, i) => c.fillText(ln, x + w / 2, y + 136 + i * 42));
     c.restore();
-    return y + 160 + lines.length * 38;
+    return y + 164 + lines.length * 42;
   }
 
   private getDecodedImage(src: string, side: Side): HTMLImageElement | null {
@@ -1585,13 +1626,39 @@ export class BookDiegeticUI {
     const selected = builds.selectedId === ver;
     y = this.drawEyebrow(c, 'Глава I', x, y);
     y = this.drawTitle(c, t('shell.build_name', { ver }), x, y, w);
-    const parts: string[] = [];
-    if (b) parts.push(b.java !== null ? t('build.head_meta', { java: b.java }) : t('home.fabric'));
-    if (build.mods) parts.push(`${build.mods.length} ${tn('build.fact_mods', build.mods.length)}`);
-    if (build.worlds) parts.push(`${build.worlds.length} ${tn('build.fact_worlds', build.worlds.length)}`);
-    if (builds.ramMb) parts.push(t('shell.gb', { n: Math.round(builds.ramMb / 1024) }));
-    y = this.drawSub(c, parts.join(' · ') || 'Fabric', x, y, w);
-    y += 22;
+
+    const metaParts: string[] = [];
+    if (b) metaParts.push(b.java !== null ? t('build.head_meta', { java: b.java }) : t('home.fabric'));
+    if (builds.ramMb) metaParts.push(t('shell.gb', { n: Math.round(builds.ramMb / 1024) }));
+    y = this.drawSub(c, metaParts.join(' · ') || 'Fabric', x, y, w) + G_SM;
+
+    // Compact summary card for build facts (balances left column cleanly with zero scroll)
+    const modCount = build.mods ? String(build.mods.length) : '—';
+    const worldCount = build.worlds ? String(build.worlds.length) : '—';
+    const ramStr = builds.ramMb ? t('shell.gb', { n: Math.round(builds.ramMb / 1024) }) : '—';
+    this.drawParchmentGroup(c, x, y, w, 96);
+    const third = w / 3;
+    const stats: Array<[string, string]> = [
+      ['МОДЫ', modCount],
+      ['МИРЫ', worldCount],
+      ['ПАМЯТЬ', ramStr],
+    ];
+    stats.forEach(([lbl, val], i) => {
+      const sx = x + i * third;
+      if (i > 0) {
+        c.fillStyle = 'rgba(78, 48, 22, 0.18)';
+        c.fillRect(sx, y + 18, 1.5, 60);
+      }
+      c.textAlign = 'left';
+      c.textBaseline = 'top';
+      c.fillStyle = INK_3;
+      c.font = `700 26px ${FONT}`;
+      c.fillText(lbl, sx + 20, y + 14);
+      c.fillStyle = INK;
+      c.font = `700 34px ${FONT}`;
+      c.fillText(val, sx + 20, y + 48);
+    });
+    y += 96 + G_SM;
 
     this.drawWaxBtn(
       c,
@@ -1599,8 +1666,8 @@ export class BookDiegeticUI {
       launch.phase === 'idle' ? t('shell.play') : launch.phase === 'launching' ? t('shell.cancel') : t('shell.stop'),
       x,
       y,
-      268,
-      78,
+      selected ? w : 310,
+      68,
       hits,
       async () => {
         if (launch.phase === 'launching') void launch.cancel();
@@ -1614,7 +1681,7 @@ export class BookDiegeticUI {
       launch.phase === 'idle'
     );
     if (!selected) {
-      this.drawStampBtn(c, 'b:sel', t('build.select_for_launch'), x + 288, y + 10, 58, hits, async () => {
+      this.drawStampBtn(c, 'b:sel', t('build.select_for_launch'), x + 328, y + 7, 54, hits, async () => {
         try {
           await builds.select(ver);
           toasts.show(t('shell.build_selected', { ver }));
@@ -1622,9 +1689,9 @@ export class BookDiegeticUI {
         } catch (e) {
           toasts.show(t('shell.select_failed'), formatError(e, 'settings').description);
         }
-      });
+      }, { minW: w - 328 });
     }
-    y += 108;
+    y += 68 + G_SM;
     y = this.drawRule(c, x, y, w);
 
     BUILD_TABS.forEach((id, i) => {
@@ -1641,17 +1708,20 @@ export class BookDiegeticUI {
     });
 
     if (builds.list.length > 1) {
-      y += G_MD;
-      y = this.drawGroupLabel(c, 'Версия', x, y, w);
-      let bx = x;
+      y += G_XS;
+      y = this.drawGroupLabel(c, 'Версия сборки', x, y, w);
+      this.drawParchmentGroup(c, x, y, w, 76);
+      const count = builds.list.length;
+      const bw = Math.floor((w - 32 - G_XS * (count - 1)) / count);
+      let bx = x + 16;
       for (const item of builds.list) {
-        const bw = this.drawStampBtn(
+        this.drawStampBtn(
           c,
           `bver:${item.id}`,
           item.id,
           bx,
-          y,
-          50,
+          y + 12,
+          52,
           hits,
           () => {
             if (item.id === ver) return;
@@ -1661,25 +1731,28 @@ export class BookDiegeticUI {
             void build.loadBasics().then(() => this.markDirty());
             void build.loadTab(this.buildTab).then(() => { this.dirtyR = true; });
           },
-          { active: item.id === ver }
+          { active: item.id === ver, minW: bw }
         );
         bx += bw + G_XS;
       }
-      y += 60;
+      y += 96;
     }
     return y;
   }
 
   private drawBuildsRight(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
-    y = this.drawSecTitle(c, t(TAB_LABELS[this.buildTab]), x, y, w);
+    const tabTitle = this.buildTab === 'mods' && build.mods
+      ? `${t(TAB_LABELS[this.buildTab])} · ${build.mods.length}`
+      : t(TAB_LABELS[this.buildTab]);
+    y = this.drawSecTitle(c, tabTitle, x, y, w);
     if (this.buildTab === 'mods') {
       y = this.drawInput(c, 'mods_q', this.modsQ, t('build.mods_search'), x, y, w, 64, hits, { search: true }) + G_SM;
       let tx = x;
-      tx += this.drawStampBtn(c, 'mf:all', t('build.filter_all'), tx, y, 50, hits, () => { this.modsFilter = 'all'; this.dirtyR = true; }, { active: this.modsFilter === 'all' }) + G_XS;
-      this.drawStampBtn(c, 'mf:on', t('build.filter_on'), tx, y, 50, hits, () => { this.modsFilter = 'on'; this.dirtyR = true; }, { active: this.modsFilter === 'on' });
+      tx += this.drawStampBtn(c, 'mf:all', t('build.filter_all'), tx, y, 52, hits, () => { this.modsFilter = 'all'; this.dirtyR = true; }, { active: this.modsFilter === 'all' }) + G_XS;
+      this.drawStampBtn(c, 'mf:on', t('build.filter_on'), tx, y, 52, hits, () => { this.modsFilter = 'on'; this.dirtyR = true; }, { active: this.modsFilter === 'on' });
       const addLabel = `+ ${t('build.add_mod')}`;
       const addW = this.measureStampBtn(c, addLabel);
-      this.drawStampBtn(c, 'mf:add', addLabel, x + w - addW, y, 50, hits, async () => {
+      this.drawStampBtn(c, 'mf:add', addLabel, x + w - addW, y, 52, hits, async () => {
         try {
           const jars = (await pickFiles({ title: t('build.add_mod'), filterName: t('build.filter_mods'), extensions: ['jar'] })).filter((p) => /\.jar$/i.test(p));
           if (jars.length) toasts.show(tn('build.mods_added', await build.addMods(jars)));
@@ -1688,83 +1761,83 @@ export class BookDiegeticUI {
           toasts.show(t('build.pick_failed'), formatError(e, 'mods').description);
         }
       });
-      y += 72;
+      y += 74;
 
       const needle = this.modsQ.trim().toLowerCase();
       const list = (build.mods ?? []).filter(
         (m) => (this.modsFilter === 'all' || m.enabled) && (!needle || `${m.name} ${m.description} ${m.file_name}`.toLowerCase().includes(needle))
       );
       if (build.mods === null) return this.drawEmpty(c, t('build.loading'), '', x, y, w);
-      if (!list.length) return this.drawEmpty(c, build.mods.length ? t('build.mods_none_found') : t('build.mods_empty'), build.mods.length ? t('build.mods_none_found_hint') : t('build.mods_drop_hint'), x, y, w);
+      if (!list.length) {
+        this.drawParchmentGroup(c, x, y, w, 240, { tint: false });
+        return this.drawEmpty(c, build.mods.length ? t('build.mods_none_found') : t('build.mods_empty'), build.mods.length ? t('build.mods_none_found_hint') : t('build.mods_drop_hint'), x, y, w);
+      }
 
       for (const m of list) {
-        const rowH = 104;
+        const cardH = 104;
+        this.drawParchmentGroup(c, x, y, w, cardH, { tint: m.enabled });
         if (m.icon) {
           const img = this.getDecodedImage(m.icon, 'right');
-          if (img) c.drawImage(img, x, y + 18, 64, 64);
+          if (img) c.drawImage(img, x + 16, y + 20, 64, 64);
         } else {
           c.strokeStyle = RULE;
           c.lineWidth = 2;
-          rr(c, x, y + 18, 64, 64, 6);
+          rr(c, x + 16, y + 20, 64, 64, 6);
           c.stroke();
           c.fillStyle = INK_3;
           c.font = `700 28px ${FONT}`;
           c.textAlign = 'center';
           c.textBaseline = 'middle';
-          c.fillText((m.name || 'M')[0].toUpperCase(), x + 32, y + 51);
+          c.fillText((m.name || 'M')[0].toUpperCase(), x + 48, y + 53);
         }
-        const tagW = m.is_pack_mod ? 186 : 0;
-        const textW = w - 82 - tagW - 64;
+        const tagW = m.is_pack_mod ? 206 : 0;
+        const textW = w - 98 - tagW - 82;
         c.textAlign = 'left';
         c.textBaseline = 'top';
         c.fillStyle = INK;
         c.font = `700 31px ${FONT}`;
-        c.fillText(clipText(c, m.name, textW), x + 82, y + 14);
+        c.fillText(clipText(c, m.name, textW), x + 98, y + 14);
         c.fillStyle = INK_2;
-        c.font = `500 26px ${FONT}`;
-        c.fillText(clipText(c, [m.version, m.description].filter(Boolean).join(', '), textW), x + 82, y + 54);
+        c.font = `500 27px ${FONT}`;
+        c.fillText(clipText(c, [m.version, m.description].filter(Boolean).join(', '), textW), x + 98, y + 54);
         if (m.is_pack_mod) {
           c.strokeStyle = 'rgba(70, 42, 18, 0.48)';
           c.lineWidth = 1.8;
-          rr(c, x + w - 242, y + 30, 176, 42, 3);
+          rr(c, x + w - 274, y + 30, 194, 44, 4);
           c.stroke();
           c.fillStyle = INK_2;
-          c.font = `600 22px ${FONT}`;
+          c.font = `600 26px ${FONT}`;
           c.textAlign = 'center';
           c.textBaseline = 'middle';
-          c.fillText(clipText(c, t('build.from_pack'), 164), x + w - 154, y + 52);
+          c.fillText(clipText(c, t('build.from_pack'), 180), x + w - 177, y + 53);
         }
-        this.drawCheckbox(c, `mt:${m.file_name}`, m.enabled, x + w - 46, y + 28, 44, hits, () => { void this.toggleMod(m); }, this.modsBusy.has(m.file_name));
-        c.strokeStyle = RULE_DOT;
-        c.save();
-        c.setLineDash([3, 6]);
-        c.beginPath();
-        c.moveTo(x, y + rowH);
-        c.lineTo(x + w, y + rowH);
-        c.stroke();
-        c.restore();
-        y += rowH;
+        this.drawCheckbox(c, `mt:${m.file_name}`, m.enabled, x + w - 62, y + 30, 44, hits, () => { void this.toggleMod(m); }, this.modsBusy.has(m.file_name));
+        y += cardH + 10;
       }
-      return y + 24;
+      return y + 18;
     }
 
     if (this.buildTab === 'worlds') {
       const list = build.worlds ?? [];
       if (build.worlds === null) return this.drawEmpty(c, t('build.loading'), '', x, y, w);
-      if (!list.length) return this.drawEmpty(c, t('build.worlds_empty'), t('build.worlds_empty_hint'), x, y, w);
-      list.forEach((wd, i) => {
-        if (i > 0) this.drawRowDivider(c, x, y, w);
+      if (!list.length) {
+        this.drawParchmentGroup(c, x, y, w, 250, { tint: false });
+        return this.drawEmpty(c, t('build.worlds_empty'), t('build.worlds_empty_hint'), x, y, w);
+      }
+      list.forEach((wd) => {
+        const cardH = 104;
+        this.drawParchmentGroup(c, x, y, w, cardH);
         c.textAlign = 'left';
         c.textBaseline = 'top';
         c.fillStyle = INK;
-        c.font = `700 30px ${FONT}`;
-        c.fillText(clipText(c, wd.display_name, w - 160), x, y + 18);
+        c.font = `700 31px ${FONT}`;
+        c.fillText(clipText(c, wd.display_name, w - 44), x + 22, y + 16);
         c.fillStyle = INK_2;
-        c.font = `500 26px ${FONT}`;
-        c.fillText(`${wd.game_mode} · ${formatBytes(wd.size_bytes)}`, x, y + 58);
-        y += 106;
+        c.font = `500 28px ${FONT}`;
+        c.fillText(`${wd.game_mode} · ${formatBytes(wd.size_bytes)}`, x + 22, y + 56);
+        y += cardH + 12;
       });
-      return y;
+      return y + 12;
     }
 
     if (this.buildTab === 'packs' || this.buildTab === 'shaders') {
@@ -1792,26 +1865,31 @@ export class BookDiegeticUI {
       });
       y += 74;
       if (list === null) return this.drawEmpty(c, t('build.loading'), '', x, y, w);
-      if (!list.length) return this.drawEmpty(c, t(isP ? 'build.packs_empty' : 'build.shaders_off'), t(isP ? 'build.packs_drop_hint' : 'build.shaders_drop_hint'), x, y, w);
-      list.forEach((pk, i) => {
-        if (i > 0) this.drawRowDivider(c, x, y, w);
+      if (!list.length) {
+        this.drawParchmentGroup(c, x, y, w, 250, { tint: false });
+        return this.drawEmpty(c, t(isP ? 'build.packs_empty' : 'build.shaders_off'), t(isP ? 'build.packs_drop_hint' : 'build.shaders_drop_hint'), x, y, w);
+      }
+      list.forEach((pk) => {
+        const cardH = 104;
+        const on = !!(pk.is_enabled ?? pk.is_active);
+        this.drawParchmentGroup(c, x, y, w, cardH, { active: on });
         c.textAlign = 'left';
         c.textBaseline = 'top';
         c.fillStyle = INK;
-        c.font = `700 28px ${FONT}`;
-        c.fillText(clipText(c, pk.name, w - 80), x, y + 16);
+        c.font = `700 30px ${FONT}`;
+        c.fillText(clipText(c, pk.name, w - 108), x + 22, y + 16);
         c.fillStyle = INK_2;
-        c.font = `500 25px ${FONT}`;
-        c.fillText(clipText(c, pk.description || formatBytes(pk.size_bytes), w - 80), x, y + 54);
-        this.drawCheckbox(c, `pk:${pk.file_name}`, !!(pk.is_enabled ?? pk.is_active), x + w - 46, y + 25, 42, hits, async () => {
+        c.font = `500 28px ${FONT}`;
+        c.fillText(clipText(c, pk.description || formatBytes(pk.size_bytes), w - 108), x + 22, y + 56);
+        this.drawCheckbox(c, `pk:${pk.file_name}`, on, x + w - 66, y + 30, 44, hits, async () => {
           await call(isP ? 'workshop_toggle_resource_pack' : 'workshop_toggle_shader_pack', { version: build.version, fileName: pk.file_name }).catch(() => {});
           if (isP) await build.loadPacks();
           else await build.loadShaders();
           this.dirtyR = true;
         });
-        y += 98;
+        y += cardH + 12;
       });
-      return y;
+      return y + 12;
     }
 
     if (this.buildTab === 'shots') {
@@ -1821,37 +1899,50 @@ export class BookDiegeticUI {
       });
       y += 74;
       if (build.shots === null) return this.drawEmpty(c, t('build.loading'), '', x, y, w);
-      if (!build.shots.length) return this.drawEmpty(c, t('build.shots_empty'), t('build.shots_empty_hint'), x, y, w);
-      build.shots.forEach((sh, i) => {
-        if (i > 0) this.drawRowDivider(c, x, y, w);
+      if (!build.shots.length) {
+        this.drawParchmentGroup(c, x, y, w, 250, { tint: false });
+        return this.drawEmpty(c, t('build.shots_empty'), t('build.shots_empty_hint'), x, y, w);
+      }
+      build.shots.forEach((sh) => {
+        const cardH = 98;
+        this.drawParchmentGroup(c, x, y, w, cardH);
         c.fillStyle = INK;
-        c.font = `700 28px ${FONT}`;
+        c.font = `700 30px ${FONT}`;
         c.textAlign = 'left';
-        c.fillText(clipText(c, sh.file_name, w - 160), x, y + 14);
+        c.textBaseline = 'top';
+        c.fillText(clipText(c, sh.file_name, w - 44), x + 22, y + 14);
         c.fillStyle = INK_2;
-        c.font = `500 25px ${FONT}`;
-        c.fillText(`${sh.created_at ? formatDate(sh.created_at) : ''} · ${formatBytes(sh.size_bytes)}`, x, y + 50);
-        y += 90;
+        c.font = `500 28px ${FONT}`;
+        c.fillText(`${sh.created_at ? formatDate(sh.created_at) : ''} · ${formatBytes(sh.size_bytes)}`, x + 22, y + 54);
+        y += cardH + 12;
       });
-      return y;
+      return y + 12;
     }
 
     if (this.buildTab === 'backups') {
-      if (build.worlds && !build.worlds.length) return this.drawEmpty(c, t('build.backups_need_world'), t('build.backups_empty_hint'), x, y, w);
+      if (build.worlds && !build.worlds.length) {
+        this.drawParchmentGroup(c, x, y, w, 250, { tint: false });
+        return this.drawEmpty(c, t('build.backups_need_world'), t('build.backups_empty_hint'), x, y, w);
+      }
       if (build.backups === null) return this.drawEmpty(c, t('build.loading'), '', x, y, w);
-      if (!build.backups.length) return this.drawEmpty(c, t('build.backups_empty'), t('build.backups_empty_hint'), x, y, w);
-      build.backups.forEach((bk, i) => {
-        if (i > 0) this.drawRowDivider(c, x, y, w);
+      if (!build.backups.length) {
+        this.drawParchmentGroup(c, x, y, w, 250, { tint: false });
+        return this.drawEmpty(c, t('build.backups_empty'), t('build.backups_empty_hint'), x, y, w);
+      }
+      build.backups.forEach((bk) => {
+        const cardH = 98;
+        this.drawParchmentGroup(c, x, y, w, cardH);
         c.fillStyle = INK;
-        c.font = `700 27px ${FONT}`;
+        c.font = `700 29px ${FONT}`;
         c.textAlign = 'left';
-        c.fillText(clipText(c, bk.file_name, w - 180), x, y + 16);
+        c.textBaseline = 'top';
+        c.fillText(clipText(c, bk.file_name, w - 44), x + 22, y + 14);
         c.fillStyle = INK_2;
-        c.font = `500 25px ${FONT}`;
-        c.fillText(formatBytes(bk.size_bytes), x, y + 50);
-        y += 88;
+        c.font = `500 28px ${FONT}`;
+        c.fillText(formatBytes(bk.size_bytes), x + 22, y + 54);
+        y += cardH + 12;
       });
-      return y;
+      return y + 12;
     }
 
     // Build Settings tab — 3 clear manuscript groups + collapsible advanced Java accordion
@@ -1859,28 +1950,28 @@ export class BookDiegeticUI {
     const maxGb = totalGb > 4 ? Math.min(16, totalGb) : 16;
 
     y = this.drawGroupLabel(c, t('build.memory'), x, y, w);
-    this.drawParchmentGroup(c, x, y, w, 166);
+    this.drawParchmentGroup(c, x, y, w, 178);
     c.textAlign = 'left';
     c.textBaseline = 'top';
     c.fillStyle = INK;
-    c.font = `700 29px ${FONT}`;
+    c.font = `700 31px ${FONT}`;
     c.fillText(t('build.memory_shared'), x + 20, y + 18);
     c.fillStyle = CRIMSON;
     c.textAlign = 'right';
-    c.font = `700 32px ${FONT}`;
+    c.font = `700 34px ${FONT}`;
     c.fillText(t('shell.gb', { n: this.optMemGb }), x + w - 20, y + 16);
     c.textAlign = 'left';
     c.fillStyle = INK_2;
-    c.font = `500 25px ${FONT}`;
-    c.fillText(`2 – ${maxGb} ГБ`, x + 20, y + 58);
-    this.drawSlider(c, 'bs:ram', x + 20, y + 100, w - 40, 2, maxGb, this.optMemGb, hits, (v) => {
+    c.font = `500 28px ${FONT}`;
+    c.fillText(`2 – ${maxGb} ГБ`, x + 20, y + 60);
+    this.drawSlider(c, 'bs:ram', x + 20, y + 108, w - 40, 2, maxGb, this.optMemGb, hits, (v) => {
       if (v !== this.optMemGb) {
         this.optMemGb = v;
         void this.saveSetting({ ram_mb: v * 1024 });
         this.dirtyR = true;
       }
     });
-    y += 166 + G_MD;
+    y += 178 + G_MD;
 
     const javaExpanded = this.accordions.has('bs:java') || this.buildJavaMode === 'custom';
     const javaMeta = this.buildJavaMode === 'custom' ? t('build.java_custom') : t('build.java_builtin_auto');
@@ -1970,50 +2061,53 @@ export class BookDiegeticUI {
 
     const total = this.servers?.length ?? 0;
     const online = (this.servers ?? []).filter((s) => this.pings[s.address]?.ok).length;
-    this.drawParchmentGroup(c, x, y, w, 128);
+    this.drawParchmentGroup(c, x, y, w, 140);
     const half = w / 2;
     c.textAlign = 'left';
     c.textBaseline = 'top';
     c.fillStyle = INK_3;
-    c.font = `700 20px ${FONT}`;
-    c.fillText('В СПИСКЕ', x + 24, y + 22);
+    c.font = `700 26px ${FONT}`;
+    c.fillText('В СПИСКЕ', x + 24, y + 20);
     c.fillStyle = INK;
-    c.font = `700 48px ${FONT}`;
-    c.fillText(String(total), x + 24, y + 52);
+    c.font = `700 50px ${FONT}`;
+    c.fillText(String(total), x + 24, y + 58);
     c.fillStyle = 'rgba(78, 48, 22, 0.16)';
-    c.fillRect(x + half, y + 24, 1.5, 80);
+    c.fillRect(x + half, y + 24, 1.5, 92);
     c.fillStyle = INK_3;
-    c.font = `700 20px ${FONT}`;
-    c.fillText('В СЕТИ', x + half + 24, y + 22);
+    c.font = `700 26px ${FONT}`;
+    c.fillText('В СЕТИ', x + half + 24, y + 20);
     c.fillStyle = online > 0 ? GREEN : INK;
-    c.font = `700 48px ${FONT}`;
-    c.fillText(String(online), x + half + 24, y + 52);
-    y += 128 + G_MD;
+    c.font = `700 50px ${FONT}`;
+    c.fillText(String(online), x + half + 24, y + 58);
+    y += 140 + G_MD;
 
-    return this.drawSub(c, t('servers2.empty_hint'), x, y, w) + 20;
+    if (!total) {
+      return this.drawSub(c, t('servers2.empty_hint'), x, y, w) + 20;
+    }
+    return y;
   }
 
   private drawServersRight(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
     y = this.drawSecTitle(c, t('shell.nav_servers'), x, y, w);
     if (this.srvEditing) {
-      this.drawParchmentGroup(c, x, y, w, 396);
+      this.drawParchmentGroup(c, x, y, w, 424);
       const px = x + 24;
       const pw = w - 48;
-      let py = y + 22;
+      let py = y + 24;
       c.fillStyle = INK;
-      c.font = `700 31px ${FONT}`;
+      c.font = `700 32px ${FONT}`;
       c.textAlign = 'left';
       c.textBaseline = 'top';
       c.fillText(this.srvEditing === 'new' ? t('servers2.add') : t('servers2.edit'), px, py);
-      py += 54;
+      py += 56;
       c.fillStyle = INK_2;
-      c.font = `600 24px ${FONT}`;
+      c.font = `700 28px ${FONT}`;
       c.fillText(t('servers2.name'), px, py);
-      py = this.drawInput(c, 'srv_name', this.srvName, 'My Server', px, py + 32, pw, 60, hits) + G_MD;
+      py = this.drawInput(c, 'srv_name', this.srvName, 'My Server', px, py + 38, pw, 62, hits) + G_MD;
       c.fillStyle = INK_2;
-      c.font = `600 24px ${FONT}`;
+      c.font = `700 28px ${FONT}`;
       c.fillText(t('servers2.address'), px, py);
-      py = this.drawInput(c, 'srv_addr', this.srvAddr, 'play.example.com', px, py + 32, pw, 60, hits) + G_MD;
+      py = this.drawInput(c, 'srv_addr', this.srvAddr, 'play.example.com', px, py + 38, pw, 62, hits) + G_MD;
       let bx = px;
       this.drawWaxBtn(c, 'srv:save', t('servers2.save_btn'), bx, py, 236, 62, hits, () => void this.saveServer(), this.srvSaving);
       bx += 250;
@@ -2023,50 +2117,55 @@ export class BookDiegeticUI {
         const delW = this.measureStampBtn(c, delLbl);
         this.drawStampBtn(c, 'srv:del', delLbl, px + pw - delW, py + 4, 54, hits, () => void this.removeServer(), { variant: 'danger' });
       }
-      return y + 424;
+      return y + 452;
     }
 
     if (this.servers === null) return this.drawEmpty(c, t('build.loading'), '', x, y, w);
-    if (!this.servers.length) return this.drawEmpty(c, t('servers2.empty'), t('servers2.empty_hint'), x, y, w);
-    this.servers.forEach((s, i) => {
-      if (i > 0) this.drawRowDivider(c, x, y, w);
+    if (!this.servers.length) {
+      this.drawParchmentGroup(c, x, y, w, 292, { tint: false });
+      this.drawEmpty(c, t('servers2.empty'), t('servers2.empty_hint'), x, y, w);
+      return y + 312;
+    }
+    this.servers.forEach((s) => {
+      const cardH = 108;
       const p = this.pings[s.address];
       const info = !p ? t('servers2.pinging') : !p.ok ? t('home.server_no_answer') : [p.online !== undefined ? `${p.online}/${p.max ?? '?'}` : '', p.ms !== undefined ? `${p.ms} мс` : ''].filter(Boolean).join(' · ');
-      c.fillStyle = p?.ok ? GREEN : 'rgba(78, 48, 22, 0.34)';
+      this.drawParchmentGroup(c, x, y, w, cardH, { tint: Boolean(p?.ok) });
+      c.fillStyle = p?.ok ? GREEN : 'rgba(78, 48, 22, 0.36)';
       c.beginPath();
-      c.arc(x + 9, y + 34, 6, 0, Math.PI * 2);
+      c.arc(x + 28, y + 36, 7, 0, Math.PI * 2);
       c.fill();
       c.textAlign = 'left';
       c.textBaseline = 'top';
       c.fillStyle = INK;
-      c.font = `700 30px ${FONT}`;
-      c.fillText(clipText(c, s.name, w - 310), x + 28, y + 16);
+      c.font = `700 31px ${FONT}`;
+      c.fillText(clipText(c, s.name, w - 350), x + 48, y + 16);
       c.fillStyle = INK_2;
-      c.font = `500 25px ${FONT}`;
-      c.fillText(clipText(c, `${s.address} · ${info}`, w - 310), x + 28, y + 56);
+      c.font = `500 28px ${FONT}`;
+      c.fillText(clipText(c, `${s.address} · ${info}`, w - 350), x + 48, y + 58);
       const editW = 54;
       const joinW = this.measureStampBtn(c, t('home.join'));
-      this.drawStampBtn(c, `srj:${s.address}`, t('home.join'), x + w - editW - G_XS - joinW, y + 26, 50, hits, () => {
+      this.drawStampBtn(c, `srj:${s.address}`, t('home.join'), x + w - 18 - editW - G_XS - joinW, y + 29, 50, hits, () => {
         router.go('home');
         void launch.start(s.address);
       }, { active: true });
-      this.drawStampBtn(c, `sre:${s.address}`, '✎', x + w - editW, y + 26, 50, hits, () => {
+      this.drawStampBtn(c, `sre:${s.address}`, '✎', x + w - 18 - editW, y + 29, 50, hits, () => {
         this.srvEditing = s;
         this.srvName = s.name;
         this.srvAddr = s.address;
         this.srvRemoveArmed = false;
         this.dirtyR = true;
       }, { variant: 'tertiary', minW: editW });
-      y += 108;
+      y += cardH + 12;
     });
-    return y;
+    return y + 12;
   }
 
   // ---- CHAPTER III: FRIENDS ----
   private drawFriendsLeft(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
     y = this.drawEyebrow(c, 'Глава III', x, y);
     y = this.drawTitle(c, t('shell.nav_friends'), x, y, w);
-    y = this.drawSub(c, t('friends2.subtitle'), x, y, w) + 22;
+    y = this.drawSub(c, t('friends2.subtitle'), x, y, w) + G_SM;
     const tabs: Array<['friends' | 'rooms' | 'server' | 'cloud', string]> = [
       ['friends', 'friends2.tab_friends'],
       ['rooms', 'friends2.tab_rooms'],
@@ -2088,7 +2187,29 @@ export class BookDiegeticUI {
         this.markDirty();
       });
     });
-    return y + 20;
+
+    y += G_MD;
+    y = this.drawGroupLabel(c, 'Статус сети', x, y, w);
+    const notice = describeConnection(this.frConn);
+    const hasCode = Boolean(this.frConn.friend_code);
+    const statusH = hasCode ? 148 : 96;
+    this.drawParchmentGroup(c, x, y, w, statusH);
+    c.fillStyle = notice ? 'rgba(180, 110, 28, 0.92)' : GREEN;
+    c.beginPath();
+    c.arc(x + 28, y + 44, 7, 0, Math.PI * 2);
+    c.fill();
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillStyle = INK;
+    c.font = `700 29px ${FONT}`;
+    c.fillText(clipText(c, notice ? notice.title : `Друзей в сети: ${this.frList.filter((f) => f.status !== 'offline').length}`, w - 66), x + 48, y + 44);
+    if (hasCode) {
+      this.drawRowDivider(c, x + 20, y + 82, w - 40);
+      c.fillStyle = INK_2;
+      c.font = `600 27px ${FONT}`;
+      c.fillText(`${t('friends2.your_code')}: ${this.frConn.friend_code}`, x + 22, y + 116);
+    }
+    return y + statusH + 20;
   }
 
   private drawFriendsRight(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
@@ -2096,12 +2217,12 @@ export class BookDiegeticUI {
       y = this.drawSecTitle(c, t('friends2.tab_rooms'), x, y, w);
       // Group 1: Direct code join
       y = this.drawGroupLabel(c, t('lobby.title_connect'), x, y, w);
-      this.drawParchmentGroup(c, x, y, w, 100);
-      this.drawInput(c, 'room_code', this.roomCode, t('lobby.code_placeholder'), x + 20, y + 20, w - 244, 60, hits);
-      this.drawWaxBtn(c, 'rm:join', t('lobby.enter_btn'), x + w - 210, y + 20, 190, 60, hits, () => void rooms.join(this.roomCode), !this.roomCode.trim() || rooms.joining);
-      y += 100 + G_MD;
+      this.drawParchmentGroup(c, x, y, w, 102);
+      this.drawInput(c, 'room_code', this.roomCode, t('lobby.code_placeholder'), x + 20, y + 20, w - 246, 62, hits);
+      this.drawWaxBtn(c, 'rm:join', t('lobby.enter_btn'), x + w - 210, y + 20, 190, 62, hits, () => void rooms.join(this.roomCode), !this.roomCode.trim() || rooms.joining);
+      y += 102 + G_MD;
 
-      // Group 2: LAN worlds (collapsible accordion)
+      // Group 2: LAN worlds (collapsible accordion with proper card body)
       const lanOpen = this.accordions.has('rm:lan');
       y = this.drawAccordionHeader(c, 'rm:lan_acc', t('rooms.open_world'), String(rooms.lan.length), lanOpen, x, y, w, hits, () => {
         if (this.accordions.has('rm:lan')) this.accordions.delete('rm:lan');
@@ -2109,29 +2230,36 @@ export class BookDiegeticUI {
         this.dirtyR = true;
       });
       if (lanOpen) {
-        y += G_XS;
+        const bodyH = rooms.lan.length ? rooms.lan.length * 76 + 74 : 126;
+        this.drawParchmentGroup(c, x, y + 8, w, bodyH, { tint: false });
         const refW = this.measureStampBtn(c, t('lobby.refresh'));
-        this.drawStampBtn(c, 'rm:lan', t('lobby.refresh'), x + w - refW, y, 44, hits, () => void rooms.refreshLan().then(() => { this.dirtyR = true; }), { variant: 'tertiary' });
+        this.drawStampBtn(c, 'rm:lan', t('lobby.refresh'), x + w - 20 - refW, y + 24, 48, hits, () => void rooms.refreshLan().then(() => { this.dirtyR = true; }), { variant: 'tertiary' });
         if (!rooms.lan.length) {
-          y = this.drawSub(c, `${t('lobby.no_lan_worlds_title')}. ${t('rooms.open_world_hint')}`, x, y + 8, w - refW - 12) + G_SM;
+          c.textAlign = 'left';
+          c.textBaseline = 'top';
+          c.fillStyle = INK_2;
+          c.font = `500 28px ${FONT}`;
+          const lines = wrapLines(c, `${t('lobby.no_lan_worlds_title')}. ${t('rooms.open_world_hint')}`, w - refW - 56, 2);
+          lines.forEach((ln, i) => c.fillText(ln, x + 22, y + 28 + i * 38));
         } else {
-          y += 50;
+          let ry = y + 78;
           rooms.lan.forEach((lw, i) => {
-            if (i > 0) this.drawRowDivider(c, x, y, w);
+            if (i > 0) this.drawRowDivider(c, x + 20, ry, w - 40);
             c.fillStyle = INK;
-            c.font = `700 27px ${FONT}`;
+            c.font = `700 29px ${FONT}`;
             c.textAlign = 'left';
             c.textBaseline = 'middle';
-            c.fillText(clipText(c, lw.motd, w - 220), x, y + 32);
+            c.fillText(clipText(c, lw.motd, w - 250), x + 22, ry + 38);
             const connW = this.measureStampBtn(c, t('lobby.connect_btn'));
-            this.drawStampBtn(c, `rml:${lw.address}`, t('lobby.connect_btn'), x + w - connW, y + 10, 44, hits, () => void rooms.connectLan(lw.address), { active: true });
-            y += 64;
+            this.drawStampBtn(c, `rml:${lw.address}`, t('lobby.connect_btn'), x + w - 20 - connW, ry + 14, 48, hits, () => void rooms.connectLan(lw.address), { active: true });
+            ry += 76;
           });
         }
+        y += bodyH + 8;
       }
       y += G_SM;
 
-      // Group 3: Public open rooms (collapsible accordion)
+      // Group 3: Public open rooms (collapsible accordion with proper card body)
       const opnOpen = this.accordions.has('rm:opn');
       const opnMeta = rooms.openError ? '!' : String(rooms.open?.length ?? 0);
       y = this.drawAccordionHeader(c, 'rm:opn_acc', t('rooms.open_rooms'), opnMeta, opnOpen, x, y, w, hits, () => {
@@ -2140,75 +2268,89 @@ export class BookDiegeticUI {
         this.dirtyR = true;
       });
       if (opnOpen) {
-        y += G_XS;
+        const bodyH = 126;
+        this.drawParchmentGroup(c, x, y + 8, w, bodyH, { tint: false });
         const refW = this.measureStampBtn(c, t('lobby.refresh'));
-        this.drawStampBtn(c, 'rm:opn', t('lobby.refresh'), x + w - refW, y, 44, hits, () => void rooms.refreshOpen().then(() => { this.dirtyR = true; }), { variant: 'tertiary' });
-        if (rooms.openError) y = this.drawSub(c, `${t('lobby.cloud_error_title')}. ${rooms.openError}`, x, y + 8, w - refW - 12) + G_SM;
-        else if (!rooms.open?.length) y = this.drawSub(c, `${t('lobby.no_open_rooms')}. ${t('rooms.no_open_hint')}`, x, y + 8, w - refW - 12) + G_SM;
+        this.drawStampBtn(c, 'rm:opn', t('lobby.refresh'), x + w - 20 - refW, y + 24, 48, hits, () => void rooms.refreshOpen().then(() => { this.dirtyR = true; }), { variant: 'tertiary' });
+        const msg = rooms.openError
+          ? `${t('lobby.cloud_error_title')}. ${rooms.openError}`
+          : `${t('lobby.no_open_rooms')}. ${t('rooms.no_open_hint')}`;
+        c.textAlign = 'left';
+        c.textBaseline = 'top';
+        c.fillStyle = INK_2;
+        c.font = `500 28px ${FONT}`;
+        const lines = wrapLines(c, msg, w - refW - 56, 2);
+        lines.forEach((ln, i) => c.fillText(ln, x + 22, y + 28 + i * 38));
+        y += bodyH + 8;
       }
-      if (rooms.error) y = this.drawSub(c, rooms.error, x, y + G_XS, w) + 12;
+      if (rooms.error) y = this.drawSub(c, rooms.error, x, y + G_SM, w) + 12;
       return y + 20;
     }
 
     if (this.friendsTab === 'server') {
       y = this.drawSecTitle(c, t('friends2.tab_server'), x, y, w);
+      this.drawParchmentGroup(c, x, y, w, 290, { tint: false });
       return this.drawEmpty(c, t('friends2.tab_server'), t('own.intro'), x, y, w);
     }
     if (this.friendsTab === 'cloud') {
       y = this.drawSecTitle(c, t('friends2.tab_cloud'), x, y, w);
+      this.drawParchmentGroup(c, x, y, w, 290, { tint: false });
       return this.drawEmpty(c, t('friends2.tab_cloud'), t('cloud.unavailable_d'), x, y, w);
     }
 
     y = this.drawSecTitle(c, t('shell.nav_friends'), x, y, w);
     const notice = describeConnection(this.frConn);
     if (notice) {
-      y = this.drawEmpty(c, notice.title, notice.text, x, y, w) - 10;
-      const bx = x + w / 2 - 110;
+      this.drawParchmentGroup(c, x, y, w, 356, { tint: false });
+      const endY = this.drawEmpty(c, notice.title, notice.text, x, y, w) - 10;
+      const bx = x + w / 2 - 115;
       if (notice.retry) {
-        this.drawStampBtn(c, 'fr:retry', t('common.retry'), bx, y, 54, hits, () => void friendsLive.retry(), { minW: 220 });
-        y += 76;
+        this.drawStampBtn(c, 'fr:retry', t('common.retry'), bx, endY, 54, hits, () => void friendsLive.retry(), { minW: 230, active: true });
       } else {
-        this.drawStampBtn(c, 'fr:rooms', t('friends2.tab_rooms'), bx, y, 54, hits, () => { this.friendsTab = 'rooms'; this.dirtyL = true; this.dirtyR = true; void rooms.refreshLan(); void rooms.refreshOpen(); }, { minW: 220 });
-        y += 76;
+        this.drawStampBtn(c, 'fr:rooms', t('friends2.tab_rooms'), bx, endY, 54, hits, () => { this.friendsTab = 'rooms'; this.dirtyL = true; this.dirtyR = true; void rooms.refreshLan(); void rooms.refreshOpen(); }, { minW: 230, active: true });
       }
-      return y;
+      return y + 378;
     }
     // Signed in
-    if (this.frConn.friend_code) {
-      this.drawParchmentGroup(c, x, y, w, 62);
-      c.fillStyle = INK_2;
-      c.font = `600 25px ${FONT}`;
-      c.textAlign = 'left';
+    y = this.drawGroupLabel(c, t('friends2.add'), x, y, w);
+    this.drawParchmentGroup(c, x, y, w, 102);
+    this.drawInput(c, 'fr_add', this.frAddCode, t('friends2.add_placeholder'), x + 20, y + 20, w - 236, 62, hits);
+    this.drawWaxBtn(c, 'fr:add', t('friends2.add'), x + w - 202, y + 20, 182, 62, hits, () => void this.addFriend(), this.frBusy || !this.frAddCode.trim());
+    y += 102 + G_MD;
+
+    y = this.drawGroupLabel(c, `Список друзей (${this.frList.length})`, x, y, w);
+    if (!this.frList.length) {
+      this.drawParchmentGroup(c, x, y, w, 118, { tint: false });
+      c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(`${t('friends2.your_code')}: ${this.frConn.friend_code}`, x + 20, y + 31);
-      y += 62 + G_SM;
+      c.fillStyle = INK_2;
+      c.font = `500 28px ${FONT}`;
+      c.fillText('Добавьте друга по его коду выше', x + w / 2, y + 59);
+      return y + 138;
     }
-    this.drawInput(c, 'fr_add', this.frAddCode, t('friends2.add_placeholder'), x, y, w - 200, 60, hits);
-    this.drawWaxBtn(c, 'fr:add', t('friends2.add'), x + w - 184, y, 184, 60, hits, () => void this.addFriend(), this.frBusy || !this.frAddCode.trim());
-    y += 84;
-    this.frList.forEach((f, i) => {
-      if (i > 0) this.drawRowDivider(c, x, y, w);
+    this.frList.forEach((f) => {
+      const cardH = 98;
+      this.drawParchmentGroup(c, x, y, w, cardH, { tint: f.status !== 'offline' });
       c.fillStyle = f.status === 'offline' ? 'rgba(78, 48, 22, 0.34)' : GREEN;
       c.beginPath();
-      c.arc(x + 9, y + 32, 6, 0, Math.PI * 2);
+      c.arc(x + 28, y + 36, 7, 0, Math.PI * 2);
       c.fill();
       c.textAlign = 'left';
       c.textBaseline = 'top';
       c.fillStyle = INK;
-      c.font = `700 29px ${FONT}`;
-      c.fillText(clipText(c, f.nick, w - 180), x + 28, y + 10);
+      c.font = `700 31px ${FONT}`;
+      c.fillText(clipText(c, f.nick, w - 180), x + 48, y + 14);
       c.fillStyle = f.status === 'offline' ? INK_3 : GREEN;
-      c.font = `500 25px ${FONT}`;
-      c.fillText(f.status === 'offline' ? t('shell.offline') : t('home.friend_online'), x + 28, y + 46);
-      y += 88;
+      c.font = `500 28px ${FONT}`;
+      c.fillText(f.status === 'offline' ? t('shell.offline') : t('home.friend_online'), x + 48, y + 54);
+      y += cardH + 12;
     });
-    return y;
+    return y + 12;
   }
 
   // ---- CHAPTER IV: WARDROBE ----
   private drawWardrobeLeft(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
     const slim = wardrobe.state.model === 'Slim';
-    const skinLabel = wardrobe.state.skin_base64 ? wardrobe.state.skin_name || t('wardrobe2.skin') : t('wardrobe2.default_skin');
     y = this.drawEyebrow(c, 'Глава IV', x, y);
     y = this.drawTitle(c, t('shell.nav_wardrobe'), x, y, w);
     const tabs: Array<['skins' | 'capes' | 'profile', string]> = [
@@ -2229,133 +2371,182 @@ export class BookDiegeticUI {
     });
     y = this.drawRule(c, x, y + G_XS, w) + 4;
 
-    this.drawParchmentGroup(c, x, y, w, 86);
-    let tx = x + 16;
-    tx += this.drawStampBtn(c, 'wd:l', '↺', tx, y + 16, 54, hits, () => { this.wdAuto = false; this.wdTurn -= 90; worldCharacter.turnDeg = this.wdTurn; }, { minW: 62, variant: 'tertiary' }) + 8;
-    tx += this.drawStampBtn(c, 'wd:r', '↻', tx, y + 16, 54, hits, () => { this.wdAuto = false; this.wdTurn += 90; worldCharacter.turnDeg = this.wdTurn; }, { minW: 62, variant: 'tertiary' }) + 8;
-    tx += this.drawStampBtn(c, 'wd:a', '⟳', tx, y + 16, 54, hits, () => {
+    // Group 1: Character rotation — consistent button tier + readable labels!
+    y = this.drawGroupLabel(c, 'Персонаж справа', x, y, w);
+    this.drawParchmentGroup(c, x, y, w, 92);
+    const btnGap = G_XS;
+    const btnW = Math.floor((w - 40 - btnGap * 2) / 3);
+    let tx = x + 20;
+    tx += this.drawStampBtn(c, 'wd:l', '↺  Влево', tx, y + 20, 52, hits, () => { this.wdAuto = false; this.wdTurn -= 90; worldCharacter.turnDeg = this.wdTurn; this.dirtyL = true; }, { minW: btnW }) + btnGap;
+    tx += this.drawStampBtn(c, 'wd:r', '↻  Вправо', tx, y + 20, 52, hits, () => { this.wdAuto = false; this.wdTurn += 90; worldCharacter.turnDeg = this.wdTurn; this.dirtyL = true; }, { minW: btnW }) + btnGap;
+    this.drawStampBtn(c, 'wd:a', this.wdAuto ? '⏸  Стоп' : '⟳  Авто', tx, y + 20, 52, hits, () => {
       this.wdAuto = !this.wdAuto;
       if (this.wdAuto) this.startWdAutoTurn();
       this.dirtyL = true;
-    }, { active: this.wdAuto, minW: 62 }) + 16;
-    c.fillStyle = INK_2;
-    c.font = `italic 700 26px ${FONT}`;
-    c.textAlign = 'left';
-    c.textBaseline = 'middle';
-    c.fillText(clipText(c, skinLabel, w - (tx - x) - 18), tx, y + 44);
-    y += 86 + G_MD;
+    }, { active: this.wdAuto, minW: btnW });
+    y += 92 + G_MD;
 
+    // Group 2: Arm model card — description always matches the active selection!
     y = this.drawGroupLabel(c, t('wardrobe2.arms'), x, y, w);
-    y = this.drawSub(c, t('wardrobe2.arms_d'), x, y, w) + G_SM;
-    let mx = x;
-    mx += this.drawStampBtn(c, 'wd:cl', t('wardrobe2.model_wide'), mx, y, 52, hits, () => {
+    this.drawParchmentGroup(c, x, y, w, 162);
+    c.fillStyle = INK_2;
+    c.font = `500 28px ${FONT}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'top';
+    const armsDesc = slim
+      ? 'Узкие руки — 3 пикселя (как у Alex)'
+      : 'Широкие руки — 4 пикселя (как у Steve)';
+    c.fillText(clipText(c, armsDesc, w - 40), x + 20, y + 22);
+    const halfBtn = Math.floor((w - 40 - G_XS) / 2);
+    let mx = x + 20;
+    mx += this.drawStampBtn(c, 'wd:cl', t('wardrobe2.model_wide'), mx, y + 82, 54, hits, () => {
       if (slim) {
         worldCharacter.slim = false;
         void wardrobe.apply({ model: 'Classic' }).then(() => this.markDirty());
       }
-    }, { active: !slim }) + G_XS;
-    this.drawStampBtn(c, 'wd:sl', t('wardrobe2.model_slim'), mx, y, 52, hits, () => {
+    }, { active: !slim, minW: halfBtn }) + G_XS;
+    this.drawStampBtn(c, 'wd:sl', t('wardrobe2.model_slim'), mx, y + 82, 54, hits, () => {
       if (!slim) {
         worldCharacter.slim = true;
         void wardrobe.apply({ model: 'Slim' }).then(() => this.markDirty());
       }
-    }, { active: slim });
-    return y + 78;
+    }, { active: slim, minW: halfBtn });
+    return y + 184;
   }
 
   private drawWardrobeRight(c: CanvasRenderingContext2D, x: number, y: number, w: number, hits: HitBox[], _sy: number): number {
     const slim = wardrobe.state.model === 'Slim';
-    const skinLabel = wardrobe.state.skin_base64 ? wardrobe.state.skin_name || t('wardrobe2.skin') : t('wardrobe2.default_skin');
+    const skinLabel = this.formatSkinDisplayName(
+      wardrobe.state.skin_base64 ? wardrobe.state.skin_name || t('wardrobe2.skin') : ''
+    );
+    const pickAndApplySkin = async () => {
+      const file = await pickImageFile();
+      if (!file) return;
+      try {
+        const raw = await fileToBase64(file);
+        const img = await loadImage(`data:image/png;base64,${raw}`);
+        if (img.width !== 64 || (img.height !== 64 && img.height !== 32)) {
+          toasts.show(t('wardrobe2.bad_size', { w: img.width, h: img.height }));
+          return;
+        }
+        const b64 = await wardrobe.prepareSkin(raw);
+        const cv = toSkinCanvas(await loadImage(`data:image/png;base64,${b64}`));
+        const ctx = cv.getContext('2d');
+        const model = ctx && looksSlim(ctx) ? 'Slim' : 'Classic';
+        worldCharacter.skinBase64 = b64;
+        worldCharacter.slim = model === 'Slim';
+        await wardrobe.apply({ skin_base64: b64, skin_name: safeName(file.name), model });
+        void wardrobe.loadSaved();
+        this.markDirty();
+      } catch (e) {
+        toasts.show(t('wardrobe2.bad_skin'), formatError(e, 'general').description);
+      }
+    };
+
     if (this.wardrobeTab === 'skins') {
       y = this.drawSecTitle(c, t('wardrobe2.tab_skins'), x, y, w);
-      c.fillStyle = INK_2;
-      c.font = `600 25px ${FONT}`;
-      c.textAlign = 'left';
-      c.textBaseline = 'middle';
-      c.fillText(`Сохранено: ${wardrobe.saved.length}`, x, y + 30);
-      this.drawWaxBtn(c, 'wd:up', t('wardrobe2.upload'), x + w - 316, y, 316, 60, hits, async () => {
-        const file = await pickImageFile();
-        if (!file) return;
-        try {
-          const raw = await fileToBase64(file);
-          const img = await loadImage(`data:image/png;base64,${raw}`);
-          if (img.width !== 64 || (img.height !== 64 && img.height !== 32)) {
-            toasts.show(t('wardrobe2.bad_size', { w: img.width, h: img.height }));
-            return;
-          }
-          const b64 = await wardrobe.prepareSkin(raw);
-          const cv = toSkinCanvas(await loadImage(`data:image/png;base64,${b64}`));
-          const ctx = cv.getContext('2d');
-          const model = ctx && looksSlim(ctx) ? 'Slim' : 'Classic';
-          worldCharacter.skinBase64 = b64;
-          worldCharacter.slim = model === 'Slim';
-          await wardrobe.apply({ skin_base64: b64, skin_name: safeName(file.name), model });
-          void wardrobe.loadSaved();
-          this.markDirty();
-        } catch (e) {
-          toasts.show(t('wardrobe2.bad_skin'), formatError(e, 'general').description);
-        }
-      });
-      y += 88;
 
-      const cards: Array<{ key: string; name: string; b64: string | null; slim: boolean; worn: boolean; onClick: () => void }> = [];
-      if (!wardrobe.saved.some((s) => s.base64 && s.base64 === wardrobe.state.skin_base64)) {
-        cards.push({ key: `cur:${wardrobe.state.skin_name}:${slim}`, name: skinLabel, b64: wardrobe.state.skin_base64, slim, worn: true, onClick: () => {} });
-      }
-      for (const s of wardrobe.saved) {
-        const worn = !!s.base64 && s.base64 === wardrobe.state.skin_base64;
-        cards.push({
-          key: `sv:${s.id}`,
-          name: s.name,
-          b64: s.base64,
-          slim: s.model === 'Slim',
-          worn,
-          onClick: () => {
-            if (s.base64) {
-              worldCharacter.skinBase64 = s.base64;
-              worldCharacter.slim = s.model === 'Slim';
-              void wardrobe.apply({ skin_base64: s.base64, skin_name: s.name, model: s.model }).then(() => this.markDirty());
-            }
-          },
-        });
-      }
-      const cols = 2;
-      const gap = 24;
-      const cw = (w - gap) / cols;
-      const ch = 286;
-      cards.forEach((cd, i) => {
-        const col = i % cols;
-        const row = Math.floor(i / cols);
-        const cx = x + col * (cw + gap);
-        const cy = y + row * (ch + gap);
-        c.save();
-        c.fillStyle = cd.worn ? 'rgba(127, 36, 28, 0.06)' : 'transparent';
-        rr(c, cx, cy, cw, ch, 2);
-        c.fill();
-        c.strokeStyle = cd.worn ? CRIMSON : 'rgba(78, 48, 22, 0.32)';
-        c.lineWidth = cd.worn ? 3 : 2;
-        if (!cd.worn) c.setLineDash([7, 6]);
-        rr(c, cx, cy, cw, ch, 2);
-        c.stroke();
-        c.restore();
-        const th = this.getSkinThumb(cd.key, cd.b64, cd.slim, 'right');
-        if (th) {
-          c.save();
-          c.imageSmoothingEnabled = false;
-          c.drawImage(th, cx + cw / 2 - 44, cy + 20, 88, 176);
-          c.restore();
+      // Featured active skin card with dark studio portrait frame (solves empty space & white-on-cream invisibility!)
+      y = this.drawGroupLabel(c, 'Текущий скин', x, y, w);
+      const featH = 264;
+      this.drawParchmentGroup(c, x, y, w, featH, { active: true });
+      const curThumb = this.getSkinThumb(`cur:${wardrobe.state.skin_name}:${slim}`, wardrobe.state.skin_base64, slim, 'right');
+      this.drawSkinPortraitFrame(c, x + 22, y + 22, 148, 220, curThumb);
+
+      const fx = x + 196;
+      const fw = w - 218;
+      c.textAlign = 'left';
+      c.textBaseline = 'top';
+      c.fillStyle = GREEN;
+      c.font = `700 27px ${FONT}`;
+      c.fillText(`● ${t('wardrobe2.worn').toUpperCase()}`, fx, y + 26);
+
+      c.fillStyle = INK;
+      c.font = `700 38px ${FONT}`;
+      c.fillText(clipText(c, skinLabel, fw), fx, y + 66);
+
+      c.fillStyle = INK_2;
+      c.font = `500 28px ${FONT}`;
+      c.fillText(slim ? 'Модель: Узкая (3 px)' : 'Модель: Широкая (4 px)', fx, y + 118);
+
+      this.drawWaxBtn(c, 'wd:up', t('wardrobe2.upload'), fx, y + 174, Math.min(330, fw), 62, hits, () => void pickAndApplySkin());
+      y += featH + G_MD;
+
+      // Saved skins accordion (2-col balanced gallery with studio frames)
+      const otherSaved = wardrobe.saved.filter((s) => s.base64 && s.base64 !== wardrobe.state.skin_base64);
+      const totalSaved = wardrobe.saved.length;
+      const savedOpen = this.accordions.has('wd:saved');
+      y = this.drawAccordionHeader(
+        c,
+        'wd:saved_acc',
+        'Библиотека скинов',
+        String(totalSaved),
+        savedOpen,
+        x,
+        y,
+        w,
+        hits,
+        () => {
+          if (this.accordions.has('wd:saved')) this.accordions.delete('wd:saved');
+          else this.accordions.add('wd:saved');
+          this.dirtyR = true;
         }
-        c.textAlign = 'center';
-        c.textBaseline = 'top';
-        c.fillStyle = INK;
-        c.font = `700 26px ${FONT}`;
-        c.fillText(clipText(c, cd.name, cw - 24), cx + cw / 2, cy + 208);
-        c.fillStyle = cd.worn ? GREEN : INK_2;
-        c.font = `${cd.worn ? '700' : 'italic'} 23px ${FONT}`;
-        c.fillText(cd.worn ? `● ${t('wardrobe2.worn')}` : cd.slim ? t('wardrobe2.model_slim') : t('wardrobe2.model_wide'), cx + cw / 2, cy + 244);
-        hits.push({ id: `sk:${cd.key}`, x: cx, y: cy, w: cw, h: ch, cursor: 'pointer', onClick: cd.onClick });
-      });
-      return y + Math.ceil(cards.length / cols) * (ch + gap);
+      );
+      if (savedOpen) {
+        y += G_SM;
+        if (!otherSaved.length) {
+          this.drawParchmentGroup(c, x, y, w, 124, { tint: false });
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillStyle = INK_2;
+          c.font = `500 28px ${FONT}`;
+          const hintLines = wrapLines(c, 'Загрузите ещё скины PNG (64×64) для быстрого переключения', w - 48, 2);
+          hintLines.forEach((ln, i) => {
+            c.fillText(ln, x + w / 2, y + 62 + (i - (hintLines.length - 1) / 2) * 36);
+          });
+          y += 140;
+        } else {
+          const cols = 2;
+          const gap = 20;
+          const cw = (w - gap) / cols;
+          const ch = 286;
+          otherSaved.forEach((s, i) => {
+            const col = i % cols;
+            const row = Math.floor(i / cols);
+            const cx = x + col * (cw + gap);
+            const cy = y + row * (ch + gap);
+            const isSlim = s.model === 'Slim';
+            this.drawParchmentGroup(c, cx, cy, cw, ch);
+            const th = this.getSkinThumb(`sv:${s.id}`, s.base64, isSlim, 'right');
+            this.drawSkinPortraitFrame(c, cx + cw / 2 - 58, cy + 16, 116, 166, th);
+            c.textAlign = 'center';
+            c.textBaseline = 'top';
+            c.fillStyle = INK;
+            c.font = `700 29px ${FONT}`;
+            c.fillText(clipText(c, this.formatSkinDisplayName(s.name), cw - 24), cx + cw / 2, cy + 194);
+            c.fillStyle = INK_2;
+            c.font = `500 27px ${FONT}`;
+            c.fillText(isSlim ? t('wardrobe2.model_slim') : t('wardrobe2.model_wide'), cx + cw / 2, cy + 234);
+            hits.push({
+              id: `sk:sv:${s.id}`,
+              x: cx,
+              y: cy,
+              w: cw,
+              h: ch,
+              cursor: 'pointer',
+              onClick: () => {
+                if (s.base64) {
+                  worldCharacter.skinBase64 = s.base64;
+                  worldCharacter.slim = isSlim;
+                  void wardrobe.apply({ skin_base64: s.base64, skin_name: s.name, model: s.model }).then(() => this.markDirty());
+                }
+              },
+            });
+          });
+          y += Math.ceil(otherSaved.length / cols) * (ch + gap);
+        }
+      }
+      return y + 16;
     }
 
     if (this.wardrobeTab === 'capes') {
@@ -2381,44 +2572,38 @@ export class BookDiegeticUI {
         { id: 'cp:none', title: t('wardrobe2.cape_none'), desc: t('wardrobe2.cape_none_d'), on: !customOn, run: () => { worldCharacter.capeBase64 = null; void wardrobe.apply({ cape_id: 'none', cape_name: '' }).then(() => this.markDirty()); } },
       ];
       for (const it of items) {
-        c.save();
-        c.strokeStyle = it.on ? CRIMSON : 'rgba(78, 48, 22, 0.34)';
-        c.lineWidth = it.on ? 3 : 2;
-        if (!it.on) c.setLineDash([7, 6]);
-        rr(c, x, y, w, 128, 2);
-        c.stroke();
-        c.restore();
+        this.drawParchmentGroup(c, x, y, w, 136, { active: it.on });
         c.textAlign = 'left';
         c.textBaseline = 'top';
         c.fillStyle = INK;
         c.font = `700 31px ${FONT}`;
-        c.fillText(it.title, x + 36, y + 26);
+        c.fillText(it.title, x + 28, y + 26);
         c.fillStyle = it.on ? GREEN : INK_2;
-        c.font = `500 27px ${FONT}`;
-        c.fillText(it.on ? `● ${it.desc}` : it.desc, x + 36, y + 70);
-        hits.push({ id: it.id, x, y, w, h: 128, cursor: 'pointer', onClick: it.run });
-        y += 148;
+        c.font = `500 28px ${FONT}`;
+        c.fillText(it.on ? `● ${it.desc}` : it.desc, x + 28, y + 74);
+        hits.push({ id: it.id, x, y, w, h: 136, cursor: 'pointer', onClick: it.run });
+        y += 154;
       }
       if (wardrobe.state.cape_base64) {
-        this.drawWaxBtn(c, 'cp:rep', t('wardrobe2.cape_replace'), x, y, w, 68, hits, () => void uploadCape());
+        this.drawWaxBtn(c, 'cp:rep', t('wardrobe2.cape_replace'), x, y + 4, 300, 62, hits, () => void uploadCape());
         y += 92;
       }
       return this.drawSub(c, t('wardrobe2.cape_hint'), x, y, w) + 20;
     }
 
     y = this.drawSecTitle(c, t('wardrobe2.tab_profile'), x, y, w);
-    this.drawParchmentGroup(c, x, y, w, 198);
+    this.drawParchmentGroup(c, x, y, w, 214);
     c.fillStyle = INK_2;
-    c.font = `700 24px ${FONT}`;
+    c.font = `700 28px ${FONT}`;
     c.textAlign = 'left';
     c.textBaseline = 'top';
     c.fillText(t('wardrobe2.nick'), x + 22, y + 20);
-    this.drawInput(c, 'wd_nick', this.wdNick, 'Steve', x + 22, y + 58, w - 44, 62, hits);
+    this.drawInput(c, 'wd_nick', this.wdNick, 'Steve', x + 22, y + 62, w - 44, 64, hits);
     const ok = NICK_RE.test(this.wdNick);
     c.fillStyle = ok ? INK_2 : CRIMSON;
-    c.font = `500 24px ${FONT}`;
-    c.fillText(clipText(c, ok ? t('wardrobe2.nick_hint') : t('wardrobe2.nick_bad'), w - 44), x + 22, y + 136);
-    y += 198 + G_MD;
+    c.font = `500 28px ${FONT}`;
+    c.fillText(clipText(c, ok ? t('wardrobe2.nick_hint') : t('wardrobe2.nick_bad'), w - 44), x + 22, y + 144);
+    y += 214 + G_MD;
     if (this.achievements.length) {
       const done = this.achievements.filter((a) => a.unlocked).length;
       const achOpen = this.accordions.has('wd:ach');
@@ -2432,14 +2617,14 @@ export class BookDiegeticUI {
         this.achievements.forEach((a, i) => {
           if (i > 0) this.drawRowDivider(c, x, y, w);
           c.fillStyle = a.unlocked ? GREEN : INK;
-          c.font = `700 26px ${FONT}`;
+          c.font = `700 29px ${FONT}`;
           c.textAlign = 'left';
           c.textBaseline = 'top';
-          c.fillText(`${a.unlocked ? '✓ ' : ''}${a.title}`, x + 10, y + 10);
+          c.fillText(`${a.unlocked ? '✓ ' : ''}${a.title}`, x + 10, y + 12);
           c.fillStyle = INK_2;
-          c.font = `500 24px ${FONT}`;
-          c.fillText(clipText(c, a.description, w - 20), x + 10, y + 44);
-          y += 82;
+          c.font = `500 28px ${FONT}`;
+          c.fillText(clipText(c, a.description, w - 20), x + 10, y + 50);
+          y += 94;
         });
       }
     }
@@ -2476,11 +2661,64 @@ export class BookDiegeticUI {
       if (k === 'friend_notifications') friendsLive.setNotificationsEnabled(now);
     };
 
+    const q = this.optQ.trim().toLowerCase();
+    if (q) {
+      y = this.drawSecTitle(c, `Поиск: ${this.optQ.trim()}`, x, y, w);
+      const index: Array<{ sec: OptSec; title: string; desc: string }> = [
+        { sec: 'accounts', title: t('acc.section'), desc: t('acc.add_btn') },
+        { sec: 'game', title: t('build.memory'), desc: t('build.memory_shared') },
+        { sec: 'gfx', title: t('settings2.sec_gfx'), desc: t('settings2.preset_hint') },
+        { sec: 'look', title: t('settings2.theme'), desc: `${t('settings2.theme_system')} / ${t('settings2.theme_light')} / ${t('settings2.theme_dark')}` },
+        { sec: 'look', title: t('settings2.language'), desc: `${t('settings2.lang_ru')} / ${t('settings2.lang_en')}` },
+        { sec: 'look', title: t('settings2.motion'), desc: t('settings2.motion_d') },
+        { sec: 'look', title: t('settings2.transparency'), desc: t('settings2.transparency_d') },
+        { sec: 'look', title: t('settings2.enchant_mode'), desc: t('settings2.enchant_mode_d') },
+        { sec: 'look', title: t('settings2.book_sounds'), desc: t('settings2.book_sounds_d') },
+        { sec: 'launcher', title: t('settings2.tray'), desc: t('settings2.tray_d') },
+        { sec: 'launcher', title: t('settings2.discord'), desc: t('settings2.discord_d') },
+        { sec: 'launcher', title: t('settings.notify_friends_title'), desc: t('settings2.friends_d') },
+        { sec: 'launcher', title: t('settings.fast_launch_title'), desc: t('settings.fast_launch_subtitle') },
+        { sec: 'launcher', title: t('settings2.prewarm'), desc: t('settings2.prewarm_d') },
+        { sec: 'data', title: t('settings2.clear'), desc: this.optCacheText || t('build.folder') },
+        { sec: 'data', title: t('settings2.reset'), desc: 'Сброс параметров' },
+        { sec: 'keys', title: t('settings2.sec_keys'), desc: 'Горячие клавиши' },
+      ];
+      const matches = index.filter((it) => `${it.title} ${it.desc}`.toLowerCase().includes(q));
+      if (!matches.length) {
+        this.drawParchmentGroup(c, x, y, w, 240, { tint: false });
+        return this.drawEmpty(c, 'Ничего не найдено', 'Попробуйте другой запрос или очистите поиск', x, y, w);
+      }
+      matches.forEach((it, i) => {
+        const cardH = 98;
+        this.drawParchmentGroup(c, x, y, w, cardH);
+        c.textAlign = 'left';
+        c.textBaseline = 'top';
+        c.fillStyle = INK;
+        c.font = `700 30px ${FONT}`;
+        c.fillText(clipText(c, it.title, w - 210), x + 22, y + 14);
+        c.fillStyle = INK_2;
+        c.font = `500 28px ${FONT}`;
+        c.fillText(clipText(c, it.desc, w - 210), x + 22, y + 54);
+        const lbl = t(OPT_SEC_LABELS[it.sec]);
+        const bw = this.measureStampBtn(c, lbl);
+        this.drawStampBtn(c, `oq:${i}`, lbl, x + w - 20 - bw, y + 25, 48, hits, () => {
+          this.optSec = it.sec;
+          this.optQ = '';
+          this.scrollY.right = 0;
+          if (it.sec === 'launcher') this.accordions.add('ln:adv');
+          if (it.sec === 'data' && it.title === t('settings2.reset')) this.accordions.add('dt:danger');
+          this.markDirty();
+        }, { active: true });
+        y += cardH + 10;
+      });
+      return y + 16;
+    }
+
     y = this.drawSecTitle(c, t(OPT_SEC_LABELS[this.optSec]), x, y, w);
 
     if (this.optSec === 'accounts') {
       if (accounts.list.length) {
-        const rowH = 94;
+        const rowH = 104;
         this.drawParchmentGroup(c, x, y, w, accounts.list.length * rowH);
         accounts.list.forEach((a, i) => {
           const ry = y + i * rowH;
@@ -2488,16 +2726,16 @@ export class BookDiegeticUI {
           const active = a.id === accounts.activeId;
           c.fillStyle = active ? GREEN : 'rgba(78, 48, 22, 0.30)';
           c.beginPath();
-          c.arc(x + 30, ry + 32, 6, 0, Math.PI * 2);
+          c.arc(x + 30, ry + 34, 6, 0, Math.PI * 2);
           c.fill();
           c.textAlign = 'left';
           c.textBaseline = 'top';
           c.fillStyle = INK;
-          c.font = `700 29px ${FONT}`;
-          c.fillText(clipText(c, a.name, w - 340), x + 48, ry + 14);
+          c.font = `700 31px ${FONT}`;
+          c.fillText(clipText(c, a.name, w - 340), x + 48, ry + 16);
           c.fillStyle = INK_2;
-          c.font = `500 25px ${FONT}`;
-          c.fillText(a.kind === 'microsoft' ? t('acc.kind_microsoft') : t('acc.kind_offline'), x + 48, ry + 50);
+          c.font = `500 28px ${FONT}`;
+          c.fillText(a.kind === 'microsoft' ? t('acc.kind_microsoft') : t('acc.kind_offline'), x + 48, ry + 56);
           const outLbl = this.optSignOutArmed === a.id ? t('build.press_again') : t('acc.sign_out');
           const outW = this.measureStampBtn(c, outLbl);
           const outX = x + w - 20 - outW;
@@ -2522,21 +2760,21 @@ export class BookDiegeticUI {
       const totalGb = Math.round(totalMb / 1024);
       const maxGb = totalGb > 4 ? Math.min(totalGb - 2, 32) : 16;
       y = this.drawGroupLabel(c, t('build.memory'), x, y, w);
-      this.drawParchmentGroup(c, x, y, w, 174);
+      this.drawParchmentGroup(c, x, y, w, 184);
       c.textAlign = 'left';
       c.textBaseline = 'top';
       c.fillStyle = INK;
-      c.font = `700 29px ${FONT}`;
+      c.font = `700 31px ${FONT}`;
       c.fillText(t('build.memory_shared'), x + 22, y + 20);
       c.fillStyle = CRIMSON;
       c.textAlign = 'right';
-      c.font = `700 34px ${FONT}`;
+      c.font = `700 36px ${FONT}`;
       c.fillText(t('shell.gb', { n: this.optMemGb }), x + w - 22, y + 16);
       c.textAlign = 'left';
       c.fillStyle = INK_2;
-      c.font = `500 25px ${FONT}`;
-      c.fillText(`2 – ${maxGb} ГБ`, x + 22, y + 60);
-      this.drawSlider(c, 'op:ram', x + 22, y + 104, w - 44, 2, maxGb, this.optMemGb, hits, (v) => {
+      c.font = `500 28px ${FONT}`;
+      c.fillText(`2 – ${maxGb} ГБ`, x + 22, y + 62);
+      this.drawSlider(c, 'op:ram', x + 22, y + 112, w - 44, 2, maxGb, this.optMemGb, hits, (v) => {
         if (v !== this.optMemGb) {
           this.optMemGb = v;
           void this.saveSetting({ ram_mb: v * 1024 });
@@ -2555,28 +2793,28 @@ export class BookDiegeticUI {
         const cx = x + (i % cols) * (cw + gap);
         const cy = y + Math.floor(i / cols) * (ch + gap);
         const act = s?.graphics_preset === val;
-        c.save();
-        c.fillStyle = act ? 'rgba(127, 36, 28, 0.09)' : 'rgba(104, 68, 30, 0.035)';
-        rr(c, cx, cy, cw, ch, 4);
-        c.fill();
-        c.strokeStyle = act ? CRIMSON : 'rgba(78, 48, 22, 0.28)';
-        c.lineWidth = act ? 3 : 1.8;
-        rr(c, cx, cy, cw, ch, 4);
-        c.stroke();
-        c.restore();
+        this.drawParchmentGroup(c, cx, cy, cw, ch, { active: act });
         for (let b = 0; b < 4; b++) {
           const bh = 14 + b * 9;
-          c.fillStyle = b <= i ? (act ? CRIMSON : '#59381d') : 'rgba(78, 48, 22, 0.18)';
+          c.fillStyle = b <= i ? (act ? CRIMSON : '#59381d') : 'rgba(78, 48, 22, 0.22)';
           c.fillRect(cx + cw / 2 - 36 + b * 20, cy + 62 - bh, 12, bh);
         }
         c.fillStyle = act ? CRIMSON : INK;
-        c.font = `700 28px ${FONT}`;
+        c.font = `700 29px ${FONT}`;
         c.textAlign = 'center';
         c.textBaseline = 'top';
         c.fillText(t(label), cx + cw / 2, cy + 84);
         hits.push({ id: `gx:${val}`, x: cx, y: cy, w: cw, h: ch, cursor: 'pointer', onClick: () => void this.saveSetting({ graphics_preset: val }) });
       });
-      return this.drawSub(c, t('settings2.preset_hint'), x, y + 2 * (ch + gap) + 12, w) + 20;
+      const hy = y + 2 * (ch + gap) + G_SM;
+      this.drawParchmentGroup(c, x, hy, w, 108, { tint: false });
+      c.textAlign = 'left';
+      c.textBaseline = 'top';
+      c.fillStyle = INK_2;
+      c.font = `500 28px ${FONT}`;
+      const pLines = wrapLines(c, t('settings2.preset_hint'), w - 44, 2);
+      pLines.forEach((ln, i) => c.fillText(ln, x + 22, hy + 20 + i * 36));
+      return hy + 130;
     }
 
     if (this.optSec === 'look') {
@@ -2585,17 +2823,17 @@ export class BookDiegeticUI {
       c.textAlign = 'left';
       c.textBaseline = 'middle';
       c.fillStyle = INK;
-      c.font = `700 26px ${FONT}`;
+      c.font = `700 28px ${FONT}`;
       c.fillText(t('settings2.theme'), x + 20, y + 46);
-      let tx = x + 170;
+      let tx = x + 162;
       for (const [val, label] of [['auto', 'settings2.theme_system'], ['light', 'settings2.theme_light'], ['dark', 'settings2.theme_dark']] as const) {
         tx += this.drawStampBtn(c, `th:${val}`, t(label), tx, y + 21, 48, hits, () => void this.saveSetting({ appearance: val }), { active: (s?.appearance ?? 'auto') === val }) + 10;
       }
       this.drawRowDivider(c, x + 20, y + 84, w - 40);
       c.fillStyle = INK;
-      c.font = `700 26px ${FONT}`;
+      c.font = `700 28px ${FONT}`;
       c.fillText(t('settings2.language'), x + 20, y + 126);
-      let lx = x + 170;
+      let lx = x + 162;
       lx += this.drawStampBtn(c, 'lg:ru', t('settings2.lang_ru'), lx, y + 102, 48, hits, () => void this.saveSetting({ language: 'ru' }), { active: (s?.language ?? 'ru') === 'ru' }) + 10;
       this.drawStampBtn(c, 'lg:en', t('settings2.lang_en'), lx, y + 102, 48, hits, () => void this.saveSetting({ language: 'en' }), { active: s?.language === 'en' });
       y += 168 + G_MD;
@@ -2672,7 +2910,7 @@ export class BookDiegeticUI {
       c.textAlign = 'left';
       c.textBaseline = 'middle';
       c.fillStyle = INK;
-      c.font = `600 25px ${FONT}`;
+      c.font = `600 28px ${FONT}`;
       c.fillText(clipText(c, this.optUpdateText || (this.optVersion ? `Wex v${this.optVersion}` : 'Wex'), w - updW - 60), x + 22, y + 46);
       this.drawStampBtn(c, 'ln:upd', updLbl, x + w - 20 - updW, y + 19, 54, hits, async () => {
         this.optChecking = true;
@@ -2712,14 +2950,22 @@ export class BookDiegeticUI {
         c.textAlign = 'left';
         c.textBaseline = 'top';
         c.fillStyle = INK_2;
-        c.font = `500 25px ${FONT}`;
+        c.font = `500 28px ${FONT}`;
         c.fillText(clipText(c, this.optCacheText, w - 40), x + 20, y + 94);
       }
       y += cacheH + G_MD;
 
       y = this.drawGroupLabel(c, 'Первый запуск', x, y, w);
-      this.drawStampBtn(c, 'dt:onb', t('settings2.k_onboarding'), x, y, 52, hits, () => this.onOpenOnboarding());
-      y += 52 + G_LG;
+      this.drawParchmentGroup(c, x, y, w, 92);
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillStyle = INK;
+      c.font = `600 28px ${FONT}`;
+      const onbLbl = t('settings2.k_onboarding');
+      const onbW = this.measureStampBtn(c, onbLbl);
+      c.fillText(clipText(c, 'Настроить ник и версию заново', w - onbW - 60), x + 22, y + 46);
+      this.drawStampBtn(c, 'dt:onb', onbLbl, x + w - 20 - onbW, y + 19, 54, hits, () => this.onOpenOnboarding());
+      y += 92 + G_MD;
 
       const dngOpen = this.accordions.has('dt:danger') || this.optResetArmed;
       y = this.drawAccordionHeader(c, 'dt:danger_acc', 'Опасная зона', this.optResetArmed ? t('build.press_again') : '', dngOpen, x, y, w, hits, () => {
@@ -2759,9 +3005,9 @@ export class BookDiegeticUI {
       c.fillText(t(labelK), x + 20, ry + hkH / 2);
       c.strokeStyle = 'rgba(78, 48, 22, 0.38)';
       c.lineWidth = 1.8;
-      c.font = `700 22px ${FONT}`;
+      c.font = `700 26px ${FONT}`;
       const kt = t(kbdK);
-      const kw = Math.max(72, Math.ceil(c.measureText(kt).width) + 26);
+      const kw = Math.max(78, Math.ceil(c.measureText(kt).width) + 28);
       rr(c, x + w - 20 - kw, ry + 15, kw, 42, 3);
       c.stroke();
       c.textAlign = 'center';
